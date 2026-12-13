@@ -106,6 +106,7 @@ internal class TimelineViewModel private constructor(
     private var routeAttachmentSequence = 0L
     private var currentRouteAttachmentId: Long? = null
     private var demandedOrdinal: Int? = null
+    private var demandedGenerationId: Long? = null
     private val gridPreferences = TimelineGridPreferenceWriter(writeGridColumns)
     private val returnPlacement = ViewerReturnPlacement()
     val viewerReturn = returnPlacement.state
@@ -273,6 +274,7 @@ internal class TimelineViewModel private constructor(
         if (!content.matches(libraryStates.value) || revision != content.presentationRevision ||
             identity.query != content.generationIdentity.query || ordinal !in 0 until content.itemCount) return
         if (demandedOrdinal?.div(60) == ordinal / 60 && (openJob?.isActive == true || content.navigationFailed)) return
+        if (identity.generationId == demandedGenerationId && demandedOrdinal?.let { kotlin.math.abs(it - ordinal) < 60 } == true) return
         val snapshot = readerSnapshot?.forContent(content) ?: return
         demandedOrdinal = ordinal
         open(TimelineTarget.Ordinal(ordinal, snapshot), null, viewportOnly = true)
@@ -344,6 +346,7 @@ internal class TimelineViewModel private constructor(
                 return@launch
             }
             val identity = TimelineGenerationIdentity(++generationSequence, capturedQuery)
+            demandedGenerationId = if (viewportOnly) identity.generationId else null
             returnPlacement.resolved(identity.generationId, resolved.position.key)
             readerSnapshot = generation.snapshot
             pageLifetime?.cancel()

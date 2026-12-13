@@ -327,10 +327,18 @@ internal fun TimelineGrid(
         LaunchedEffect(fullGeometry, localLayout, content.generationIdentity, content.contentOutdated) {
             if (fullGeometry == null || content.contentOutdated) return@LaunchedEffect
             snapshotFlow {
-                gridState.layoutInfo.visibleItemsInfo.asSequence()
-                    .filter { it.index < navigation.lineCount && !navigation.isHeader(it.index) }
-                    .map { navigation.ordinalAtLine(it.index) }
-                    .firstOrNull { localLayout.mediaSlot(it) == null }
+                var lowest = Int.MAX_VALUE
+                var highest = Int.MIN_VALUE
+                var missing = false
+                gridState.layoutInfo.visibleItemsInfo.forEach {
+                    if (it.index < navigation.lineCount && !navigation.isHeader(it.index)) {
+                        val ordinal = navigation.ordinalAtLine(it.index)
+                        lowest = minOf(lowest, ordinal)
+                        highest = maxOf(highest, ordinal)
+                        if (!missing && localLayout.mediaSlot(ordinal) == null) missing = true
+                    }
+                }
+                if (missing) lowest + (highest - lowest) / 2 else null
             }.distinctUntilChanged().filterNotNull().collect { ordinal ->
                 currentCallbacks.onViewportDemand(ordinal, content.generationIdentity, content.presentationRevision)
             }

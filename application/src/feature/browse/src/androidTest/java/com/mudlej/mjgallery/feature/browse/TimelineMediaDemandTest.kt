@@ -33,6 +33,50 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class TimelineMediaDemandTest {
+    @Test fun demandNearTheWindowItAlreadyOpenedDoesNotReopenIt() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val store = ViewModelStore()
+        val targets = mutableListOf<Int>()
+        val library = MutableStateFlow<LibraryState>(LibraryState.Ready(FULL, 1_200, REVISION))
+        val reader = object : TimelineReader {
+            override suspend fun open(query: TimelineQuery, target: TimelineTarget): arrow.core.Either<com.mudlej.mjgallery.library.TimelineReaderFailure, TimelineGeneration> {
+                val ordinal = (target as? TimelineTarget.Ordinal)?.value ?: 0
+                targets += ordinal
+                val snapshot = TimelineReaderSnapshot(query, REVISION, 1_200)
+                val key = requireNotNull(MediaKey.create("external_primary", MediaKind.IMAGE, ordinal + 1L).getOrNull())
+                return TimelineGeneration(snapshot, TimelineResolvedTarget(TimelinePosition(1_000, 1, key), ordinal, snapshot),
+                    flowOf(PagingData.empty())).right()
+            }
+            override suspend fun prepareNavigation(query: TimelineQuery) =
+                TimelineDayIndex.Builder(REVISION, query.dayZoneId).apply { append(0, 1_200) }.build().right()
+            override fun counters() = TimelineReaderCounters(0, 0, 0, 0, 0, 0, 0, 0, 0)
+        }
+        lateinit var model: TimelineViewModel
+        var attachment = 0L
+        instrumentation.runOnMainSync {
+            model = TimelineViewModel(library, reader, SavedStateHandle())
+            store.put("timeline", model)
+            attachment = model.routeAttached().attachmentId
+        }
+        try {
+            val initial = withTimeout(5_000) { model.presentation.first { it.state is TimelineScreenState.Content } }
+            val first = (initial.state as TimelineScreenState.Content).generationIdentity
+            instrumentation.runOnMainSync { model.demandMedia(attachment, 300, first, REVISION) }
+            val demanded = withTimeout(5_000) { model.presentation.first { it.generationId > initial.generationId } }
+            val shown = (demanded.state as TimelineScreenState.Content).generationIdentity
+            instrumentation.runOnMainSync {
+                model.demandMedia(attachment, 270, shown, REVISION)
+                model.demandMedia(attachment, 332, shown, REVISION)
+                assertEquals(listOf(0, 300), targets)
+                model.demandMedia(attachment, 400, shown, REVISION)
+            }
+            withTimeout(5_000) { model.presentation.first { it.generationId > demanded.generationId } }
+            assertEquals(listOf(0, 300, 400), targets)
+        } finally {
+            instrumentation.runOnMainSync { store.clear() }
+        }
+    }
+
     @Test fun obsoletePageCannotMoveTheViewportOrReplaceTheLatestWindow() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val store = ViewModelStore()

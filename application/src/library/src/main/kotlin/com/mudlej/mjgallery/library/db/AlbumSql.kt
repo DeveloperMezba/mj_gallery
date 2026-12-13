@@ -52,7 +52,7 @@ internal object AlbumSql {
     private const val CATALOG_SELECT = """
         SELECT g.volumeName, g.relativePath, g.itemCount,
                c.timelineInstant AS newestTimelineInstant, g.pinRank,
-               EXISTS (SELECT 1 FROM album_pin WHERE pinned = 1) AS manualPins,
+               EXISTS (SELECT 1 FROM album_pin) AS manualPins,
                c.kind AS coverKind, c.mediaStoreId AS coverMediaStoreId,
                c.displayName AS coverDisplayName, c.mimeType AS coverMimeType,
                c.width AS coverWidth, c.height AS coverHeight,

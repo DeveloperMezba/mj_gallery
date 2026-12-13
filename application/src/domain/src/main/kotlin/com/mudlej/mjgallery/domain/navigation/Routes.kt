@@ -42,6 +42,7 @@ enum class SettingTarget(val page: SettingsPage) {
     ALBUM_JUMP_BACK(SettingsPage.BROWSING),
     ALBUMS_LAYOUT(SettingsPage.BROWSING),
     ALBUMS_GRID(SettingsPage.BROWSING),
+    PINNED_MARKER(SettingsPage.BROWSING),
     VIDEO_START(SettingsPage.VIEWER),
     VIDEO_RESUME(SettingsPage.VIEWER),
     SEEK_STEP(SettingsPage.VIEWER),

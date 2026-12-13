@@ -49,7 +49,10 @@ class PinsTest {
             assertFalse(pinned.getValue(albumB).pinned)
             assertFalse(pinned.getValue(albumB).marked)
 
+            pins.unpinAlbum(AlbumId(volume, albumA))
             pins.unpinAlbum(AlbumId(volume, camera))
+            assertTrue(summaries(fixture).getValue(screenshots).marked)
+            pins.pinAlbum(AlbumId(volume, albumA))
             pins.pinAlbum(AlbumId(volume, albumB))
             pins.pinAlbum(AlbumId(volume, camera))
             assertEquals(listOf(screenshots, albumA, albumB, camera), order(fixture))

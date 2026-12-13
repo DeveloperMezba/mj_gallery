@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import com.mudlej.mjgallery.design.MessageLength
 import com.mudlej.mjgallery.design.MjOverflowItem
 import com.mudlej.mjgallery.design.MjSnackbarHost
@@ -183,50 +184,52 @@ fun FoldersRoute(
             }
         }
     val folderActions: List<MjOverflowItem> = folder?.let { folderPinMenu(it, folderPins) } ?: emptyList()
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val profile = resolveTimelineGridProfile(maxWidth.value)
-        FoldersScreen(
-            folder = folder,
-            state = presentation.state,
-            items = paging.items,
-            pagingIdentity = paging.identity,
-            preview = preview,
-            additionalActions = additionalActions,
-            selectionBar = if (selectionState.active) { { MediaSelectionBar(selectionState, selection::clear, selection::retry, onShare, onTrash, onTransfer, onHide, onDetails, onLock, pin = selectionPin) } } else null,
-            coverPreview = coverPreview,
-            prefetch = previewPrefetchLifecycle,
-            onOpenFolder = onOpenFolder,
-            onBack = onBack,
-            onOpenSettings = onOpenSettings,
-            onRequestAccess = requestAccess,
-            onRetry = model::retry,
-            onAnchorChanged = model::updateAnchor,
-            layoutRegions = layoutRegions,
-            mediaGridConfiguration = preferences.collectionGridConfiguration(MediaGridSurface.FOLDER_MEDIA, maxWidth.value),
-            onMediaGridDensityChanged = { density ->
-                writeMutex.withLock {
-                    when (preferenceStore.updateMediaGridDensity(MediaGridSurface.FOLDER_MEDIA, profile, density)) {
-                        is Either.Right -> TimelineGridPreferenceWriteResult.SAVED
-                        is Either.Left -> {
-                            scope.launch { snackbar.show(writeFailed, MessageLength.MEDIUM) }
-                            TimelineGridPreferenceWriteResult.FAILED
+    CompositionLocalProvider(LocalPinnedMarker provides preferences.pinnedMarker) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val profile = resolveTimelineGridProfile(maxWidth.value)
+            FoldersScreen(
+                folder = folder,
+                state = presentation.state,
+                items = paging.items,
+                pagingIdentity = paging.identity,
+                preview = preview,
+                additionalActions = additionalActions,
+                selectionBar = if (selectionState.active) { { MediaSelectionBar(selectionState, selection::clear, selection::retry, onShare, onTrash, onTransfer, onHide, onDetails, onLock, pin = selectionPin) } } else null,
+                coverPreview = coverPreview,
+                prefetch = previewPrefetchLifecycle,
+                onOpenFolder = onOpenFolder,
+                onBack = onBack,
+                onOpenSettings = onOpenSettings,
+                onRequestAccess = requestAccess,
+                onRetry = model::retry,
+                onAnchorChanged = model::updateAnchor,
+                layoutRegions = layoutRegions,
+                mediaGridConfiguration = preferences.collectionGridConfiguration(MediaGridSurface.FOLDER_MEDIA, maxWidth.value),
+                onMediaGridDensityChanged = { density ->
+                    writeMutex.withLock {
+                        when (preferenceStore.updateMediaGridDensity(MediaGridSurface.FOLDER_MEDIA, profile, density)) {
+                            is Either.Right -> TimelineGridPreferenceWriteResult.SAVED
+                            is Either.Left -> {
+                                scope.launch { snackbar.show(writeFailed, MessageLength.MEDIUM) }
+                                TimelineGridPreferenceWriteResult.FAILED
+                            }
                         }
                     }
-                }
-            },
-            onPlacement = { identity, key ->
-                viewerReturn?.let { model.viewerReturn.placed(it.id, identity.sequence, key) }
-            },
-            returning = viewerReturn != null && returnState?.generation ==
-                (presentation.state as? FoldersState.Content)?.identity?.sequence,
-            returnedKey = returnedKey,
-            sort = sort,
-            onOpenSearch = onOpenSearch,
-            onLock = if (folder != null && onLock != null) { { onLock(folder.lock()) } } else null,
-            folderMenu = folderMenu,
-            folderActions = folderActions,
-            headerBlock = headerBlock,
-        )
-        MjSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+                },
+                onPlacement = { identity, key ->
+                    viewerReturn?.let { model.viewerReturn.placed(it.id, identity.sequence, key) }
+                },
+                returning = viewerReturn != null && returnState?.generation ==
+                    (presentation.state as? FoldersState.Content)?.identity?.sequence,
+                returnedKey = returnedKey,
+                sort = sort,
+                onOpenSearch = onOpenSearch,
+                onLock = if (folder != null && onLock != null) { { onLock(folder.lock()) } } else null,
+                folderMenu = folderMenu,
+                folderActions = folderActions,
+                headerBlock = headerBlock,
+            )
+            MjSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        }
     }
 }

@@ -34,6 +34,7 @@ class SettingsCatalogTest {
                 SettingTarget.EXPANDED_GRID,
                 SettingTarget.ALBUMS_LAYOUT,
                 SettingTarget.ALBUMS_GRID,
+                SettingTarget.PINNED_MARKER,
                 SettingTarget.ALBUM_CONTENT_GRID,
                 SettingTarget.FOLDER_MEDIA_GRID,
                 SettingTarget.ALBUM_JUMP_BACK,

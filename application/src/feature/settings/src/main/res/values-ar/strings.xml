@@ -214,6 +214,11 @@
     <string name="settings_albums_layout">تخطيط الألبومات</string>
     <string name="settings_albums_layout_summary">عرض الألبومات كشبكة أو قائمة.</string>
     <string name="settings_layout_grid">شبكة</string>
+    <string name="settings_pinned_marker">الألبومات والمجلدات المثبتة</string>
+    <string name="settings_pinned_marker_summary">طريقة تمييز الألبومات والمجلدات المثبتة.</string>
+    <string name="settings_pinned_marker_pin">دبوس بجانب الاسم</string>
+    <string name="settings_pinned_marker_glow">توهج حول الغلاف</string>
+    <string name="settings_keywords_pinned_marker">تثبيت مثبت دبوس علامة توهج تمييز أعلى ألبومات مجلدات</string>
     <string name="settings_layout_list">قائمة</string>
     <string name="settings_albums_grid">حجم شبكة الألبومات</string>
     <string name="settings_albums_grid_summary">إعدادان مستقلان للنوافذ الضيقة والواسعة.</string>

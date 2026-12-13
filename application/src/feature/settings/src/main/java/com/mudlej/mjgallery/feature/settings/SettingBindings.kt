@@ -6,6 +6,7 @@ import com.mudlej.mjgallery.preferences.AppChoice
 import com.mudlej.mjgallery.preferences.AppToggle
 import com.mudlej.mjgallery.preferences.DoubleTapZoom
 import com.mudlej.mjgallery.preferences.MemoryPhotoTime
+import com.mudlej.mjgallery.preferences.PinnedMarker
 import com.mudlej.mjgallery.preferences.SeekStep
 import com.mudlej.mjgallery.preferences.StartPage
 import com.mudlej.mjgallery.preferences.VideoResume
@@ -32,6 +33,7 @@ internal val SettingTarget.choice: AppChoice?
         SettingTarget.SEEK_STEP -> AppChoice.SEEK_STEP
         SettingTarget.DOUBLE_TAP_ZOOM -> AppChoice.DOUBLE_TAP_ZOOM
         SettingTarget.MEMORY_PHOTO_TIME -> AppChoice.MEMORY_PHOTO_TIME
+        SettingTarget.PINNED_MARKER -> AppChoice.PINNED_MARKER
         else -> null
     }
 
@@ -57,5 +59,7 @@ internal fun choiceLabel(value: Enum<*>): Int = when (value) {
     StartPage.ALBUMS -> R.string.settings_start_albums
     StartPage.FOLDERS -> R.string.settings_start_folders
     StartPage.MEMORIES -> R.string.settings_start_memories
+    PinnedMarker.PIN -> R.string.settings_pinned_marker_pin
+    PinnedMarker.GLOW -> R.string.settings_pinned_marker_glow
     else -> error("No label for $value")
 }

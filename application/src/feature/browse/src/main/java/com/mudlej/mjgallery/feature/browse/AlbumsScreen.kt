@@ -84,6 +84,7 @@ import com.mudlej.mjgallery.domain.media.AlbumId
 import com.mudlej.mjgallery.library.AlbumCatalogItem
 import com.mudlej.mjgallery.preferences.CollectionLayout
 import com.mudlej.mjgallery.preferences.MediaGridDensity
+import com.mudlej.mjgallery.preferences.PinnedMarker
 import java.text.NumberFormat
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -376,7 +377,7 @@ private fun AlbumsGrid(
             modifier = Modifier.fillMaxSize().mjUnderHeader(headerScroll).then(densityLayout.inputModifier).testTag("albums-grid"),
             contentPadding = PaddingValues(
                 start = ALBUM_GRID_SIDE_PADDING_DP.dp,
-                top = 4.dp,
+                top = if (LocalPinnedMarker.current == PinnedMarker.GLOW) 12.dp else 4.dp,
                 end = ALBUM_GRID_SIDE_PADDING_DP.dp,
                 bottom = if (bottomClearanceDp > 0f) bottomClearanceDp.dp else 16.dp,
             ),
@@ -531,17 +532,24 @@ private fun AlbumCard(
                 onDrawBehind { drawRect(scrim, topLeft = Offset(0f, scrimTop), size = Size(size.width, size.height - scrimTop)) }
             })
             if (tileWidth >= 96.dp) MjOverlayPill(pillText, Modifier.align(Alignment.TopEnd).padding(if (roomy) 12.dp else 8.dp))
-            if (tileWidth >= 64.dp) Text(
-                name,
-                style = nameStyle,
-                color = MjMediaOverlay.content,
-                maxLines = if (roomy) 2 else 1,
-                softWrap = roomy,
-                overflow = TextOverflow.Ellipsis,
-                autoSize = if (roomy) null else TextAutoSize.StepBased(10.sp, nameStyle.fontSize, 0.5.sp),
-                modifier = Modifier.align(Alignment.BottomStart).onSizeChanged { captionHeight = it.height }
+            if (tileWidth >= 64.dp) PinnedName(
+                item.summary.marked,
+                nameStyle.fontSize,
+                MjMediaOverlay.content,
+                Modifier.align(Alignment.BottomStart).onSizeChanged { captionHeight = it.height }
                     .padding(start = inset, end = inset, bottom = inset),
-            )
+            ) { textModifier ->
+                Text(
+                    name,
+                    style = nameStyle,
+                    color = MjMediaOverlay.content,
+                    maxLines = if (roomy) 2 else 1,
+                    softWrap = roomy,
+                    overflow = TextOverflow.Ellipsis,
+                    autoSize = if (roomy) null else TextAutoSize.StepBased(10.sp, nameStyle.fontSize, 0.5.sp),
+                    modifier = textModifier,
+                )
+            }
         }
     }
 }

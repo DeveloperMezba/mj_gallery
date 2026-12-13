@@ -296,7 +296,7 @@ internal fun AlbumSummaryRow.toCatalogItem(ordinal: Int, revision: Long) = Album
         itemCount = itemCount,
         newestTimelineInstant = newestTimelineInstant,
         pinned = pinRank < UNPINNED_RANK,
-        marked = pinRank < UNPINNED_RANK && defaultAlbumPin(relativePath) == 2,
+        marked = pinRank < UNPINNED_RANK && manualPins,
         cover = com.mudlej.mjgallery.domain.media.MediaTile(
             key = persistedMediaKey(volumeName, coverKind, coverMediaStoreId),
             displayName = coverDisplayName,

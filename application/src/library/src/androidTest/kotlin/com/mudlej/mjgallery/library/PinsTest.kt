@@ -35,6 +35,8 @@ class PinsTest {
             fixture.publish(rows)
             val pins = RoomPins(fixture.database)
             assertEquals(listOf(camera, screenshots, albumB, albumA), order(fixture))
+            assertTrue(summaries(fixture).getValue(camera).pinned)
+            assertFalse(summaries(fixture).getValue(camera).marked)
 
             pins.pinAlbum(AlbumId(volume, albumA))
             assertEquals(listOf(camera, screenshots, albumA, albumB), order(fixture))
@@ -42,14 +44,16 @@ class PinsTest {
             assertTrue(pinned.getValue(albumA).pinned)
             assertTrue(pinned.getValue(albumA).marked)
             assertTrue(pinned.getValue(camera).pinned)
-            assertFalse(pinned.getValue(camera).marked)
+            assertTrue(pinned.getValue(camera).marked)
+            assertTrue(pinned.getValue(screenshots).marked)
             assertFalse(pinned.getValue(albumB).pinned)
+            assertFalse(pinned.getValue(albumB).marked)
 
             pins.unpinAlbum(AlbumId(volume, camera))
             pins.pinAlbum(AlbumId(volume, albumB))
             pins.pinAlbum(AlbumId(volume, camera))
             assertEquals(listOf(screenshots, albumA, albumB, camera), order(fixture))
-            assertFalse(summaries(fixture).getValue(camera).marked)
+            assertTrue(summaries(fixture).getValue(camera).marked)
 
             fixture.publish(rows)
             assertEquals(listOf(screenshots, albumA, albumB, camera), order(fixture))
@@ -57,6 +61,11 @@ class PinsTest {
             assertTrue(pins.albumPinned(AlbumId(volume, camera)))
             pins.unpinAlbum(AlbumId(volume, screenshots))
             assertFalse(pins.albumPinned(AlbumId(volume, screenshots)))
+            pins.unpinAlbum(AlbumId(volume, albumA))
+            pins.unpinAlbum(AlbumId(volume, albumB))
+            pins.unpinAlbum(AlbumId(volume, camera))
+            pins.pinAlbum(AlbumId(volume, screenshots))
+            assertTrue(summaries(fixture).getValue(screenshots).marked)
         } finally { fixture.close() }
     }
 

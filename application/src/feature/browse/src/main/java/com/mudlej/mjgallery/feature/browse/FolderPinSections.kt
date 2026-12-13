@@ -1,13 +1,11 @@
 package com.mudlej.mjgallery.feature.browse
 
 import android.text.BidiFormatter
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.PushPin
@@ -22,7 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -59,24 +56,20 @@ internal fun ShortcutsSection(
     onOpen: (FolderId) -> Unit,
     onRemove: (FolderId) -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.tertiaryContainer),
-    ) {
-        Text(
-            text = stringResource(R.string.browse_shortcuts),
-            style = MaterialTheme.typography.titleSmallEmphasized,
-            color = MaterialTheme.colorScheme.onTertiaryContainer,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
-                .semantics { heading() },
-        )
+    Column(Modifier.fillMaxWidth()) {
+        PinSectionTitle(stringResource(R.string.browse_shortcuts))
         shortcuts.forEachIndexed { index, entry ->
             ShortcutRow(entry, groupPosition(index, shortcuts.size), preview, onOpen, onRemove)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
     }
+}
+
+@Composable
+internal fun PinSectionTitle(title: String) {
+    Text(title, style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp)
+            .semantics { heading() })
 }
 
 @Composable
@@ -100,12 +93,11 @@ private fun ShortcutRow(
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         options = true
     }
-    val removeLabel = stringResource(R.string.browse_remove_shortcut)
     MjAnchoredMenu(options, { options = false }, listOf(
-        MjOverflowItem(removeLabel) { onRemove(entry.id) },
+        MjOverflowItem(stringResource(R.string.browse_remove_shortcut)) { onRemove(entry.id) },
     )) {
         CollectionRow(name, count, description, entry.cover, preview, onOpen = { onOpen(entry.id) },
-            path = context, folderBadge = true, position = position, inset = 8.dp, onLongClick = showOptions,
+            path = context, folderBadge = true, position = position, inset = 16.dp, onLongClick = showOptions,
             onLongClickLabel = optionsLabel)
     }
 }
@@ -119,10 +111,7 @@ internal fun PinnedFoldersSection(
     title: String? = null,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        if (title != null) Text(title, style = MaterialTheme.typography.titleSmallEmphasized,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp)
-                .semantics { heading() })
+        if (title != null) PinSectionTitle(title)
         folders.forEachIndexed { index, entry ->
             PinnedFolderRow(entry, groupPosition(index, folders.size), preview, onOpen, menu)
         }

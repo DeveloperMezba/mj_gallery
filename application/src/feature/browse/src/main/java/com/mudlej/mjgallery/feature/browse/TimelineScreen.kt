@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -121,7 +122,8 @@ fun TimelineScreen(
             } else Column(Modifier.onSizeChanged { scroll.resize(it.height.toFloat()) }
                 .graphicsLayer { translationY = -scroll.collapsedPx }) {
                 if (rootHeader) MjLargeHeader(title, supporting, scroll, travels = false)
-                pinnedStrip()
+                val pinnedColumns = remember(gridConfiguration) { { width: Float -> resolveTimelineColumnCount(width, gridConfiguration) } }
+                CompositionLocalProvider(LocalPinnedColumns provides pinnedColumns) { pinnedStrip() }
             }
         }
     }

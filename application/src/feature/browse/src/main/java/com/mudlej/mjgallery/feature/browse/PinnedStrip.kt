@@ -1,32 +1,32 @@
 package com.mudlej.mjgallery.feature.browse
 
-import kotlinx.coroutines.delay
-import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
-import com.mudlej.mjgallery.domain.media.PinScope
-import com.mudlej.mjgallery.domain.media.ViewerReturnRequest
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import android.text.BidiFormatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,11 +36,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
 import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaTile
+import com.mudlej.mjgallery.domain.media.PinScope
+import com.mudlej.mjgallery.domain.media.ViewerReturnRequest
+import kotlinx.coroutines.delay
 
-internal val PinnedTileSize = 96.dp
+internal val LocalPinnedColumns = staticCompositionLocalOf<(Float) -> Int> { { 3 } }
 
 @Composable
 internal fun PinnedStrip(
@@ -48,39 +53,43 @@ internal fun PinnedStrip(
     preview: TimelinePreview,
     returnedKey: MediaKey?,
     modifier: Modifier = Modifier,
-    rowState: LazyListState = rememberLazyListState(),
 ) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.secondaryContainer)
-            .testTag("pinned-strip"),
+    val columnsFor = LocalPinnedColumns.current
+    BoxWithConstraints(modifier.fillMaxWidth().testTag("pinned-strip")) {
+        val columns = columnsFor(maxWidth.value).coerceAtLeast(1)
+        val gap = TIMELINE_GRID_ITEM_GAP_DP.dp
+        val cell = (maxWidth - TIMELINE_GRID_HORIZONTAL_PADDING_DP.dp * 2 - gap * (columns - 1)) / columns
+        Column(Modifier.fillMaxWidth()) {
+            PinnedDayHeader()
+            Column(
+                Modifier.padding(horizontal = TIMELINE_GRID_HORIZONTAL_PADDING_DP.dp),
+                verticalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                items.chunked(columns).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        row.forEach { tile ->
+                            key(tile.key.volumeName, tile.key.kind, tile.key.mediaStoreId) {
+                                PinnedTile(tile, preview, tile.key == returnedKey, cell)
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun PinnedDayHeader() {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = TIMELINE_DAY_HEADER_HEIGHT)
+            .padding(horizontal = TIMELINE_DAY_HEADER_INSET + TIMELINE_GRID_HORIZONTAL_PADDING_DP.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            text = stringResource(R.string.browse_pinned),
-            style = MaterialTheme.typography.titleSmallEmphasized,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
-                .semantics { heading() },
-        )
-        LaunchedEffect(returnedKey) {
-            val index = items.indexOfFirst { it.key == returnedKey }
-            if (returnedKey != null && index >= 0 && rowState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
-                rowState.scrollToItem(index)
-            }
-        }
-        LazyRow(
-            state = rowState,
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(items, key = { "${it.key.volumeName}:${it.key.kind}:${it.key.mediaStoreId}" }, contentType = { "pinned" }) { tile ->
-                PinnedTile(tile, preview, tile.key == returnedKey)
-            }
-        }
+        Text(stringResource(R.string.browse_pinned), style = timelineDayHeaderStyle(), modifier = Modifier.semantics { heading() })
+        Icon(Icons.Rounded.PushPin, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -89,14 +98,14 @@ private fun PinnedTile(
     tile: MediaTile,
     preview: TimelinePreview,
     returned: Boolean,
+    size: Dp,
 ) {
-    val shape = RoundedCornerShape(16.dp)
     val description = mediaTypeDescription(tile, BidiFormatter.getInstance().unicodeWrap(tile.displayName))
-    val edgePx = with(LocalDensity.current) { PinnedTileSize.roundToPx() }
+    val edgePx = with(LocalDensity.current) { size.roundToPx() }
     Box(
         modifier = Modifier
-            .size(PinnedTileSize)
-            .clip(shape)
+            .size(size)
+            .clip(TimelineTileShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .viewerReturnGlow(returned, MaterialTheme.colorScheme.primary)
             .then(if (preview.ownsSemantics) Modifier else Modifier.semantics { contentDescription = description })

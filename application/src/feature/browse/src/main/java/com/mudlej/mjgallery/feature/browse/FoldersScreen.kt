@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -171,7 +172,10 @@ internal fun FoldersScreen(
                         .graphicsLayer { translationY = -headerScroll.collapsedPx }) {
                         if (folder == null) MjLargeHeader(rootTitle,
                             stringResource(R.string.browse_folders_supporting), headerScroll, travels = false)
-                        block()
+                        val pinnedColumns = remember(mediaGridConfiguration) {
+                            { width: Float -> resolveMediaGridColumnCount(width, mediaGridConfiguration) }
+                        }
+                        CompositionLocalProvider(LocalPinnedColumns provides pinnedColumns) { block() }
                     }
                 }
             }

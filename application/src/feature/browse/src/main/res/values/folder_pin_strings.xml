@@ -1,8 +1,8 @@
 <resources>
     <string name="browse_pin_folder">Pin folder</string>
     <string name="browse_unpin_folder">Unpin folder</string>
-    <string name="browse_add_shortcut">Add shortcut</string>
-    <string name="browse_remove_shortcut">Remove shortcut</string>
+    <string name="browse_add_shortcut">Add to Folders shortcuts</string>
+    <string name="browse_remove_shortcut">Remove from Folders shortcuts</string>
     <string name="browse_shortcuts">Shortcuts</string>
     <string name="browse_folder_options">Folder options</string>
 </resources>

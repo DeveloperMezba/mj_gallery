@@ -86,6 +86,7 @@ class LibraryCoordinator @Inject internal constructor(
                     if (dao.gateAccess(scope, reselected)) {
                         mutableState.value = if (scope.bothDenied) LibraryState.Denied(scope)
                         else LibraryState.Bootstrapping
+                        activeRefreshTrigger.get()?.let(::rememberRefresh)
                         activeRefreshJob.get()?.cancel()
                     }
                 }

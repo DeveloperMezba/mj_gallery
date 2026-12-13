@@ -2,13 +2,17 @@ package com.mudlej.mjgallery.feature.browse
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import com.mudlej.mjgallery.design.MessageLength
+import com.mudlej.mjgallery.design.MjOverflowItem
 import com.mudlej.mjgallery.design.MjSnackbarHost
 import com.mudlej.mjgallery.design.show
 import com.mudlej.mjgallery.domain.media.MediaViewingRequest
 import com.mudlej.mjgallery.domain.media.MediaCollection
 import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
+import com.mudlej.mjgallery.domain.media.MediaTile
+import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.domain.media.ViewerReturnRequest
 import com.mudlej.mjgallery.domain.media.ViewerReturnReceipt
 import androidx.paging.LoadState
@@ -46,6 +50,8 @@ import com.mudlej.mjgallery.preferences.PreferenceLoadState
 import com.mudlej.mjgallery.preferences.PreferenceStore
 import arrow.core.Either
 import java.time.ZoneId
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -59,6 +65,7 @@ fun FoldersRoute(
     previewRenderer: PreviewRenderer,
     previewPrefetchLifecycle: com.mudlej.mjgallery.media.PreviewPrefetchLifecycle,
     onOpenFolder: (FolderId) -> Unit,
+    onOpenShortcut: (FolderId) -> Unit = onOpenFolder,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onResolveFolder: (FolderId?, (Boolean) -> Unit) -> Unit,
@@ -135,6 +142,34 @@ fun FoldersRoute(
     val writeMutex = remember { Mutex() }
     val scope = rememberCoroutineScope()
     val writeFailed = stringResource(R.string.browse_preference_update_failed)
+    val folderPins: FolderPinViewModel = viewModel(factory = hiltViewModelFactory)
+    val pinnedFolders by remember(folderPins, folder) { folderPins.pinnedFolders(folder) }
+        .collectAsStateWithLifecycle(emptyList())
+    val shortcuts by remember(folderPins, folder) {
+        if (folder == null) folderPins.shortcuts() else flowOf(emptyList())
+    }.collectAsStateWithLifecycle(emptyList())
+    val stripScope = folder?.let { PinScope.Directory(it.volumeName, it.relativePath) }
+    val strip: PinnedStripViewModel? = stripScope?.let { viewModel(key = "mj.pinned.strip", factory = hiltViewModelFactory) }
+    LaunchedEffect(strip, stripScope) { if (strip != null && stripScope != null) strip.bind(stripScope) }
+    val pinnedItems by (strip?.items ?: remember { MutableStateFlow(emptyList<MediaTile>()) })
+        .collectAsStateWithLifecycle()
+    val stripPreview = rememberSelectableMediaPreview(previewRenderer, selection,
+        com.mudlej.mjgallery.library.MediaSelectionScope.Folder(folder), onOpenMedia?.let { open ->
+            { tile -> stripScope?.let { open(MediaViewingRequest(MediaCollection(MediaCollectionMembership.Pinned(it)), tile)) } }
+        })
+    val folderMenu: @Composable (FolderId) -> List<MjOverflowItem> = { folderPinMenu(it, folderPins) }
+    val headerBlock: (@Composable () -> Unit)? =
+        if (shortcuts.isEmpty() && pinnedFolders.isEmpty() && pinnedItems.isEmpty()) null else {
+            {
+                Column {
+                    if (folder == null && shortcuts.isNotEmpty()) ShortcutsSection(shortcuts, preview, onOpenShortcut) { folderPins.setShortcut(it, false) }
+                    if (pinnedFolders.isNotEmpty()) PinnedFoldersSection(pinnedFolders, preview, onOpenFolder, folderMenu,
+                        if (folder == null) stringResource(R.string.browse_pinned) else null)
+                    if (pinnedItems.isNotEmpty()) PinnedStrip(pinnedItems, stripPreview, returnedKey)
+                }
+            }
+        }
+    val folderActions: List<MjOverflowItem> = folder?.let { folderPinMenu(it, folderPins) } ?: emptyList()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val profile = resolveTimelineGridProfile(maxWidth.value)
         FoldersScreen(
@@ -175,6 +210,9 @@ fun FoldersRoute(
             sort = sort,
             onOpenSearch = onOpenSearch,
             onLock = if (folder != null && onLock != null) { { onLock(folder.lock()) } } else null,
+            folderMenu = folderMenu,
+            folderActions = folderActions,
+            headerBlock = headerBlock,
         )
         MjSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }

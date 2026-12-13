@@ -60,6 +60,7 @@ abstract class LibraryAuthorityBindings {
     @Binds abstract fun bindStartupPreviewWarmupReader(reader: RoomStartupPreviewWarmupReader): StartupPreviewWarmupReader
     @Binds abstract fun bindViewerReader(reader: RoomViewerReader): ViewerReader
     @Binds abstract fun bindHiddenMedia(media: RoomHiddenMedia): HiddenMedia
+    @Binds abstract fun bindPins(pins: RoomPins): Pins
     @Binds abstract fun bindShareLockStore(store: FileShareLockStore): ShareLockStore
     @Binds abstract fun bindLockedMedia(media: RoomLockedMedia): LockedMedia
     @Binds abstract fun bindAlbumLastVisited(store: RoomAlbumLastVisited): AlbumLastVisited

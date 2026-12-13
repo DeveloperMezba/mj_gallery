@@ -211,7 +211,7 @@ class RoomHiddenMedia internal constructor(
         val albums = dao.hiddenAlbums().map { row ->
             val cover = if (row.itemCount == 0) null else dao.hiddenAlbumRows(row.volumeName, row.relativePath, 1).firstOrNull()
             HiddenAlbum(AlbumId(row.volumeName, row.relativePath), row.itemCount, cover?.item()?.media)
-        }.sortedWith(compareBy({ albumPinRank(it.album.relativePath) }, { it.album.relativePath.lowercase() },
+        }.sortedWith(compareBy({ defaultAlbumPin(it.album.relativePath) }, { it.album.relativePath.lowercase() },
             { it.album.relativePath }, { it.album.volumeName }))
         readHiddenItems(database).map { HiddenContent(albums, it, catalog) }
     } catch (failure: SQLiteException) {
@@ -222,9 +222,9 @@ class RoomHiddenMedia internal constructor(
 internal fun hideBulkThreshold(visibleItems: Int) = maxOf(MIN_BULK_KEYS, visibleItems / VISIBLE_ITEMS_PER_KEY)
 private const val MIN_BULK_KEYS = 250
 private const val VISIBLE_ITEMS_PER_KEY = 32
-private const val ID_CHUNK = 900
+internal const val ID_CHUNK = 900
 
-private inline fun List<MediaKey>.forEachIdChunk(block: (String, MediaKind, List<Long>) -> Unit) =
+internal inline fun Collection<MediaKey>.forEachIdChunk(block: (String, MediaKind, List<Long>) -> Unit) =
     groupBy { it.volumeName to it.kind }.forEach { (group, keys) ->
         keys.map(MediaKey::mediaStoreId).chunked(ID_CHUNK).forEach { block(group.first, group.second, it) }
     }
@@ -238,20 +238,20 @@ internal suspend fun readHiddenItems(database: LibraryDatabase): Either<Timeline
 internal suspend fun readHiddenAlbum(database: LibraryDatabase, album: AlbumId): Either<TimelineReaderFailure, List<MediaTile>> =
     hiddenRead { database.hiddenDao().hiddenAlbumRows(album.volumeName, album.relativePath, -1).map { it.item().media } }
 
-private inline fun <T> hiddenRead(read: () -> T): Either<TimelineReaderFailure, T> = try {
+internal inline fun <T> hiddenRead(read: () -> T): Either<TimelineReaderFailure, T> = try {
     read().right()
 } catch (failure: SQLiteException) {
     (failure.toTimelineReaderFailure() ?: throw failure).left()
 }
 
 private val hiddenOrder = compareBy<HiddenMediaItem>(
-    { it.album?.relativePath?.let(::albumPinRank) ?: 3 },
+    { it.album?.relativePath?.let(::defaultAlbumPin) ?: 3 },
     { it.album?.relativePath?.lowercase() ?: "" },
     { it.album?.relativePath ?: "" },
     { it.album?.volumeName ?: it.media.key.volumeName },
 )
 
-private fun albumPinRank(path: String): Int {
+internal fun defaultAlbumPin(path: String): Int {
     val folder = path.trimEnd('/').lowercase()
     return when {
         folder == "camera" || folder.endsWith("/camera") -> 0

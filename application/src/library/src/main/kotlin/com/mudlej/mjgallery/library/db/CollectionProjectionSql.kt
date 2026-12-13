@@ -36,13 +36,16 @@ internal object CollectionProjectionSql {
             coverDateAddedSortValue, coverKind, coverMediaStoreId, coverMediaStoreIdSortValue
         )
         SELECT volumeName, relativePath, albumItemCount,
-               CASE
-                 WHEN lower(rtrim(relativePath, '/')) = 'camera'
-                   OR lower(rtrim(relativePath, '/')) LIKE '%/camera' THEN 0
-                 WHEN lower(rtrim(relativePath, '/')) = 'screenshots'
-                   OR lower(rtrim(relativePath, '/')) LIKE '%/screenshots' THEN 1
-                 ELSE 2
-               END,
+               COALESCE((SELECT CASE WHEN pin.pinned = 1 THEN 2 + pin.sequence ELSE $UNPINNED_RANK END
+                         FROM album_pin AS pin
+                         WHERE pin.volumeName = ranked.volumeName AND pin.relativePath = ranked.relativePath),
+                        CASE
+                          WHEN lower(rtrim(relativePath, '/')) = 'camera'
+                            OR lower(rtrim(relativePath, '/')) LIKE '%/camera' THEN 0
+                          WHEN lower(rtrim(relativePath, '/')) = 'screenshots'
+                            OR lower(rtrim(relativePath, '/')) LIKE '%/screenshots' THEN 1
+                          ELSE $UNPINNED_RANK
+                        END),
                timelineSortInstant, dateAddedSortValue, kind, mediaStoreId, mediaStoreIdSortValue
         FROM ranked WHERE coverRank = 1
     """

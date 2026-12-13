@@ -11,6 +11,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.Icons
 import android.text.BidiFormatter
@@ -123,6 +125,7 @@ internal fun AlbumsScreen(
     onLockAlbum: ((AlbumId) -> Unit)? = null,
     onOpenSearch: (() -> Unit)? = null,
     pick: MediaPick? = null,
+    onTogglePin: ((AlbumId, Boolean) -> Unit)? = null,
 ) {
     val content = state as? AlbumsScreenState.Content
     val pageRefreshFailed = content != null && !content.catalogOutdated && pagingIdentity == content.identity &&
@@ -233,6 +236,7 @@ internal fun AlbumsScreen(
                         onHideAlbum,
                         onLockAlbum,
                         headerScroll,
+                        onTogglePin,
                     )
                 }
             }
@@ -260,6 +264,7 @@ private fun AlbumsGrid(
     onHideAlbum: ((AlbumId, String, Int) -> Unit)?,
     onLockAlbum: ((AlbumId) -> Unit)?,
     headerScroll: MjHeaderScroll,
+    onTogglePin: ((AlbumId, Boolean) -> Unit)?,
 ) {
     val pagedValues = items.itemSnapshotList.items
     val usingSeed = pagingIdentity != content.identity || pagedValues.isEmpty()
@@ -400,6 +405,7 @@ private fun AlbumsGrid(
                         onDetails = onAlbumDetails,
                         onHide = onHideAlbum,
                         onLock = onLockAlbum,
+                        onTogglePin = onTogglePin,
                     )
                 } else if (layout == CollectionLayout.GRID) {
                     Box(Modifier.fillMaxWidth().aspectRatio(ALBUM_COVER_ASPECT_RATIO).clip(albumCoverShape(tileEdgePx))
@@ -426,6 +432,7 @@ private fun AlbumCard(
     onDetails: (AlbumId, String) -> Unit,
     onHide: ((AlbumId, String, Int) -> Unit)?,
     onLock: ((AlbumId) -> Unit)?,
+    onTogglePin: ((AlbumId, Boolean) -> Unit)?,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val haptics = LocalHapticFeedback.current
@@ -436,6 +443,12 @@ private fun AlbumCard(
         options = true
     }
     val optionItems = listOfNotNull(
+        onTogglePin?.let { toggle ->
+            MjOverflowItem(
+                stringResource(if (item.summary.pinned) R.string.browse_unpin_album else R.string.browse_pin_album),
+                icon = if (item.summary.pinned) Icons.Outlined.PushPin else Icons.Rounded.PushPin,
+            ) { toggle(item.summary.id, !item.summary.pinned) }
+        },
         MjOverflowItem(stringResource(R.string.browse_details), icon = Icons.Rounded.Info) { onDetails(item.summary.id, name) },
         onHide?.let { hide ->
             MjOverflowItem(stringResource(R.string.browse_hide_album), icon = Icons.Rounded.VisibilityOff) { hide(item.summary.id, name, item.summary.itemCount) }
@@ -460,7 +473,8 @@ private fun AlbumCard(
             CollectionRow(name, countText, description, item.summary.cover, stablePreview,
                 onOpen = { onOpenAlbum(item.summary.id) },
                 path = BidiFormatter.getInstance(locale).unicodeWrap(item.summary.id.relativePath.ifEmpty { "/" }),
-                position = listPosition, onLongClick = showOptions, onLongClickLabel = optionsLabel)
+                position = listPosition, onLongClick = showOptions, onLongClickLabel = optionsLabel,
+                marked = item.summary.marked)
         }
         return
     }
@@ -487,6 +501,7 @@ private fun AlbumCard(
                     scaleX = press
                     scaleY = press
                 }
+                .pinnedMarker(item.summary.marked, coverShape)
                 .clip(coverShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .then(focusRing)

@@ -164,6 +164,7 @@ class ViewerViewModel internal constructor(
                     it.media.trashPosition ?: com.mudlej.mjgallery.domain.media.TrashPosition(null, it.media.key)
                 })
             } else if (request.collection.membership is com.mudlej.mjgallery.domain.media.MediaCollectionMembership.Hidden ||
+                request.collection.membership is com.mudlej.mjgallery.domain.media.MediaCollectionMembership.Pinned ||
                 request.collection.membership == com.mudlej.mjgallery.domain.media.MediaCollectionMembership.Locked) {
                 candidates
             } else candidates.sortedWith(compareBy(mediaPositionComparator(request.collection.field, request.collection.direction)) {

@@ -1,0 +1,151 @@
+package com.mudlej.mjgallery.library
+
+import com.mudlej.mjgallery.domain.media.AlbumId
+import com.mudlej.mjgallery.domain.media.MediaKey
+import com.mudlej.mjgallery.domain.media.MediaKind
+import com.mudlej.mjgallery.domain.media.PinScope
+import com.mudlej.mjgallery.library.db.PINNED_ROWS
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PinsTest {
+    private val volume = "external_primary"
+    private val camera = "DCIM/Camera/"
+    private val screenshots = "Pictures/Screenshots/"
+    private val albumA = "Pictures/A/"
+    private val albumB = "Pictures/B/"
+    private val other = "Pictures/Other/"
+
+    @Test fun albumsFollowPinOrderAndDefaultsCanBeUnpinned() = runBlocking {
+        val fixture = TimelineReaderRoomFixture()
+        try {
+            val rows = listOf(
+                fixture.staged(volume, MediaKind.IMAGE, 1, 1_000L, 1L).copy(relativePath = camera),
+                fixture.staged(volume, MediaKind.IMAGE, 2, 2_000L, 2L).copy(relativePath = screenshots),
+                fixture.staged(volume, MediaKind.IMAGE, 3, 3_000L, 3L).copy(relativePath = albumA),
+                fixture.staged(volume, MediaKind.IMAGE, 4, 4_000L, 4L).copy(relativePath = albumB),
+            )
+            fixture.publish(rows)
+            val pins = RoomPins(fixture.database)
+            assertEquals(listOf(camera, screenshots, albumB, albumA), order(fixture))
+
+            pins.pinAlbum(AlbumId(volume, albumA))
+            assertEquals(listOf(camera, screenshots, albumA, albumB), order(fixture))
+            val pinned = summaries(fixture)
+            assertTrue(pinned.getValue(albumA).pinned)
+            assertTrue(pinned.getValue(albumA).marked)
+            assertTrue(pinned.getValue(camera).pinned)
+            assertFalse(pinned.getValue(camera).marked)
+            assertFalse(pinned.getValue(albumB).pinned)
+
+            pins.unpinAlbum(AlbumId(volume, camera))
+            pins.pinAlbum(AlbumId(volume, albumB))
+            pins.pinAlbum(AlbumId(volume, camera))
+            assertEquals(listOf(screenshots, albumA, albumB, camera), order(fixture))
+            assertFalse(summaries(fixture).getValue(camera).marked)
+
+            fixture.publish(rows)
+            assertEquals(listOf(screenshots, albumA, albumB, camera), order(fixture))
+
+            assertTrue(pins.albumPinned(AlbumId(volume, camera)))
+            pins.unpinAlbum(AlbumId(volume, screenshots))
+            assertFalse(pins.albumPinned(AlbumId(volume, screenshots)))
+        } finally { fixture.close() }
+    }
+
+    @Test fun memoriesStillUseCameraAfterUnpinning() = runBlocking {
+        val fixture = TimelineReaderRoomFixture()
+        try {
+            val rows = listOf(
+                fixture.staged(volume, MediaKind.IMAGE, 1, 1_000L, 1L).copy(relativePath = camera),
+                fixture.staged(volume, MediaKind.IMAGE, 2, 2_000L, 2L).copy(relativePath = albumA),
+            )
+            fixture.publish(rows)
+            RoomPins(fixture.database).unpinAlbum(AlbumId(volume, camera))
+            val choices = fixture.database.memorySourceDao().choices(revision(fixture))
+            assertTrue(choices.single { it.album.relativePath == camera }.included)
+        } finally { fixture.close() }
+    }
+
+    @Test fun pinnedStripFollowsScopeOrderHidingAndReusedIds() = runBlocking {
+        val fixture = TimelineReaderRoomFixture()
+        try {
+            val rows = (1L..6L).map { id ->
+                fixture.staged(volume, MediaKind.IMAGE, id, id * 1_000L, id)
+                    .copy(relativePath = if (id <= 4) camera else other)
+            }
+            fixture.publish(rows)
+            val pins = RoomPins(fixture.database)
+            val directory = PinScope.Directory(volume, camera)
+
+            assertEquals(3, pins.pin(PinScope.Timeline, listOf(key(3), key(1), key(5))))
+            assertEquals(1, pins.pin(directory, listOf(key(2))))
+            assertEquals(listOf(key(3), key(1), key(5)), strip(pins, PinScope.Timeline))
+            assertEquals(listOf(key(2)), strip(pins, directory))
+            pins.pin(directory, listOf(key(5)))
+            assertEquals(listOf(key(2)), strip(pins, directory))
+
+            val hidden = RoomHiddenMedia(fixture.database) {}
+            assertEquals(1, hidden.hide(listOf(key(3))))
+            assertEquals(listOf(key(1), key(5)), strip(pins, PinScope.Timeline))
+            assertEquals(1, hidden.unhide(listOf(key(3))))
+            assertEquals(listOf(key(3), key(1), key(5)), strip(pins, PinScope.Timeline))
+
+            assertEquals(setOf(key(1), key(2)), pins.pinnedAmong(listOf(key(1), key(2), key(4))))
+            assertEquals(setOf(key(1)), pins.pinnedIn(PinScope.Timeline, listOf(key(1), key(2))))
+            assertEquals(1, pins.unpin(PinScope.Timeline, listOf(key(1))))
+            assertEquals(listOf(key(3), key(5)), strip(pins, PinScope.Timeline))
+
+            fixture.publish(rows.map { if (it.mediaStoreId == 3L) it.copy(dateAdded = 999L) else it })
+            assertEquals(listOf(key(5)), strip(pins, PinScope.Timeline))
+            assertEquals(emptySet<MediaKey>(), pins.pinnedAmong(listOf(key(3))))
+            assertEquals(emptySet<MediaKey>(), pins.pinnedIn(directory, listOf(key(5))))
+            assertEquals(0, pins.prune())
+        } finally { fixture.close() }
+    }
+
+    @Test fun stripQueryUsesTheScopeIndexAndTheMediaKey() {
+        val fixture = TimelineReaderRoomFixture()
+        try {
+            val explained = PINNED_ROWS
+                .replace(":scopeKind", "'TIMELINE'")
+                .replace(":scopeVolume", "''")
+                .replace(":scopePath", "''")
+            val plan = fixture.database.query("EXPLAIN QUERY PLAN $explained", emptyArray()).use { cursor ->
+                buildList {
+                    val detail = cursor.getColumnIndexOrThrow("detail")
+                    while (cursor.moveToNext()) add(cursor.getString(detail))
+                }
+            }
+            assertTrue(plan.toString(), plan.any { it.contains("index_media_pin_scope_order") })
+            assertFalse(plan.toString(), plan.any { it.contains("SCAN m") })
+        } finally { fixture.close() }
+    }
+
+    private suspend fun revision(fixture: TimelineReaderRoomFixture): Long =
+        requireNotNull(fixture.database.albumDao().presentationSnapshot()).presentationRevision
+
+    private suspend fun order(fixture: TimelineReaderRoomFixture): List<String> {
+        val expected = revision(fixture)
+        return fixture.database.albumDao().catalogStart(expected, 10).map { it.relativePath }
+    }
+
+    private suspend fun summaries(fixture: TimelineReaderRoomFixture): Map<String, AlbumSummary> {
+        val expected = revision(fixture)
+        return fixture.database.albumDao().catalogStart(expected, 10)
+            .mapIndexed { index, row -> row.relativePath to row.toCatalogItem(index, expected).summary }
+            .toMap()
+    }
+
+    private suspend fun strip(pins: Pins, scope: PinScope): List<MediaKey> = withContext(Dispatchers.Main) {
+        requireNotNull(pins.observeStrip(scope).first().getOrNull()).map { it.key }
+    }
+
+    private fun key(id: Long) = requireNotNull(MediaKey.create(volume, MediaKind.IMAGE, id).getOrNull())
+}

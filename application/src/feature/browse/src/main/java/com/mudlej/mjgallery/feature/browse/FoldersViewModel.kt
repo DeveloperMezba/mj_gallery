@@ -14,6 +14,7 @@ import com.mudlej.mjgallery.library.FolderReaderFailure
 import com.mudlej.mjgallery.library.FolderTarget
 import com.mudlej.mjgallery.library.LibraryCoordinator
 import com.mudlej.mjgallery.library.LibraryState
+import com.mudlej.mjgallery.library.Pins
 import com.mudlej.mjgallery.library.RefreshTrigger
 import com.mudlej.mjgallery.domain.media.ViewerReturnRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,6 +30,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -41,16 +45,20 @@ internal class FoldersViewModel private constructor(
     private val savedState: SavedStateHandle,
     private val retryLibrary: () -> Unit,
     private val permissionChanged: () -> Unit,
+    private val pinChanges: Flow<Unit>,
 ) : ViewModel() {
-    @Inject constructor(coordinator: LibraryCoordinator, reader: FolderReader, savedState: SavedStateHandle) :
-        this(coordinator.state, reader, savedState, coordinator::retry, { coordinator.requestRefresh(RefreshTrigger.PERMISSION_RESULT) })
+    @Inject constructor(coordinator: LibraryCoordinator, reader: FolderReader, savedState: SavedStateHandle, pins: Pins) :
+        this(coordinator.state, reader, savedState, coordinator::retry, { coordinator.requestRefresh(RefreshTrigger.PERMISSION_RESULT) },
+            pins.folderTreePinChanges().drop(1))
 
-    internal constructor(library: StateFlow<LibraryState>, reader: FolderReader, savedState: SavedStateHandle) :
-        this(library, reader, savedState, {}, {})
+    internal constructor(library: StateFlow<LibraryState>, reader: FolderReader, savedState: SavedStateHandle,
+        pinChanges: Flow<Unit> = emptyFlow()) : this(library, reader, savedState, {}, {}, pinChanges)
 
     private data class Attachment(val query: FolderQuery, val active: Boolean)
     private val attachment = MutableStateFlow<Attachment?>(null)
     private val retries = MutableStateFlow(0L)
+    private val pinOrder = MutableStateFlow(0L)
+    private var openedPinOrder = 0L
     private val mutablePresentation = MutableStateFlow(EMPTY_FOLDERS)
     val presentation = mutablePresentation.asStateFlow()
     private var sequence = 0L
@@ -60,8 +68,9 @@ internal class FoldersViewModel private constructor(
     private var returnTarget: FolderViewport? = null
 
     init {
+        viewModelScope.launch { pinChanges.collect { pinOrder.value++ } }
         viewModelScope.launch {
-            combine(libraryStates, attachment, retries) { library, attached, retry -> Triple(library, attached, retry) }
+            combine(libraryStates, attachment, retries, pinOrder) { library, attached, retry, pins -> Triple(library, attached, retry to pins) }
                 .onEach { (library, _, _) ->
                     val current = presentation.value.state as? FoldersState.Content
                     if (library is LibraryState.Ready && current != null && current.identity.revision == library.presentationRevision &&
@@ -110,10 +119,14 @@ internal class FoldersViewModel private constructor(
         val current = presentation.value.state as? FoldersState.Content
         val retaining = current != null && current.visibility != null && current.visibility == library.visibility &&
             current.scope == library.scope && current.identity.query == attached?.query
-        if (retaining && viewerReturn.pending == null && current.identity.revision == library.presentationRevision && !current.outdated && !current.refreshFailed) return
+        val order = pinOrder.value
+        val unchanged = retaining && viewerReturn.pending == null && current.identity.revision == library.presentationRevision &&
+            !current.outdated && !current.refreshFailed
+        if (unchanged && openedPinOrder == order) return
+        if (unchanged && anchor?.target?.fallbackOrdinal == 0) anchor = null
         retire()
         mutablePresentation.value = if (retaining) presentation.value.copy(state = current.copy(outdated = true,
-            refreshing = attached.active)) else EMPTY_FOLDERS
+            refreshing = if (unchanged) current.refreshing else attached.active)) else EMPTY_FOLDERS
         if (attached?.active != true) return
         viewerReturn.resolving()
         var requested: FolderViewport?
@@ -158,6 +171,7 @@ internal class FoldersViewModel private constructor(
             viewerReturn.fallback()
             return
         }
+        openedPinOrder = order
         val identity = FolderIdentity(++sequence, attached.query, opened.presentationRevision)
         val resolved = requireNotNull(opened.resolvedTarget)
         val returning = viewerReturn.pending != null

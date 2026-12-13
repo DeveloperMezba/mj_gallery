@@ -24,6 +24,9 @@ import androidx.lifecycle.createSavedStateHandle
 import com.mudlej.mjgallery.ViewerActivity
 import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaViewingRequest
+import com.mudlej.mjgallery.domain.media.AlbumId
+import com.mudlej.mjgallery.domain.media.FolderId
+import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.domain.media.ViewerReturnRequest
 import com.mudlej.mjgallery.domain.media.ViewerReturnReceipt
 import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
@@ -150,6 +153,15 @@ internal fun ViewerReturnRequest.matches(route: AppNavKey?): Boolean = when (val
         is FolderKey -> membership.folder == route.folder
         is RootKey -> route.destination == RootDestination.FOLDERS && membership.folder.isRoot
         else -> false
+    }
+    is MediaCollectionMembership.Pinned -> when (val scope = membership.scope) {
+        PinScope.Timeline -> route == RootKey(RootDestination.TIMELINE)
+        is PinScope.Directory -> when (route) {
+            is AlbumKey -> route.album == AlbumId(scope.volumeName, scope.relativePath)
+            is FolderKey -> route.folder == FolderId(scope.volumeName, scope.relativePath)
+            is RootKey -> route.destination == RootDestination.FOLDERS && scope.relativePath.isEmpty()
+            else -> false
+        }
     }
 }
 

@@ -33,8 +33,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -49,11 +53,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
+import com.mudlej.mjgallery.design.MjAnchoredMenu
 import com.mudlej.mjgallery.design.MjEmptyState
 import com.mudlej.mjgallery.design.MjErrorState
 import com.mudlej.mjgallery.design.MjIcon
 import com.mudlej.mjgallery.design.MjIconGlyph
 import com.mudlej.mjgallery.design.MjLoadingState
+import com.mudlej.mjgallery.design.MjOverflowItem
 import com.mudlej.mjgallery.design.MjOverflowMenu
 import com.mudlej.mjgallery.design.MjPermissionScope
 import com.mudlej.mjgallery.design.MjPermissionState
@@ -110,19 +116,23 @@ internal fun FoldersScreen(
     sort: MediaSortControl? = null,
     onOpenSearch: (() -> Unit)? = null,
     onLock: (() -> Unit)? = null,
+    folderMenu: (@Composable (FolderId) -> List<MjOverflowItem>)? = null,
+    folderActions: List<MjOverflowItem> = emptyList(),
+    headerBlock: (@Composable () -> Unit)? = null,
 ) {
     val content = state as? FoldersState.Content
     val pageRefreshFailed = content != null && !content.outdated && pagingIdentity == content.identity &&
         items.loadState.refresh is LoadState.Error
     val retry = if (pageRefreshFailed) items::retry else onRetry
     val bidi = BidiFormatter.getInstance(LocalConfiguration.current.locales[0])
-    val headerScroll = if (folder == null) rememberMjHeaderScroll() else null
-    val headerHeight = if (headerScroll == null) 0.dp else mjLargeHeaderHeight()
+    val scrollingHeader = rememberMjHeaderScroll()
+    val headerScroll = scrollingHeader.takeIf { folder == null || headerBlock != null }
+    val headerHeight = if (folder == null) mjLargeHeaderHeight() else 0.dp
     val rootTitle = stringResource(R.string.browse_title_folders)
     MjRegionAwareRootLayout(layoutRegions, ready = false, header = {
         if (selectionBar != null) selectionBar() else Column {
             MjTopAppBar(title = folder?.let { bidi.unicodeWrap(it.name) } ?: rootTitle,
-                collapsed = headerScroll?.let { it::collapsed }, navigation = {
+                collapsed = headerScroll?.takeIf { folder == null }?.let { it::collapsed }, navigation = {
                 if (folder != null) MjTopAppBarIconButton(MjIconGlyph.BACK,
                     stringResource(R.string.browse_folder_back), onBack)
             }, actions = {
@@ -136,7 +146,8 @@ internal fun FoldersScreen(
                 sort?.let { MediaSortMenu(it) }
                 if (folder == null) MjTopAppBarIconButton(MjIconGlyph.SETTINGS,
                     stringResource(com.mudlej.mjgallery.design.R.string.design_settings), onOpenSettings)
-                onLock?.let { MjOverflowMenu(listOf(lockItem(R.string.browse_lock_folder, it)), inTopAppBar = true) }
+                MjOverflowMenu(folderActions + listOfNotNull(onLock?.let { lockItem(R.string.browse_lock_folder, it) }),
+                    inTopAppBar = true)
             })
             if (folder != null) Text(folderContext(folder), style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), maxLines = 2,
@@ -151,7 +162,19 @@ internal fun FoldersScreen(
         }
     }) { _, _, bottom, regionModifier ->
         BrowseRefreshOverlay(content?.refreshing == true, regionModifier) { modifier ->
-            if (headerScroll != null) MjLargeHeader(rootTitle, stringResource(R.string.browse_folders_supporting), headerScroll)
+            if (headerScroll != null) {
+                if (headerBlock == null) {
+                    MjLargeHeader(rootTitle, stringResource(R.string.browse_folders_supporting), headerScroll)
+                } else {
+                    val block = headerBlock
+                    Column(Modifier.onSizeChanged { headerScroll.resize(it.height.toFloat()) }
+                        .graphicsLayer { translationY = -headerScroll.collapsedPx }) {
+                        if (folder == null) MjLargeHeader(rootTitle,
+                            stringResource(R.string.browse_folders_supporting), headerScroll, travels = false)
+                        block()
+                    }
+                }
+            }
             val below = modifier.padding(top = headerHeight)
             when (state) {
                 FoldersState.Opening -> Box(modifier)
@@ -166,7 +189,7 @@ internal fun FoldersScreen(
                     FolderGrid(state, items, pagingIdentity, preview, onOpenFolder, onAnchorChanged,
                         bottom, pageRefreshFailed, modifier, mediaGridConfiguration,
                         onMediaGridDensityChanged, onPlacement, coverPreview, prefetch, returning, returnedKey,
-                        headerScroll)
+                        headerScroll, folderMenu)
                 }
             }
         }
@@ -204,6 +227,7 @@ private fun FolderGrid(
     returning: Boolean,
     returnedKey: MediaKey?,
     headerScroll: MjHeaderScroll?,
+    folderMenu: (@Composable (FolderId) -> List<MjOverflowItem>)?,
 ) {
     val lastViewed = LocalLastViewedMedia.current.value
     val usingSeed = pagingIdentity != content.identity || items.itemSnapshotList.items.isEmpty()
@@ -342,7 +366,7 @@ private fun FolderGrid(
                         if (coverPreview == null) preview(tile, label, failure, size, modifier)
                         else coverPreview(com.mudlej.mjgallery.library.CoverCollection.Folder(entry.id), content.identity.revision, content.visibility,
                             entry.itemCount, tile, label, failure, size, modifier)
-                    }, onOpenFolder)
+                    }, onOpenFolder, folderMenu)
                     is FolderEntry.Media -> if (slot.dayHeader) TimelineDayHeader(entry.item.epochDay, locale)
                         else TimelineTile(entry.item, entry.directItemCount, preview, edge, false,
                             glowing = entry.item.media.key == returnedKey, lastViewed = entry.item.media.key == lastViewed)
@@ -367,14 +391,30 @@ private fun FolderGrid(
 }
 
 @Composable
-private fun FolderRow(entry: FolderEntry.Directory, position: GroupPosition, preview: TimelinePreview, onOpen: (FolderId) -> Unit) {
+private fun FolderRow(
+    entry: FolderEntry.Directory,
+    position: GroupPosition,
+    preview: TimelinePreview,
+    onOpen: (FolderId) -> Unit,
+    menu: (@Composable (FolderId) -> List<MjOverflowItem>)?,
+) {
     val locale = LocalConfiguration.current.locales[0]
     val name = BidiFormatter.getInstance(locale).unicodeWrap(entry.id.name)
     val count = pluralStringResource(R.plurals.browse_album_item_count, entry.itemCount,
         NumberFormat.getIntegerInstance(locale).format(entry.itemCount))
     val description = stringResource(R.string.browse_folder_description, name, count, folderContext(entry.id))
-    CollectionRow(name, count, description, entry.cover, preview, onOpen = { onOpen(entry.id) }, folderBadge = true,
-        position = position, inset = 12.dp)
+    val haptics = LocalHapticFeedback.current
+    val optionsLabel = stringResource(R.string.browse_folder_options)
+    var options by remember { mutableStateOf(false) }
+    val showOptions = {
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        options = true
+    }
+    MjAnchoredMenu(options, { options = false }, if (options && menu != null) menu(entry.id) else emptyList()) {
+        CollectionRow(name, count, description, entry.cover, preview, onOpen = { onOpen(entry.id) }, folderBadge = true,
+            position = position, inset = 12.dp, onLongClick = menu?.let { { showOptions() } },
+            onLongClickLabel = optionsLabel)
+    }
 }
 
 @Composable
@@ -391,6 +431,7 @@ internal fun CollectionRow(
     inset: Dp = 0.dp,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
+    marked: Boolean = false,
 ) {
     val edge = folderCoverEdgePx(LocalDensity.current.density)
     Row(Modifier.fillMaxWidth().padding(horizontal = inset).clip(position.shape())
@@ -399,7 +440,7 @@ internal fun CollectionRow(
         .semantics(mergeDescendants = true) { contentDescription = description }
         .heightIn(min = 72.dp).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(56.dp).clip(CollectionRowCoverShape)) {
+        Box(Modifier.size(56.dp).pinnedMarker(marked, CollectionRowCoverShape).clip(CollectionRowCoverShape)) {
             preview(cover, description, stringResource(R.string.browse_preview_unavailable), edge, Modifier.fillMaxSize())
             if (folderBadge) MjIcon(
                 glyph = MjIconGlyph.FOLDER,
@@ -427,7 +468,7 @@ internal fun volumeLabel(volume: String): String = if (volume == "external_prima
         BidiFormatter.getInstance(LocalConfiguration.current.locales[0]).unicodeWrap(volume))
 
 @Composable
-private fun folderContext(folder: FolderId): String {
+internal fun folderContext(folder: FolderId): String {
     val bidi = BidiFormatter.getInstance(LocalConfiguration.current.locales[0])
     val path = folder.relativePath.split('/').joinToString("/") { bidi.unicodeWrap(it) }
     return stringResource(R.string.browse_folder_context, volumeLabel(folder.volumeName), path)

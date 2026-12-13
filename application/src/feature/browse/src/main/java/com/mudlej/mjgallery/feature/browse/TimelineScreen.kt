@@ -1,5 +1,9 @@
 package com.mudlej.mjgallery.feature.browse
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.SideEffect
 import android.text.BidiFormatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -87,6 +91,7 @@ fun TimelineScreen(
     returnedKey: MediaKey? = null,
     chrome: TimelineChrome = TimelineChrome(),
     selectionBar: (@Composable () -> Unit)? = null,
+    pinnedStrip: (@Composable () -> Unit)? = null,
 ) {
     val contentState = state as? TimelineScreenState.Content
     val pagingRefreshFailed = contentState != null &&
@@ -100,18 +105,24 @@ fun TimelineScreen(
         else -> null
     }?.takeIf { it.isPartial }
     val title = chrome.title ?: stringResource(R.string.browse_title_timeline)
-    val headerScroll = if (chrome.onBack == null) rememberMjHeaderScroll() else null
+    val rootHeader = chrome.onBack == null
+    val scrollingHeader = rememberMjHeaderScroll()
+    val headerScroll = scrollingHeader.takeIf { rootHeader || pinnedStrip != null }
     val largeHeader: (@Composable () -> Unit)? = headerScroll?.let { scroll ->
         {
             val count = contentState?.itemCount
-            MjLargeHeader(
-                title,
-                count?.let {
-                    pluralStringResource(R.plurals.browse_album_item_count, it,
-                        NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(it))
-                },
-                scroll,
-            )
+            val supporting = count?.let {
+                pluralStringResource(R.plurals.browse_album_item_count, it,
+                    NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(it))
+            }
+            if (pinnedStrip == null) {
+                SideEffect { scroll.resize(0f) }
+                MjLargeHeader(title, supporting, scroll)
+            } else Column(Modifier.onSizeChanged { scroll.resize(it.height.toFloat()) }
+                .graphicsLayer { translationY = -scroll.collapsedPx }) {
+                if (rootHeader) MjLargeHeader(title, supporting, scroll, travels = false)
+                pinnedStrip()
+            }
         }
     }
 
@@ -124,7 +135,7 @@ fun TimelineScreen(
             if (selectionBar != null) selectionBar() else MjTopAppBar(
                 title = title,
                 titleContentDescription = chrome.titleDescription,
-                collapsed = headerScroll?.let { it::collapsed },
+                collapsed = headerScroll?.takeIf { rootHeader }?.let { it::collapsed },
                 navigation = chrome.onBack?.let { back ->
                     { MjTopAppBarIconButton(MjIconGlyph.BACK, chrome.backDescription.orEmpty(), back) }
                 } ?: chrome.onClose?.let { close ->

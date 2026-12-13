@@ -481,7 +481,7 @@ internal class FolderPagingSource(
     }
 }
 
-private fun FolderChildPageRow.coverMedia() = com.mudlej.mjgallery.domain.media.MediaTile(
+internal fun FolderChildPageRow.coverMedia() = com.mudlej.mjgallery.domain.media.MediaTile(
     key = persistedMediaKey(volumeName, coverKind, coverMediaStoreId),
     displayName = coverDisplayName,
     mimeType = coverMimeType,

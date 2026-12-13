@@ -54,6 +54,7 @@ fun AlbumsRoute(
     val model: AlbumsViewModel = viewModel(factory = hiltViewModelFactory)
     val covers: CollectionCoverViewModel = viewModel(factory = hiltViewModelFactory)
     val details: AlbumDetailsViewModel = viewModel(factory = hiltViewModelFactory)
+    val albumPins: AlbumPinViewModel = viewModel(factory = hiltViewModelFactory)
     val coverPreview = rememberCollectionCoverPreview(covers, previewRenderer)
     val presentation by model.presentation.collectAsStateWithLifecycle()
     val state = presentation.state
@@ -101,6 +102,7 @@ fun AlbumsRoute(
                 preferences.albumContentSortDirection, preferences.albumContentSortField) },
             onAlbumDetails = details::show,
             onHideAlbum = onHideAlbum?.let { { album, name, count -> hideRequest = AlbumChangeRequest(album, name, count) } },
+            onTogglePin = if (pick == null) albumPins::setPinned else null,
             onLockAlbum = onLock?.let { lock -> { album -> lock(album.lock()) } },
             onOpenAlbum = onOpenAlbum,
             onOpenSettings = onOpenSettings,

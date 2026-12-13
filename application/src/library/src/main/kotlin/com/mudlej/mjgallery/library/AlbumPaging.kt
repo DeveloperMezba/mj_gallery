@@ -16,6 +16,7 @@ import com.mudlej.mjgallery.library.db.AlbumDao
 import com.mudlej.mjgallery.library.db.AlbumSummaryRow
 import com.mudlej.mjgallery.library.db.LibraryDatabase
 import com.mudlej.mjgallery.library.db.TimelinePresentationSnapshot
+import com.mudlej.mjgallery.library.db.UNPINNED_RANK
 import com.mudlej.mjgallery.library.db.descendingTimelineComponent
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
@@ -294,7 +295,8 @@ internal fun AlbumSummaryRow.toCatalogItem(ordinal: Int, revision: Long) = Album
         id = AlbumId(volumeName, relativePath),
         itemCount = itemCount,
         newestTimelineInstant = newestTimelineInstant,
-        pinned = pinRank < 2,
+        pinned = pinRank < UNPINNED_RANK,
+        marked = pinRank < UNPINNED_RANK && defaultAlbumPin(relativePath) == 2,
         cover = com.mudlej.mjgallery.domain.media.MediaTile(
             key = persistedMediaKey(volumeName, coverKind, coverMediaStoreId),
             displayName = coverDisplayName,

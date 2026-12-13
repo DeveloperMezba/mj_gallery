@@ -128,6 +128,7 @@ internal fun appRouteEntries(backStack: List<AppNavKey>, inputs: AppRouteInputs)
                         previewRenderer = inputs.preview,
                         previewPrefetchLifecycle = inputs.prefetch,
                         onOpenFolder = { inputs.navigate(FolderKey(it)) },
+                        onOpenShortcut = { inputs.navigate(FolderKey(it, fromShortcut = true)) },
                         onBack = { inputs.pop(null) },
                         onOpenSettings = { inputs.navigate(SettingsKey) },
                         onResolveFolder = inputs.resolveFolder,

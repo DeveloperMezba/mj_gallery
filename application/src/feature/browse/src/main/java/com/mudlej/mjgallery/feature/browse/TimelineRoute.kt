@@ -1,7 +1,13 @@
 package com.mudlej.mjgallery.feature.browse
 
+import com.mudlej.mjgallery.domain.media.MediaTile
+
+import com.mudlej.mjgallery.domain.media.PinScope
+
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.Icons
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,6 +32,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -245,6 +252,10 @@ fun TimelineRoute(
         visibleMedia = visibleMedia.takeIf { album != null },
     )
     val albumDetails: AlbumDetailsViewModel? = album?.let { viewModel(key = "mj.album.details", factory = hiltViewModelFactory) }
+    val albumPins: AlbumPinViewModel? = album?.let { viewModel(key = "mj.album.pins", factory = hiltViewModelFactory) }
+    val albumPinned by remember(album, albumPins) {
+        albumPins?.let { model -> album?.let(model::pinned) } ?: flowOf(null)
+    }.collectAsState(null)
     var hideRequest by rememberAlbumChangeRequest()
     val selection = rememberMediaSelection(hiltViewModelFactory, visible, onSelectionChanged)
     val selectionState by selection.state.collectAsStateWithLifecycle()
@@ -259,6 +270,18 @@ fun TimelineRoute(
             }
         }
     })
+
+    val stripScope = if (pick == null) album?.let { PinScope.Directory(it.volumeName, it.relativePath) } ?: PinScope.Timeline else null
+    val strip: PinnedStripViewModel? = stripScope?.let { viewModel(key = "mj.pinned.strip", factory = hiltViewModelFactory) }
+    LaunchedEffect(strip, stripScope) { if (strip != null && stripScope != null) strip.bind(stripScope) }
+    val pinnedItems by (strip?.items ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList<MediaTile>()) })
+        .collectAsStateWithLifecycle()
+    val stripPreview = rememberSelectableMediaPreview(previewRenderer, selection, selectionScope, onOpenMedia?.let { open ->
+        { tile -> stripScope?.let { open(MediaViewingRequest(MediaCollection(MediaCollectionMembership.Pinned(it)), tile)) } }
+    })
+    val pinnedStrip: (@Composable () -> Unit)? = if (pinnedItems.isEmpty()) null else {
+        { PinnedStrip(pinnedItems, stripPreview, returnedKey) }
+    }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val profile = resolveTimelineGridProfile(maxWidth.value)
@@ -281,6 +304,7 @@ fun TimelineRoute(
             },
             renderIdentityMarkers = renderIdentityMarkers,
             returnedKey = returnedKey,
+            pinnedStrip = pinnedStrip,
             modifier = Modifier.fillMaxSize(),
             layoutRegions = layoutRegions,
             chrome = album?.let {
@@ -288,6 +312,12 @@ fun TimelineRoute(
                 TimelineChrome(title, stringResource(R.string.browse_album_title_description, title, it.displayContext()),
                     onBack, stringResource(R.string.browse_back_to_albums),
                     if (pick != null) emptyList() else listOfNotNull(
+                        albumPinned?.let { pinned ->
+                            MjOverflowItem(
+                                stringResource(if (pinned) R.string.browse_unpin_album else R.string.browse_pin_album),
+                                icon = if (pinned) Icons.Outlined.PushPin else Icons.Rounded.PushPin,
+                            ) { albumPins?.setPinned(it, !pinned) }
+                        },
                         MjOverflowItem(stringResource(R.string.browse_details), icon = Icons.Rounded.Info) { albumDetails?.show(it, title) },
                         onHideAlbum?.let { _ ->
                             MjOverflowItem(stringResource(R.string.browse_hide_album), icon = Icons.Rounded.VisibilityOff) {

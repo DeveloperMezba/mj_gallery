@@ -1,0 +1,4 @@
+<resources>
+    <string name="browse_pin_album">Pin album</string>
+    <string name="browse_unpin_album">Unpin album</string>
+</resources>

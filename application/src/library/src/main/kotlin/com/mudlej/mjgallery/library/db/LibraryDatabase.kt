@@ -41,8 +41,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FolderMembershipEntity::class,
         FolderSortKeyEntity::class,
         CollectionProjectionControlEntity::class,
+        AlbumPinEntity::class,
+        FolderPinEntity::class,
+        FolderShortcutEntity::class,
+        MediaPinEntity::class,
     ],
-    version = 26,
+    version = 27,
     exportSchema = true,
 )
 @TypeConverters(LibraryTypeConverters::class)
@@ -56,6 +60,7 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun albumDao(): AlbumDao
     abstract fun folderDao(): FolderDao
     abstract fun hiddenDao(): HiddenDao
+    abstract fun pinDao(): PinDao
     abstract fun lockedDao(): LockedDao
     abstract fun albumLastVisitedDao(): AlbumLastVisitedDao
     abstract fun memoryDao(): MemoryDao

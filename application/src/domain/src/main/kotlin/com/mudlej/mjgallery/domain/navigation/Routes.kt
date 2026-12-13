@@ -98,7 +98,7 @@ data class AlbumRouteDescriptor(val album: AlbumId) : SecondaryRouteDescriptor
 
 @Serializable
 @SerialName("folder")
-data class FolderRouteDescriptor(val folder: FolderId) : SecondaryRouteDescriptor
+data class FolderRouteDescriptor(val folder: FolderId, val fromShortcut: Boolean = false) : SecondaryRouteDescriptor
 
 @Serializable
 @SerialName("hidden")
@@ -149,7 +149,8 @@ fun List<SecondaryRouteDescriptor>.isValidForRoot(root: RootDestination): Boolea
 
 private fun List<SecondaryRouteDescriptor>.isFolderChain(fromVolumeRoot: Boolean): Boolean =
     isNotEmpty() && all { (it as? FolderRouteDescriptor)?.folder?.relativePath?.isNotEmpty() == true } &&
-        (!fromVolumeRoot || (first() as FolderRouteDescriptor).folder.parent == null) &&
+        (!fromVolumeRoot || (first() as FolderRouteDescriptor).let { it.fromShortcut || it.folder.parent == null }) &&
+        drop(if (fromVolumeRoot) 1 else 0).none { (it as FolderRouteDescriptor).fromShortcut } &&
         zipWithNext().all { (parent, child) ->
             (child as FolderRouteDescriptor).folder.parent == (parent as FolderRouteDescriptor).folder
         }

@@ -98,6 +98,16 @@ interface FolderDao {
         relativePath: String,
     ): FolderChildPageRow?
 
+    @Query(FolderSql.PINNED_CHILDREN)
+    suspend fun pinnedChildren(
+        expectedRevision: Long,
+        volumeName: String?,
+        parent: String,
+    ): List<FolderChildPageRow>
+
+    @Query(FolderSql.SHORTCUTS)
+    suspend fun shortcuts(expectedRevision: Long): List<FolderChildPageRow>
+
     @Query(FolderSql.CHILDREN_EN_COUNT_BEFORE)
     suspend fun childrenEnglishCountBefore(
         expectedRevision: Long,
@@ -144,6 +154,7 @@ internal object FolderSql {
     private const val SHOWN_NODE = " AND ($NO_HIDDEN_ALBUM OR n.itemCount > $HIDDEN_BELOW) "
     private const val VISIBLE_DIRECT = """CASE WHEN $NO_HIDDEN_ALBUM OR NOT EXISTS (SELECT 1 FROM hidden_album AS ha
         WHERE ha.volumeName = n.volumeName AND ha.relativePath = n.relativePath) THEN n.directItemCount ELSE 0 END"""
+    private const val NOT_PINNED_NODE = " AND (NOT EXISTS (SELECT 1 FROM folder_pin) OR NOT EXISTS (SELECT 1 FROM folder_pin AS fp WHERE fp.volumeName = n.volumeName AND fp.relativePath = n.relativePath)) "
 
     private const val COVER_ROW = """CASE WHEN $NO_HIDDEN_ALBUM OR NOT EXISTS (SELECT 1 FROM hidden_album AS ha
             WHERE ha.volumeName = n.volumeName AND substr(ha.relativePath, 1, length(n.relativePath)) = n.relativePath)
@@ -214,7 +225,7 @@ internal object FolderSql {
         JOIN folder_node AS n ON n.volumeName = s.volumeName AND n.relativePath = s.relativePath
 """ + NODE_COVER_TABLES
     private const val CHILD_JOINS = CHILD_TABLES + """
-        WHERE s.volumeName = :volumeName AND s.parentPath = :parent AND s.keysReady = 1 $SHOWN_NODE
+        WHERE s.volumeName = :volumeName AND s.parentPath = :parent AND s.keysReady = 1 $SHOWN_NODE $NOT_PINNED_NODE
     """
     private const val CHILD_FROM_EN = """
         FROM folder_sort_key AS s INDEXED BY index_folder_sort_key_en
@@ -229,7 +240,7 @@ internal object FolderSql {
           AND a.albumMetadataReady = 1 AND a.presentationRevision = :expectedRevision
         JOIN volume_checkpoint AS v ON v.volumeName = n.volumeName AND v.mounted = 1
           AND v.reconcileState = 'READY' AND v.committedAccessEpoch = a.accessEpoch
-        WHERE s.volumeName = :volumeName AND s.parentPath = :parent AND s.keysReady = 1 $SHOWN_NODE
+        WHERE s.volumeName = :volumeName AND s.parentPath = :parent AND s.keysReady = 1 $SHOWN_NODE $NOT_PINNED_NODE
     """
     private const val CHILD_COUNT_FROM_AR = """
         FROM folder_sort_key AS s INDEXED BY index_folder_sort_key_ar
@@ -238,7 +249,7 @@ internal object FolderSql {
           AND a.albumMetadataReady = 1 AND a.presentationRevision = :expectedRevision
         JOIN volume_checkpoint AS v ON v.volumeName = n.volumeName AND v.mounted = 1
           AND v.reconcileState = 'READY' AND v.committedAccessEpoch = a.accessEpoch
-        WHERE s.volumeName = :volumeName AND s.parentPath = :parent AND s.keysReady = 1 $SHOWN_NODE
+        WHERE s.volumeName = :volumeName AND s.parentPath = :parent AND s.keysReady = 1 $SHOWN_NODE $NOT_PINNED_NODE
     """
     private const val CHILD_EXACT_FROM = """
         FROM folder_node AS n INDEXED BY sqlite_autoindex_folder_node_1
@@ -252,13 +263,15 @@ internal object FolderSql {
         JOIN media_item AS c ON c.volumeName = f.folderVolumeName AND c.kind = f.kind
           AND c.mediaStoreId = f.mediaStoreId AND c.accessEpoch = a.accessEpoch
         WHERE n.volumeName = :volumeName AND n.parentPath = :parent
-          AND n.relativePath = :relativePath $SHOWN_NODE
+          AND n.relativePath = :relativePath $SHOWN_NODE $NOT_PINNED_NODE
     """
 
     const val ROOT_SECTIONS = """
         SELECT n.volumeName,
                (SELECT COUNT(*) FROM folder_node AS child
                 WHERE child.volumeName = n.volumeName AND child.parentPath = ''
+                  AND (NOT EXISTS (SELECT 1 FROM folder_pin) OR NOT EXISTS (SELECT 1 FROM folder_pin AS fp
+                    WHERE fp.volumeName = child.volumeName AND fp.relativePath = child.relativePath))
                   AND ($NO_HIDDEN_ALBUM OR child.itemCount > $HIDDEN_BELOW_CHILD)) AS childCount,
                $VISIBLE_DIRECT AS directItemCount
     """ + ACTIVE_NODES + """
@@ -269,7 +282,7 @@ internal object FolderSql {
         "$VISIBLE_DIRECT AS directItemCount " + ACTIVE_NODES +
         " WHERE n.volumeName = :volumeName AND n.relativePath = :parent $SHOWN_NODE LIMIT 1"
     const val CHILD_COUNT = "SELECT COUNT(*) " + ACTIVE_NODES +
-        " WHERE n.volumeName = :volumeName AND n.parentPath = :parent $SHOWN_NODE"
+        " WHERE n.volumeName = :volumeName AND n.parentPath = :parent $SHOWN_NODE $NOT_PINNED_NODE"
     const val DESCENDANT_COUNT = "SELECT COALESCE((SELECT $VISIBLE_COUNT " + ACTIVE_NODES +
         " WHERE n.volumeName = :volumeName AND n.relativePath = :parent), 0)"
 
@@ -305,4 +318,36 @@ internal object FolderSql {
     const val DIRECT_COUNT = "SELECT COUNT(*) " + DIRECT
     const val DIRECT_EXACT = MEDIA + DIRECT +
         " AND m.kind = :kind AND m.mediaStoreId = :mediaStoreId LIMIT 1"
+
+    const val PINNED_CHILDREN = CHILD_SELECT + """
+        FROM folder_pin AS p
+        CROSS JOIN folder_node AS n ON n.volumeName = p.volumeName AND n.relativePath = p.relativePath
+        JOIN folder_sort_key AS s
+          ON s.volumeName = n.volumeName AND s.relativePath = n.relativePath AND s.keysReady = 1
+        JOIN access_state AS a ON a.singletonId = 1 AND a.phase = 'READY'
+          AND a.albumMetadataReady = 1 AND a.presentationRevision = :expectedRevision
+        JOIN volume_checkpoint AS v ON v.volumeName = n.volumeName AND v.mounted = 1
+          AND v.reconcileState = 'READY' AND v.committedAccessEpoch = a.accessEpoch
+        JOIN folder_membership AS f ON f.rowid = ($COVER_ROW)
+        JOIN media_item AS c ON c.volumeName = f.folderVolumeName AND c.kind = f.kind
+          AND c.mediaStoreId = f.mediaStoreId AND c.accessEpoch = a.accessEpoch
+        WHERE (:volumeName IS NULL OR n.volumeName = :volumeName) AND n.parentPath = :parent $SHOWN_NODE
+        ORDER BY p.sequence
+    """
+
+    const val SHORTCUTS = CHILD_SELECT + """
+        FROM folder_shortcut AS p
+        CROSS JOIN folder_node AS n ON n.volumeName = p.volumeName AND n.relativePath = p.relativePath
+        JOIN folder_sort_key AS s
+          ON s.volumeName = n.volumeName AND s.relativePath = n.relativePath AND s.keysReady = 1
+        JOIN access_state AS a ON a.singletonId = 1 AND a.phase = 'READY'
+          AND a.albumMetadataReady = 1 AND a.presentationRevision = :expectedRevision
+        JOIN volume_checkpoint AS v ON v.volumeName = n.volumeName AND v.mounted = 1
+          AND v.reconcileState = 'READY' AND v.committedAccessEpoch = a.accessEpoch
+        JOIN folder_membership AS f ON f.rowid = ($COVER_ROW)
+        JOIN media_item AS c ON c.volumeName = f.folderVolumeName AND c.kind = f.kind
+          AND c.mediaStoreId = f.mediaStoreId AND c.accessEpoch = a.accessEpoch
+        WHERE 1 = 1 $SHOWN_NODE
+        ORDER BY p.sequence
+    """
 }

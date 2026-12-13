@@ -9,6 +9,7 @@ import com.mudlej.mjgallery.domain.media.TimelineDayIndex
 import com.mudlej.mjgallery.domain.media.TimelineDirection
 import com.mudlej.mjgallery.domain.media.TimelinePageItem
 import com.mudlej.mjgallery.domain.media.TimelinePosition
+import com.mudlej.mjgallery.library.db.UNPINNED_RANK
 import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 
@@ -70,6 +71,7 @@ data class AlbumSummary(
     val newestTimelineInstant: Long,
     val pinned: Boolean,
     val cover: MediaTile,
+    val marked: Boolean = false,
 )
 
 data class AlbumCatalogItem(
@@ -77,7 +79,7 @@ data class AlbumCatalogItem(
     val globalOrdinal: Int,
     val presentationRevision: Long,
     val catalogPosition: AlbumCatalogPosition = AlbumCatalogPosition(
-        if (summary.pinned) 0 else 2,
+        if (summary.pinned) 0 else UNPINNED_RANK,
         summary.newestTimelineInstant,
         summary.id,
     ),

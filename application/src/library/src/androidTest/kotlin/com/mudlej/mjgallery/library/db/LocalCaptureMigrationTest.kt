@@ -107,6 +107,7 @@ class LocalCaptureMigrationTest {
     @Test fun aRowIndexedBeforeVersion20IsDatedAgainWhenItsGenerationAndDateTakenChangeAndOthersKeepTheirTime(): Unit = runBlocking {
         val name = "library-v19-v20".also(names::add)
         helper.createDatabase(name, 19).use { db ->
+            db.execSQL(ALBUM_PIN_V27)
             installCollectionProjectionSchema(db)
             db.execSQL("UPDATE collection_projection_control SET triggersEnabled = 0, sortKeyVersion = 'v'")
             db.execSQL("INSERT INTO access_state VALUES (1, 'FULL', 'FULL', 3, 'READY', NULL, 9, 20, 1)")
@@ -139,6 +140,7 @@ class LocalCaptureMigrationTest {
     }
 
     private fun seed(db: SupportSQLiteDatabase, items: Int) {
+        db.execSQL(ALBUM_PIN_V27)
         installCollectionProjectionSchema(db)
         db.execSQL("UPDATE collection_projection_control SET triggersEnabled = 0, sortKeyVersion = 'v'")
         db.execSQL("INSERT INTO access_state VALUES (1, 'FULL', 'FULL', 3, 'READY', NULL, 9, $items, 1)")
@@ -169,6 +171,7 @@ class LocalCaptureMigrationTest {
             db.execSQL("""INSERT INTO trash_item VALUES ('external_primary', 'IMAGE', $id, 'DCIM/Camera/', '$id', 'image/jpeg', 10, 10, 0,
                 $id, $id, 1, 1, 3, NULL, $EXPIRES, ${1_700_000_000_000L + id}, '$id', '$id', 0)""")
         }
+        db.execSQL("DROP TABLE album_pin")
     }
 
     private fun seedJournals(db: SupportSQLiteDatabase) {

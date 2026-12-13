@@ -290,7 +290,7 @@ class TransferCoordinatorTest {
         journal.put(journal.operation()!!.copy(phase = TransferPhase.RUNNING.name,
             destinationVolume = target.volumeName, destinationPath = target.relativePath))
         journal.put(journal.items(id).single().copy(phase = "COPIED"))
-        TransferRunner(journal, storage, admission, fixture.database.mutationDao()) { true }.run(id) { true }
+        TransferRunner(journal, storage, admission, fixture.database.mutationDao(), { true }).run(id) { true }
         assertEquals(TransferPhase.PAUSED.name, journal.operation()!!.phase)
         coordinator.cancel(id)
         val cancelled = await(TransferPhase.CANCELLED)

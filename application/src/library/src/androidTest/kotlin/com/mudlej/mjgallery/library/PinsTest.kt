@@ -1,6 +1,7 @@
 package com.mudlej.mjgallery.library
 
 import com.mudlej.mjgallery.domain.media.AlbumId
+import com.mudlej.mjgallery.domain.media.FolderId
 import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaKind
 import com.mudlej.mjgallery.domain.media.PinScope
@@ -125,6 +126,45 @@ class PinsTest {
             }
             assertTrue(plan.toString(), plan.any { it.contains("index_media_pin_scope_order") })
             assertFalse(plan.toString(), plan.any { it.contains("SCAN m") })
+        } finally { fixture.close() }
+    }
+
+    @Test fun movingADirectoryPinFollowsTheItemToItsNewPath() = runBlocking {
+        val fixture = TimelineReaderRoomFixture()
+        try {
+            fixture.publish(listOf(fixture.staged(volume, MediaKind.IMAGE, 1, 1_000L, 1L).copy(relativePath = albumA)))
+            val pins = RoomPins(fixture.database)
+            val from = PinScope.Directory(volume, albumA)
+            val to = PinScope.Directory(volume, albumB)
+            assertEquals(1, pins.pin(from, listOf(key(1))))
+            assertEquals(listOf(key(1)), strip(pins, from))
+
+            assertEquals(1, fixture.database.pinDao()
+                .moveDirectoryPins(volume, albumA, volume, albumB, volume, MediaKind.IMAGE, 1L))
+
+            assertEquals(emptySet<MediaKey>(), pins.pinnedIn(from, listOf(key(1))))
+            assertEquals(setOf(key(1)), pins.pinnedIn(to, listOf(key(1))))
+        } finally { fixture.close() }
+    }
+
+    @Test fun directoryPinnedTracksAlbumsFoldersAndShortcuts() = runBlocking {
+        val fixture = TimelineReaderRoomFixture()
+        try {
+            fixture.publish(listOf(fixture.staged(volume, MediaKind.IMAGE, 1, 1_000L, 1L).copy(relativePath = albumA)))
+            val pins = RoomPins(fixture.database)
+            val album = AlbumId(volume, albumA)
+            val folder = FolderId(volume, albumA)
+
+            assertFalse(pins.directoryPinned(album))
+            pins.pinAlbum(album)
+            assertTrue(pins.directoryPinned(album))
+            pins.unpinAlbum(album)
+            assertFalse(pins.directoryPinned(album))
+
+            pins.addShortcut(folder)
+            assertTrue(pins.directoryPinned(album))
+            pins.removeShortcut(folder)
+            assertFalse(pins.directoryPinned(album))
         } finally { fixture.close() }
     }
 

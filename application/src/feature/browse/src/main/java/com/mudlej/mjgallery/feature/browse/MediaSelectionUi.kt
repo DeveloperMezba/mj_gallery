@@ -1,7 +1,9 @@
 package com.mudlej.mjgallery.feature.browse
 
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PushPin
 import com.mudlej.mjgallery.domain.media.ShareLock
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
@@ -77,7 +79,7 @@ internal fun rememberMediaSelection(
 }
 
 @Composable
-internal fun MediaSelectionBar(state: MediaSelectionState, onClear: () -> Unit, onRetry: () -> Unit, onShare: (List<MediaTile>) -> Unit, onTrash: (List<MediaTile>) -> Unit = {}, onTransfer: MediaTransferAction? = null, onHide: MediaHideAction? = null, onDetails: ((MediaTile) -> Unit)? = null, onLock: MediaLockAction? = null) {
+internal fun MediaSelectionBar(state: MediaSelectionState, onClear: () -> Unit, onRetry: () -> Unit, onShare: (List<MediaTile>) -> Unit, onTrash: (List<MediaTile>) -> Unit = {}, onTransfer: MediaTransferAction? = null, onHide: MediaHideAction? = null, onDetails: ((MediaTile) -> Unit)? = null, onLock: MediaLockAction? = null, pin: SelectionPin? = null) {
     val count = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(state.items.size)
     val title = pluralStringResource(R.plurals.browse_selection_count, state.items.size, count)
     MjTopAppBar(
@@ -94,6 +96,8 @@ internal fun MediaSelectionBar(state: MediaSelectionState, onClear: () -> Unit, 
                 { onShare(state.items.values.toList()) }, enabled = state.active && state.verified)
             val enabled = state.active && state.verified
             val overflow = buildList {
+                if (pin != null) add(MjOverflowItem(stringResource(if (pin.allPinned) R.string.browse_unpin else R.string.browse_pin),
+                    enabled, if (pin.allPinned) Icons.Outlined.PushPin else Icons.Rounded.PushPin) { pin.toggle() })
                 if (onTransfer != null) {
                     add(MjOverflowItem(stringResource(R.string.browse_transfer_copy), enabled, Icons.Rounded.ContentCopy) {
                         onTransfer(TransferKind.COPY, state.items.values.toList(), onClear)

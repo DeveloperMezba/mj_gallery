@@ -258,7 +258,7 @@ internal class RoomMediaTransferCoordinator @Inject constructor(
                 val ready = journal.operation()?.takeIf { it.id == id }?.let {
                     it.phase != TransferPhase.CHECKING.name || preflight(it)
                 } == true
-                if (ready) TransferRunner(journal, storage, admission, database.mutationDao(), cancelSignal::get).run(id, foreground::get)
+                if (ready) TransferRunner(journal, storage, admission, database.mutationDao(), cancelSignal::get, pins = database.pinDao()).run(id, foreground::get)
                 journal.operation()?.takeIf { it.id == id }?.let {
                     if (it.phase == TransferPhase.COMPLETE.name) transition(id, DiagnosticOperationPhase.COMPLETED, DiagnosticOperationTransition.COMPLETED)
                     else if (it.phase == TransferPhase.ATTENTION.name) transition(id, DiagnosticOperationPhase.FAILED, DiagnosticOperationTransition.FAILED)

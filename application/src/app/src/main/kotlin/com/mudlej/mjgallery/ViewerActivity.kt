@@ -75,6 +75,7 @@ class ViewerActivity : AppCompatActivity() {
     @Inject lateinit var stills: StillZoomRenderer
     private val model: ViewerViewModel by viewModels()
     private val pinModel: com.mudlej.mjgallery.feature.viewer.ViewerPinViewModel by viewModels()
+    private val pinGuard: com.mudlej.mjgallery.feature.browse.PinGuardViewModel by viewModels()
     private val sharing: com.mudlej.mjgallery.feature.browse.MediaShareViewModel by viewModels()
     private val details: com.mudlej.mjgallery.feature.browse.MediaDetailsViewModel by viewModels()
     private val mutations: com.mudlej.mjgallery.feature.browse.MediaMutationViewModel by viewModels()
@@ -110,7 +111,7 @@ class ViewerActivity : AppCompatActivity() {
         lifecycleScope.launch { snackbar.show(message, if (kept) MessageLength.MEDIUM else MessageLength.SHORT) }
     }
 
-    private fun lock(item: MediaTile) {
+    private fun lock(item: MediaTile) = pinGuard.items(com.mudlej.mjgallery.domain.media.PinnedChange.LOCK, listOf(item.key)) {
         lifecycleScope.launch {
             val refused = shareLocking.lock(com.mudlej.mjgallery.domain.media.ShareLock.Items(listOf(item.key)))
             if (refused == null) openLocked() else snackbar.show(getString(refused), MessageLength.MEDIUM)
@@ -177,7 +178,10 @@ class ViewerActivity : AppCompatActivity() {
                                 ViewerScreen(model, images, stills, ::chrome, ::closeViewer, initialFrame = transferred,
                                     onPresented = { state, fit -> presented = state to fit },
                                     onShare = { sharing.review(listOf(it), hiddenAccess.unlocked.takeIf { hidden }) },
-                                    onMutation = { action, item -> mutations.review(action, listOf(item)) },
+                                    onMutation = { action, item ->
+                                        if (action != com.mudlej.mjgallery.library.MutationAction.TRASH) mutations.review(action, listOf(item))
+                                        else pinGuard.items(com.mudlej.mjgallery.domain.media.PinnedChange.TRASH, listOf(item.key)) { mutations.review(action, listOf(item)) }
+                                    },
                                     onTransfer = { action, item -> transfers.begin(action, listOf(item)) },
                                     onDetails = details::show,
                                     onEdit = ::edit,
@@ -185,7 +189,8 @@ class ViewerActivity : AppCompatActivity() {
                                     editable = ::editable,
                                     animatedEditable = eligibility::canEdit,
                                     pinned = pinned,
-                                    onTogglePin = togglePin)
+                                    onTogglePin = togglePin,
+                                    guardPinned = { change, item, go -> pinGuard.items(change, listOf(item.key), go) })
                                 MjSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                             }
                             com.mudlej.mjgallery.feature.browse.MediaTransferBar(transfers, destination = null)
@@ -194,6 +199,7 @@ class ViewerActivity : AppCompatActivity() {
                         MjGalleryTheme(themeMode = themeMode, palette = palette) {
                             com.mudlej.mjgallery.feature.browse.MediaDetailsSheet(details)
                         }
+                        com.mudlej.mjgallery.feature.browse.PinGuardDialog(pinGuard)
                         com.mudlej.mjgallery.feature.browse.MediaMutationDialogs(mutations, previews,
                             onCompleted = model::mutationCompleted)
                         com.mudlej.mjgallery.feature.browse.MediaTransferFeedback(transfers, snackbar = snackbar)

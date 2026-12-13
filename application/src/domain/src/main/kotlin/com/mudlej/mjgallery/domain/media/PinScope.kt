@@ -5,6 +5,8 @@ sealed interface PinScope {
     data class Directory(val volumeName: String, val relativePath: String) : PinScope
 }
 
+enum class PinnedChange { TRASH, HIDE, LOCK }
+
 val MediaCollectionMembership.pinScope: PinScope?
     get() = when (this) {
         is MediaCollectionMembership.Timeline -> PinScope.Timeline

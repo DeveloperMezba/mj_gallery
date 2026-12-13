@@ -30,6 +30,7 @@ interface Pins {
     suspend fun pinAlbum(album: AlbumId)
     suspend fun unpinAlbum(album: AlbumId)
     suspend fun albumPinned(album: AlbumId): Boolean
+    suspend fun directoryPinned(album: AlbumId): Boolean
     suspend fun pinFolder(folder: FolderId)
     suspend fun unpinFolder(folder: FolderId)
     suspend fun folderPinned(folder: FolderId): Boolean
@@ -78,6 +79,9 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
         val pin = dao.albumPin(album.volumeName, album.relativePath)
         return pin?.pinned ?: (defaultAlbumPin(album.relativePath) < 2)
     }
+
+    override suspend fun directoryPinned(album: AlbumId): Boolean =
+        dao.directoryPinned(album.volumeName, album.relativePath)
 
     override suspend fun pinFolder(folder: FolderId): Unit = database.withTransaction {
         if (dao.folderPinned(folder.volumeName, folder.relativePath)) return@withTransaction
@@ -136,6 +140,7 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
     }
 
     override suspend fun pinnedIn(scope: PinScope, keys: Collection<MediaKey>): Set<MediaKey> {
+        if (keys.isEmpty() || !dao.hasMediaPins()) return emptySet()
         val (scopeKind, scopeVolume, scopePath) = scope.parts()
         val pinned = HashSet<MediaKey>()
         keys.forEachIdChunk { volume, kind, ids ->
@@ -146,6 +151,7 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
     }
 
     override suspend fun pinnedAmong(keys: Collection<MediaKey>): Set<MediaKey> {
+        if (keys.isEmpty() || !dao.hasMediaPins()) return emptySet()
         val pinned = HashSet<MediaKey>()
         keys.forEachIdChunk { volume, kind, ids ->
             dao.pinnedIds(volume, kind, ids).forEach { pinned += persistedMediaKey(volume, kind, it) }

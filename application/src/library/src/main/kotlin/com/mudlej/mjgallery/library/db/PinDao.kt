@@ -106,6 +106,31 @@ abstract class PinDao {
     @Query("SELECT EXISTS (SELECT 1 FROM media_pin)")
     abstract suspend fun hasMediaPins(): Boolean
 
+    @Query("""
+        UPDATE OR REPLACE media_pin SET scopeVolume = :toVolume, scopePath = :toPath
+        WHERE scopeKind = 'DIRECTORY' AND scopeVolume = :fromVolume AND scopePath = :fromPath
+          AND volumeName = :volume AND kind = :kind AND mediaStoreId = :id
+    """)
+    abstract suspend fun moveDirectoryPins(
+        fromVolume: String,
+        fromPath: String,
+        toVolume: String,
+        toPath: String,
+        volume: String,
+        kind: MediaKind,
+        id: Long,
+    ): Int
+
+    @Query("SELECT * FROM media_pin WHERE volumeName = :volume AND kind = :kind AND mediaStoreId = :id")
+    abstract suspend fun mediaPinsOf(volume: String, kind: MediaKind, id: Long): List<MediaPinEntity>
+
+    @Query("""
+        SELECT EXISTS (SELECT 1 FROM album_pin WHERE volumeName = :volume AND relativePath = :path AND pinned = 1)
+            OR EXISTS (SELECT 1 FROM folder_pin WHERE volumeName = :volume AND relativePath = :path)
+            OR EXISTS (SELECT 1 FROM folder_shortcut WHERE volumeName = :volume AND relativePath = :path)
+    """)
+    abstract suspend fun directoryPinned(volume: String, path: String): Boolean
+
     @Query(PINNED_ROWS)
     abstract suspend fun pinnedRows(scopeKind: PinScopeKind, scopeVolume: String, scopePath: String): List<HiddenMediaRow>
 

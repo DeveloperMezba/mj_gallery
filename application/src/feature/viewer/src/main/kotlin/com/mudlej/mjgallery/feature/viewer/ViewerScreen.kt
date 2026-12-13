@@ -118,6 +118,7 @@ fun ViewerScreen(
     animatedEditable: suspend (com.mudlej.mjgallery.domain.media.MediaTile) -> Boolean = { false },
     pinned: Boolean? = null,
     onTogglePin: (() -> Unit)? = null,
+    guardPinned: (com.mudlej.mjgallery.domain.media.PinnedChange, com.mudlej.mjgallery.domain.media.MediaTile, () -> Unit) -> Unit = { _, _, go -> go() },
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val stillState by model.stillState.collectAsStateWithLifecycle()
@@ -368,7 +369,7 @@ fun ViewerScreen(
                     ViewerCommand.UNHIDE -> model.requestUnhide()
                     ViewerCommand.COPY -> onTransfer?.invoke(com.mudlej.mjgallery.library.TransferKind.COPY, item)
                     ViewerCommand.MOVE -> onTransfer?.invoke(com.mudlej.mjgallery.library.TransferKind.MOVE, item)
-                    ViewerCommand.HIDE -> model.hide()
+                    ViewerCommand.HIDE -> guardPinned(com.mudlej.mjgallery.domain.media.PinnedChange.HIDE, item) { model.hide() }
                     ViewerCommand.LOCK -> onLock?.invoke(item)
                     ViewerCommand.PIN, ViewerCommand.UNPIN -> onTogglePin?.invoke()
                 }

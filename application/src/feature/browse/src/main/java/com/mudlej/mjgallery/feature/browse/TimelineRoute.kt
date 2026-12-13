@@ -276,11 +276,20 @@ fun TimelineRoute(
     LaunchedEffect(strip, stripScope) { if (strip != null && stripScope != null) strip.bind(stripScope) }
     val pinnedItems by (strip?.items ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList<MediaTile>()) })
         .collectAsStateWithLifecycle()
+    val stripReturnKey = pinnedReturnKey(viewerReturn, stripScope)
     val stripPreview = rememberSelectableMediaPreview(previewRenderer, selection, selectionScope, onOpenMedia?.let { open ->
         { tile -> stripScope?.let { open(MediaViewingRequest(MediaCollection(MediaCollectionMembership.Pinned(it)), tile)) } }
     })
+    val selectionPins: SelectionPinViewModel = viewModel(factory = hiltViewModelFactory)
+    val selectedKeys = selectionState.items.keys
+    val allPinned by remember(stripScope, selectedKeys) {
+        if (stripScope == null || selectedKeys.isEmpty()) flowOf(false) else selectionPins.allPinned(stripScope, selectedKeys.toSet())
+    }.collectAsStateWithLifecycle(false)
+    val selectionPin = stripScope?.takeIf { selectedKeys.isNotEmpty() }?.let { scope ->
+        SelectionPin(allPinned) { selectionPins.setPinned(scope, selectedKeys.toList(), !allPinned); selection.clear() }
+    }
     val pinnedStrip: (@Composable () -> Unit)? = if (pinnedItems.isEmpty()) null else {
-        { PinnedStrip(pinnedItems, stripPreview, returnedKey) }
+        { PinnedStrip(pinnedItems, stripPreview, stripReturnKey ?: returnedKey) }
     }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -296,7 +305,7 @@ fun TimelineRoute(
             ),
             callbacks = callbacks,
             preview = preview,
-            selectionBar = if (selectionState.active) { { MediaSelectionBar(selectionState, selection::clear, selection::retry, onShare, onTrash, onTransfer, onHide, onDetails, onLock) } } else null,
+            selectionBar = if (selectionState.active) { { MediaSelectionBar(selectionState, selection::clear, selection::retry, onShare, onTrash, onTransfer, onHide, onDetails, onLock, pin = selectionPin) } } else null,
             previewPrefetchLifecycle = previewPrefetchLifecycle,
             neighborLookup = content?.let { displayed ->
                 { anchor, direction, limit -> model.warmupNeighbors(displayed.generationIdentity.query,

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browse_pin_guard_title_item">Pinned item</string>
+    <plurals name="browse_pin_guard_items">
+        <item quantity="one">%1$s of these is pinned. Keep the pin, or remove it?</item>
+        <item quantity="other">%1$s of these are pinned. Keep the pins, or remove them?</item>
+    </plurals>
+    <string name="browse_pin_guard_directory">This folder is pinned. Keep the pin, or remove it?</string>
+    <string name="browse_pin_guard_lock_items">Locked items leave the library, so their pins will be removed.</string>
+    <string name="browse_pin_guard_lock_directory">Locking removes this folder\'s pins.</string>
+    <string name="browse_pin_guard_keep">Keep pin</string>
+    <string name="browse_pin_guard_remove">Remove pin</string>
+    <string name="browse_pin_guard_remove_lock">Remove pin and lock</string>
+    <string name="browse_pin_guard_title_items">Pinned items</string>
+    <string name="browse_pin_guard_title_folder">Pinned folder</string>
+</resources>

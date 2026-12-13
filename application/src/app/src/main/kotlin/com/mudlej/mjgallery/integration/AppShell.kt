@@ -257,6 +257,8 @@ internal fun AppShell(
         androidx.lifecycle.viewmodel.compose.viewModel(factory = hiltViewModelFactory)
     val details: com.mudlej.mjgallery.feature.browse.MediaDetailsViewModel =
         androidx.lifecycle.viewmodel.compose.viewModel(factory = hiltViewModelFactory)
+    val pinGuard: com.mudlej.mjgallery.feature.browse.PinGuardViewModel =
+        androidx.lifecycle.viewmodel.compose.viewModel(viewModelStoreOwner = activity, factory = hiltViewModelFactory)
     val hiding: com.mudlej.mjgallery.feature.browse.MediaHideViewModel =
         androidx.lifecycle.viewmodel.compose.viewModel(viewModelStoreOwner = activity, factory = hiltViewModelFactory)
     val hiddenEntry = remember { HiddenEntryTaps(com.mudlej.mjgallery.preferences.HIDDEN_ENTRY_TAP_COUNT) }
@@ -395,17 +397,20 @@ internal fun AppShell(
                     else if (!active && searchOwner == owner) searchOwner = null
                 },
                 onShare = { items -> sharing.review(items, hiddenAccess.unlocked.takeIf { it.value }) },
-                onMutation = mutations::review,
+                onMutation = { action, items ->
+                    if (action != com.mudlej.mjgallery.library.MutationAction.TRASH) mutations.review(action, items)
+                    else pinGuard.items(com.mudlej.mjgallery.domain.media.PinnedChange.TRASH, items.map { it.key }) { mutations.review(action, items) }
+                },
                 onTransfer = { kind, items, accepted -> transfers.model.begin(kind, items) { accepted() } },
-                onHide = hiding::hide,
-                onHideAlbum = hiding::hideAlbum,
+                onHide = { items, done -> pinGuard.items(com.mudlej.mjgallery.domain.media.PinnedChange.HIDE, items.map { it.key }) { hiding.hide(items, done) } },
+                onHideAlbum = { album -> pinGuard.directory(com.mudlej.mjgallery.domain.media.PinnedChange.HIDE, album) { hiding.hideAlbum(album) } },
                 onDetails = details::show,
-                onLock = shareLocking?.let { locking -> { lock ->
+                onLock = shareLocking?.let { locking -> { lock -> pinGuard.lock(lock) {
                     scope.launch {
                         val refused = locking.lock(lock)
                         if (refused == null) activity.openLocked() else snackbar.show(activity.getString(refused), MessageLength.MEDIUM)
                     }
-                } },
+                } } },
                 proposedFolder = transfers.operation?.browsing,
                 newFolderAction = { parent ->
                     if (transfers.operation?.phase == com.mudlej.mjgallery.library.TransferPhase.PICKING) {
@@ -487,6 +492,7 @@ internal fun AppShell(
         viewer.opening()
         com.mudlej.mjgallery.feature.browse.MediaShareDialogs(sharing)
         com.mudlej.mjgallery.feature.browse.MediaDetailsSheet(details)
+        com.mudlej.mjgallery.feature.browse.PinGuardDialog(pinGuard)
         com.mudlej.mjgallery.feature.browse.MediaMutationDialogs(mutations, previewRenderer)
         com.mudlej.mjgallery.feature.browse.MediaTransferFeedback(transfers.model, snackbar = snackbar)
         com.mudlej.mjgallery.feature.browse.DateCorrectionsPrompt(dateCorrections, correctionsSnackbar)

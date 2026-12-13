@@ -1,5 +1,14 @@
 package com.mudlej.mjgallery.feature.browse
 
+import kotlinx.coroutines.delay
+import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
+import com.mudlej.mjgallery.domain.media.PinScope
+import com.mudlej.mjgallery.domain.media.ViewerReturnRequest
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import android.text.BidiFormatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +66,12 @@ internal fun PinnedStrip(
                 .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
                 .semantics { heading() },
         )
+        LaunchedEffect(returnedKey) {
+            val index = items.indexOfFirst { it.key == returnedKey }
+            if (returnedKey != null && index >= 0 && rowState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+                rowState.scrollToItem(index)
+            }
+        }
         LazyRow(
             state = rowState,
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
@@ -96,4 +111,18 @@ private fun PinnedTile(
         )
         MediaTypeBadge(tile, Modifier.align(Alignment.BottomEnd))
     }
+}
+
+@Composable
+internal fun pinnedReturnKey(viewerReturn: ViewerReturnRequest?, scope: PinScope?): MediaKey? {
+    var key by remember { mutableStateOf<MediaKey?>(null) }
+    LaunchedEffect(viewerReturn?.id) {
+        val request = viewerReturn ?: return@LaunchedEffect
+        val pinned = request.collection.membership as? MediaCollectionMembership.Pinned ?: return@LaunchedEffect
+        if (scope == null || pinned.scope != scope) return@LaunchedEffect
+        key = request.position.key
+        delay(2_200)
+        key = null
+    }
+    return key
 }

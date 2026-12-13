@@ -95,6 +95,10 @@ fun FoldersRoute(
             membership != null && if (folder == null) membership.folder.isRoot else membership.folder == folder
         }
             ?.let(model::returnFromViewer)
+        viewerReturn?.takeIf { request ->
+            folder != null && (request.collection.membership as? MediaCollectionMembership.Pinned)?.scope ==
+                PinScope.Directory(folder.volumeName, folder.relativePath)
+        }?.let { if (model.viewerReturn.begin(it)) model.viewerReturn.fallback() }
     }
     var zone by remember { mutableStateOf(ZoneId.systemDefault().id) }
     TimelineTimeZoneEffect(LocalContext.current, LocalLifecycleOwner.current.lifecycle, onTimeZoneChanged = { zone = it })
@@ -153,10 +157,19 @@ fun FoldersRoute(
     LaunchedEffect(strip, stripScope) { if (strip != null && stripScope != null) strip.bind(stripScope) }
     val pinnedItems by (strip?.items ?: remember { MutableStateFlow(emptyList<MediaTile>()) })
         .collectAsStateWithLifecycle()
+    val stripReturnKey = pinnedReturnKey(viewerReturn, stripScope)
     val stripPreview = rememberSelectableMediaPreview(previewRenderer, selection,
         com.mudlej.mjgallery.library.MediaSelectionScope.Folder(folder), onOpenMedia?.let { open ->
             { tile -> stripScope?.let { open(MediaViewingRequest(MediaCollection(MediaCollectionMembership.Pinned(it)), tile)) } }
         })
+    val selectionPins: SelectionPinViewModel = viewModel(factory = hiltViewModelFactory)
+    val selectedKeys = selectionState.items.keys
+    val allPinned by remember(stripScope, selectedKeys) {
+        if (stripScope == null || selectedKeys.isEmpty()) flowOf(false) else selectionPins.allPinned(stripScope, selectedKeys.toSet())
+    }.collectAsStateWithLifecycle(false)
+    val selectionPin = stripScope?.takeIf { selectedKeys.isNotEmpty() }?.let { scope ->
+        SelectionPin(allPinned) { selectionPins.setPinned(scope, selectedKeys.toList(), !allPinned); selection.clear() }
+    }
     val folderMenu: @Composable (FolderId) -> List<MjOverflowItem> = { folderPinMenu(it, folderPins) }
     val headerBlock: (@Composable () -> Unit)? =
         if (shortcuts.isEmpty() && pinnedFolders.isEmpty() && pinnedItems.isEmpty()) null else {
@@ -165,7 +178,7 @@ fun FoldersRoute(
                     if (folder == null && shortcuts.isNotEmpty()) ShortcutsSection(shortcuts, preview, onOpenShortcut) { folderPins.setShortcut(it, false) }
                     if (pinnedFolders.isNotEmpty()) PinnedFoldersSection(pinnedFolders, preview, onOpenFolder, folderMenu,
                         if (folder == null) stringResource(R.string.browse_pinned) else null)
-                    if (pinnedItems.isNotEmpty()) PinnedStrip(pinnedItems, stripPreview, returnedKey)
+                    if (pinnedItems.isNotEmpty()) PinnedStrip(pinnedItems, stripPreview, stripReturnKey ?: returnedKey)
                 }
             }
         }
@@ -179,7 +192,7 @@ fun FoldersRoute(
             pagingIdentity = paging.identity,
             preview = preview,
             additionalActions = additionalActions,
-            selectionBar = if (selectionState.active) { { MediaSelectionBar(selectionState, selection::clear, selection::retry, onShare, onTrash, onTransfer, onHide, onDetails, onLock) } } else null,
+            selectionBar = if (selectionState.active) { { MediaSelectionBar(selectionState, selection::clear, selection::retry, onShare, onTrash, onTransfer, onHide, onDetails, onLock, pin = selectionPin) } } else null,
             coverPreview = coverPreview,
             prefetch = previewPrefetchLifecycle,
             onOpenFolder = onOpenFolder,

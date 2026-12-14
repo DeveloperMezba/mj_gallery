@@ -37,16 +37,19 @@ internal class TimelineDemandGuard {
         identity: TimelineGenerationIdentity,
         revision: Long,
         opening: Boolean,
+        loaded: IntRange? = null,
     ): Boolean = content.matches(library) && revision == content.presentationRevision &&
         identity.query == content.generationIdentity.query && ordinal in 0 until content.itemCount &&
-        !suppresses(ordinal, identity.generationId, opening, content.navigationFailed)
+        !suppresses(ordinal, identity.generationId, opening, content.navigationFailed, loaded)
 
-    private fun suppresses(ordinal: Int, generationId: Long, opening: Boolean, navigationFailed: Boolean): Boolean {
+    private fun suppresses(ordinal: Int, generationId: Long, opening: Boolean, navigationFailed: Boolean, loaded: IntRange?): Boolean {
         val last = this.ordinal ?: return false
         if (last / TIMELINE_OPEN_WINDOW_ITEMS == ordinal / TIMELINE_OPEN_WINDOW_ITEMS && (opening || navigationFailed)) {
             return true
         }
-        return generationId == this.generationId && ordinal - last in -TIMELINE_OPEN_WINDOW_ITEMS / 2 until TIMELINE_OPEN_WINDOW_ITEMS / 2
+        val half = TIMELINE_OPEN_WINDOW_ITEMS / 2
+        val dropped = loaded != null && (loaded.last < last - half || loaded.first >= last + half)
+        return generationId == this.generationId && ordinal - last in -half until half && !dropped
     }
 
     fun demanded(ordinal: Int) {

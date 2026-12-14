@@ -102,6 +102,7 @@ class ViewerViewModel internal constructor(
     private var advanceAfterRemoval = saved.get<Boolean>("viewer.advanceAfterRemoval") ?: false
     private val retention = PinnedViewerRetention()
     private var anchors = emptyList<ViewerPage>()
+    private var anchorsFirst = 0
 
     fun attach(width: Int, height: Int, handoff: ViewerFrame? = null) {
         if (closed) return
@@ -308,15 +309,20 @@ class ViewerViewModel internal constructor(
                     selected.generationModified != request.item.generationModified || selected.size != request.item.size) return@collect
                 when (result) {
                     is Either.Left -> {
-                        if (!state.value.failed) anchors = state.value.pages
+                        if (!state.value.failed) {
+                            anchors = state.value.pages
+                            anchorsFirst = state.value.firstOrdinal
+                        }
                         still.invalidateAuthority()
                         playback.select(null)
                         mutableState.value = state.value.copy(failed = true,
                             pages = listOf(ViewerPage(request.item, false)), confirmed = false, resolvingRemoval = false)
                     }
                     is Either.Right -> {
+                        val failed = state.value.failed
                         val window = if (request.collection.membership !is MediaCollectionMembership.Pinned) result.value
-                        else retention.adjust(result.value, request.item, state.value.pages, keep = !advanceAfterRemoval) ?: run {
+                        else retention.adjust(result.value, request.item, if (failed) anchors else state.value.pages,
+                            if (failed) anchorsFirst else state.value.firstOrdinal, keep = !advanceAfterRemoval) ?: run {
                             playback.select(null)
                             mutableState.value = state.value.copy(exitRequested = true, resolvingRemoval = false)
                             return@collect

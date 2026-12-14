@@ -85,7 +85,7 @@ class TimelineWideViewportDemandTest {
                             model::requestReflow, model::updateViewportAnchor,
                             { id, measured -> model.acknowledgePlacementFromRoute(null, id, measured) },
                             model::rejectPlacement, model::navigate,
-                            onViewportDemand = { ordinal, identity, revision -> model.demandMedia(attachment, ordinal, identity, revision) },
+                            onViewportDemand = { ordinal, identity, revision, loaded -> model.demandMedia(attachment, ordinal, identity, revision, loaded) },
                             onScrollStarted = { model.beginDirectScroll(attachment) },
                         ),
                         preview = TimelinePreview { tile, _, _, _, modifier ->

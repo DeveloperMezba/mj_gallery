@@ -67,7 +67,14 @@ class MjHeaderScroll internal constructor(private val titlePx: Float) : NestedSc
     private var taken by mutableFloatStateOf(0f)
     private var bodyAtTop by mutableStateOf({ true })
     private var bound = false
-    internal var bodyPx by mutableFloatStateOf(Float.POSITIVE_INFINITY)
+    private var body by mutableFloatStateOf(Float.POSITIVE_INFINITY)
+    internal var bodyPx: Float
+        get() = body
+        set(value) {
+            if (value == body) return
+            body = value
+            if (!bound) taken = taken.coerceAtMost(limit(heightPx))
+        }
 
     val collapsedPx: Float get() = if (bodyAtTop()) taken else heightPx
 

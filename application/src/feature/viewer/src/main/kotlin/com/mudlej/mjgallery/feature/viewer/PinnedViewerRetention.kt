@@ -24,7 +24,7 @@ internal class PinnedViewerRetention {
         seen.remove(key)
     }
 
-    fun adjust(window: ViewerWindow, anchor: MediaTile, pages: List<ViewerPage>, keep: Boolean): ViewerWindow? {
+    fun adjust(window: ViewerWindow, anchor: MediaTile, pages: List<ViewerPage>, pagesFirst: Int, keep: Boolean): ViewerWindow? {
         val pinned = window.before + listOfNotNull(window.current) + window.after
         pinned.forEach { seen += it.key; kept.remove(it.key) }
         if (window.anchorMember) kept.remove(anchor.key)
@@ -39,7 +39,7 @@ internal class PinnedViewerRetention {
         val index = list.indexOfFirst { it.key == center }
         val start = window.ordinal - window.before.size
         val count = window.count + kept.size
-        if (index < 0) return around(anchor.key, pages.map { it.media }, start, count, window)
+        if (index < 0) return around(anchor.key, pages.map { it.media }, pagesFirst, count, window)
         val first = start + kept.values.count { entry -> entry.ordinal in 0 until start + index && list.none { it.key == entry.item.key } }
         list.forEachIndexed { at, tile -> kept[tile.key]?.ordinal = first + at }
         return centred(list, index, first, count, window)

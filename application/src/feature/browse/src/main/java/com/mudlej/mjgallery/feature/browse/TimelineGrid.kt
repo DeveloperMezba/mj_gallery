@@ -343,7 +343,7 @@ internal fun TimelineGrid(
                     items.loadState.let { it.refresh is LoadState.Error || it.append is LoadState.Error || it.prepend is LoadState.Error }
                 }
             }.distinctUntilChanged().filterNotNull().collect { ordinal ->
-                currentCallbacks.onViewportDemand(ordinal, content.generationIdentity, content.presentationRevision)
+                currentCallbacks.onViewportDemand(ordinal, content.generationIdentity, content.presentationRevision, loaded)
             }
         }
         if (pinnedReturn != null) PinnedReturnEffect(pinnedReturn, gridState, headerScroll, constraints.maxHeight - bottom, gap,

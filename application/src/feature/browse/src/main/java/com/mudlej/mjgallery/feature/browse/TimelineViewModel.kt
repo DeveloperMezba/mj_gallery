@@ -267,11 +267,11 @@ internal class TimelineViewModel private constructor(
         updateContent { it.copy(navigationRequest = null, settledPlacement = null) }
     }
 
-    internal fun demandMedia(attachmentId: Long, ordinal: Int, identity: TimelineGenerationIdentity, revision: Long) {
+    internal fun demandMedia(attachmentId: Long, ordinal: Int, identity: TimelineGenerationIdentity, revision: Long, loaded: IntRange? = null) {
         if (returnPlacement.pending != null) return
         if (!attachmentId.matchesTimelineRoute(currentRouteAttachmentId)) return
         val content = presentation.value.state as? TimelineScreenState.Content ?: return
-        if (!demand.accepts(content, libraryStates.value, ordinal, identity, revision, openJob?.isActive == true)) return
+        if (!demand.accepts(content, libraryStates.value, ordinal, identity, revision, openJob?.isActive == true, loaded)) return
         val snapshot = readerSnapshot?.forContent(content) ?: return
         demand.demanded(ordinal)
         open(TimelineTarget.Ordinal(ordinal, snapshot), null, viewportOnly = true)

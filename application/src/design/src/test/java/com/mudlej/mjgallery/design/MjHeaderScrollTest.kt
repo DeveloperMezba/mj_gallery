@@ -151,6 +151,18 @@ class MjHeaderScrollTest {
     }
 
     @Test
+    fun `a header without a body list comes back down when the body grows`() {
+        val scroll = MjHeaderScroll(titlePx).also { it.resize(500f) }
+        scroll.bodyPx = 300f
+        scroll.onPreScroll(Offset(0f, -1000f), NestedScrollSource.UserInput)
+        scroll.bodyPx = 450f
+        assertEquals(50f, scroll.collapsedPx, 0.01f)
+        scroll.bodyPx = 600f
+        assertEquals(0f, scroll.collapsedPx, 0.01f)
+        assertTrue(!scroll.tall)
+    }
+
+    @Test
     fun `a header above a body list can leave the screen whatever the body height`() {
         val scroll = MjHeaderScroll(titlePx).also { it.resize(500f) }
         scroll.bodyPx = 300f

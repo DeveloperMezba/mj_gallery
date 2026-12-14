@@ -45,7 +45,7 @@ class TrashUnpinTest {
             assertEquals(MutationChangedItems(coordinator.id, listOf(a.key, b.key)), model.unpinRequest.value)
             model.unpinHandled(requireNotNull(model.unpinRequest.value))
             assertNull(model.unpinRequest.value)
-            assertNull(saved.get<String>("mutation.unpin.operation"))
+            assertEquals(emptyList<String>(), unpinIds(saved))
             coordinator.finish(MutationPhase.COMPLETE, a to MutationItemStatus.CHANGED, b to MutationItemStatus.CHANGED)
             assertNull(model.unpinRequest.value)
         } finally { model.dismiss() }
@@ -71,7 +71,7 @@ class TrashUnpinTest {
             model.confirm()
             coordinator.finish(MutationPhase.COMPLETE, a to MutationItemStatus.UNCHANGED)
             assertNull(model.unpinRequest.value)
-            assertNull(saved.get<String>("mutation.unpin.operation"))
+            assertEquals(emptyList<String>(), unpinIds(saved))
         } finally { model.dismiss() }
     }
 
@@ -117,7 +117,7 @@ class TrashUnpinTest {
         coordinator.finish(MutationPhase.COMPLETE, a to MutationItemStatus.CHANGED)
         val model = MediaMutationViewModel(coordinator, SavedStateHandle(mapOf(
             "mutation.operation" to coordinator.id.value,
-            "mutation.unpin.operation" to coordinator.id.value,
+            "mutation.unpin.operations" to arrayListOf(coordinator.id.value),
         )), ConfirmStore())
         try {
             assertEquals(MutationChangedItems(coordinator.id, listOf(a.key)), model.unpinRequest.value)
@@ -160,16 +160,16 @@ class TrashUnpinTest {
             model.confirm()
             coordinator.finish(MutationPhase.UNRESOLVED, a to MutationItemStatus.UNRESOLVED, b to MutationItemStatus.UNRESOLVED)
             assertNull(model.unpinRequest.value)
-            assertEquals(coordinator.id.value, saved.get<String>("mutation.unpin.operation"))
+            assertEquals(listOf(coordinator.id.value), unpinIds(saved))
             coordinator.finish(MutationPhase.UNRESOLVED, a to MutationItemStatus.CHANGED, b to MutationItemStatus.UNRESOLVED)
             assertEquals(MutationChangedItems(coordinator.id, listOf(a.key)), model.unpinRequest.value)
             model.unpinHandled(requireNotNull(model.unpinRequest.value))
-            assertEquals(coordinator.id.value, saved.get<String>("mutation.unpin.operation"))
+            assertEquals(listOf(coordinator.id.value), unpinIds(saved))
             coordinator.finish(MutationPhase.COMPLETE, a to MutationItemStatus.CHANGED, b to MutationItemStatus.CHANGED)
             assertEquals(MutationChangedItems(coordinator.id, listOf(b.key)), model.unpinRequest.value)
             model.unpinHandled(requireNotNull(model.unpinRequest.value))
             assertNull(model.unpinRequest.value)
-            assertNull(saved.get<String>("mutation.unpin.operation"))
+            assertEquals(emptyList<String>(), unpinIds(saved))
         } finally { model.dismiss() }
     }
 
@@ -202,20 +202,49 @@ class TrashUnpinTest {
         assertEquals(MutationChangedItems(coordinator.id, listOf(a.key)), model.unpinRequest.value)
     }
 
+    @Test fun `a second trash keeps the first one's remove pin choice`() {
+        val coordinator = Coordinator()
+        val saved = SavedStateHandle()
+        val model = MediaMutationViewModel(coordinator, saved, ConfirmStore())
+        try {
+            model.review(MutationAction.TRASH, listOf(a), unpinChanged = true)
+            model.confirm()
+            coordinator.finish(MutationPhase.UNRESOLVED, a to MutationItemStatus.UNRESOLVED)
+            val first = coordinator.id
+            model.dismiss()
+            coordinator.next()
+            model.review(MutationAction.TRASH, listOf(b), unpinChanged = true)
+            model.confirm()
+            coordinator.finish(MutationPhase.UNRESOLVED, b to MutationItemStatus.UNRESOLVED)
+            assertEquals(listOf(first.value, coordinator.id.value), unpinIds(saved))
+            coordinator.finish(MutationPhase.COMPLETE, b to MutationItemStatus.CHANGED)
+            model.unpinHandled(requireNotNull(model.unpinRequest.value))
+            coordinator.finish(first, MutationPhase.COMPLETE, a to MutationItemStatus.CHANGED)
+            model.showOperation(requireNotNull(coordinator.observe(first).value))
+            assertEquals(MutationChangedItems(first, listOf(a.key)), model.unpinRequest.value)
+        } finally { model.dismiss() }
+    }
+
+    private fun unpinIds(saved: SavedStateHandle): List<String> = saved.get<ArrayList<String>>("mutation.unpin.operations").orEmpty()
+
     private fun tile(id: Long): MediaTile {
         val key = requireNotNull(MediaKey.create("external_primary", MediaKind.IMAGE, id).getOrNull())
         return MediaTile(key, "$id.jpg", "image/jpeg", 20, 20, 0, 100, 100, 1, 100)
     }
 
     private class Coordinator : MutationCoordinator {
-        val id = requireNotNull(OperationId.create("unpin-operation").getOrNull())
-        val operation = MutableStateFlow<MutationOperation?>(null)
+        var id = requireNotNull(OperationId.create("unpin-operation").getOrNull())
+        private val operations = HashMap<OperationId, MutableStateFlow<MutationOperation?>>()
         var accepts = 0
         var prepares = 0
         var cancels = 0
 
-        fun finish(phase: MutationPhase, vararg items: Pair<MediaTile, MutationItemStatus>) {
-            operation.value = MutationOperation(id, MutationAction.TRASH, phase, items.map { (tile, status) ->
+        fun next() { id = requireNotNull(OperationId.create("unpin-operation-${operations.size}").getOrNull()) }
+
+        fun finish(phase: MutationPhase, vararg items: Pair<MediaTile, MutationItemStatus>) = finish(id, phase, *items)
+
+        fun finish(id: OperationId, phase: MutationPhase, vararg items: Pair<MediaTile, MutationItemStatus>) {
+            observe(id).value = MutationOperation(id, MutationAction.TRASH, phase, items.map { (tile, status) ->
                 MutationItemResult(tile.key, tile.displayName, status,
                     if (status == MutationItemStatus.CHANGED) MutationReason.NONE else MutationReason.CANCELLED)
             })
@@ -234,7 +263,7 @@ class TrashUnpinTest {
             accepts++
             return id.right()
         }
-        override fun observe(id: OperationId) = operation
+        override fun observe(id: OperationId) = operations.getOrPut(id) { MutableStateFlow(null) }
         override fun pending() = flowOf(emptyList<MutationOperation>())
         override suspend fun claimConsent(id: OperationId): Either<MutationFailure, MutationConsent?> = MutationFailure.UNAVAILABLE.left()
         override fun start(scope: CoroutineScope) = Unit

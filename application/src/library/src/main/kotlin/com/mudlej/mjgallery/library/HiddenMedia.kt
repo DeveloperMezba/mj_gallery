@@ -63,6 +63,10 @@ class RoomHiddenMedia internal constructor(
 
     private val dao get() = database.hiddenDao()
 
+    private suspend fun refresh() {
+        try { changed() } catch (_: SQLiteException) { }
+    }
+
     override suspend fun hide(keys: Collection<MediaKey>): Int = hideKeys(keys, null)
 
     override suspend fun hideChanged(keys: Collection<MediaKey>): List<MediaKey> =
@@ -70,11 +74,11 @@ class RoomHiddenMedia internal constructor(
 
     private suspend fun hideKeys(keys: Collection<MediaKey>, hidden: MutableList<MediaKey>?): Int = keys.distinct().let { distinct ->
         database.withTransaction { if (bulk(distinct.size)) hideInBulk(distinct, hidden) else hideEach(distinct, hidden) }
-    }.also { if (it > 0) changed() }
+    }.also { if (it > 0) refresh() }
 
     override suspend fun unhide(keys: Collection<MediaKey>): Int = keys.distinct().let { distinct ->
         database.withTransaction { unhideKeys(outsideHiddenAlbums(distinct)) }
-    }.also { if (it > 0) changed() }
+    }.also { if (it > 0) refresh() }
 
     override suspend fun hideAlbum(album: AlbumId): Int = hideAlbumWrite(album).coerceAtLeast(0)
 
@@ -88,7 +92,7 @@ class RoomHiddenMedia internal constructor(
             dao.upsertAlbum(HiddenAlbumEntity(album.volumeName, album.relativePath, System.currentTimeMillis()))
             publishAlbum(TimelineDayAdvance.Delta(instants, emptyList()), instants.isNotEmpty())
             instants.size
-        }.also { if (it >= 0) changed() }
+        }.also { if (it >= 0) refresh() }
     }
 
     override suspend fun unhideAlbum(album: AlbumId): Int = database.withTransaction {
@@ -96,7 +100,7 @@ class RoomHiddenMedia internal constructor(
         val instants = albumInstants(album)
         publishAlbum(TimelineDayAdvance.Delta(emptyList(), instants), instants.isNotEmpty())
         instants.size
-    }.also { if (it >= 0) changed() }.coerceAtLeast(0)
+    }.also { if (it >= 0) refresh() }.coerceAtLeast(0)
 
     private suspend fun albumInstants(album: AlbumId) =
         dao.albumTimelineSortInstants(album.volumeName, album.relativePath).map(::descendingTimelineComponent)

@@ -33,7 +33,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class TimelineMediaDemandTest {
-    @Test fun demandInsideTheWindowItAlreadyOpenedDoesNotReopenIt() = runBlocking {
+    @Test fun demandInsideTheWindowItAlreadyOpenedReopensItOnlyOncePagingDroppedIt() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val store = ViewModelStore()
         val targets = mutableListOf<Int>()
@@ -70,8 +70,16 @@ class TimelineMediaDemandTest {
                 assertEquals(listOf(0, 300), targets)
                 model.demandMedia(attachment, 349, shown, REVISION)
             }
-            withTimeout(5_000) { model.presentation.first { it.generationId > demanded.generationId } }
+            val reopened = withTimeout(5_000) { model.presentation.first { it.generationId > demanded.generationId } }
             assertEquals(listOf(0, 300, 349), targets)
+            val latest = (reopened.state as TimelineScreenState.Content).generationIdentity
+            instrumentation.runOnMainSync {
+                model.demandMedia(attachment, 355, latest, REVISION, 340..400)
+                assertEquals(listOf(0, 300, 349), targets)
+                model.demandMedia(attachment, 355, latest, REVISION, 600..899)
+            }
+            withTimeout(5_000) { model.presentation.first { it.generationId > reopened.generationId } }
+            assertEquals(listOf(0, 300, 349, 355), targets)
         } finally {
             instrumentation.runOnMainSync { store.clear() }
         }

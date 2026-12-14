@@ -178,6 +178,15 @@ class HiddenAlbumTest {
         }
     }
 
+    @Test fun aHideStillReportsWhatItChangedWhenTheRefreshAfterItFails(): Unit = runBlocking {
+        val library = Library(Int.MAX_VALUE)
+        try {
+            val failing = RoomHiddenMedia(library.database, Int.MAX_VALUE) { throw android.database.sqlite.SQLiteException("busy") }
+            assertEquals(listOf(key(primary, 2)), failing.hideChanged(listOf(key(primary, 2))))
+            assertTrue(failing.hideAlbumChanged(album))
+        } finally { library.close() }
+    }
+
     @Test fun theHiddenReadsTheViewerAndTheSelectionAgree(): Unit = runBlocking {
         val library = Library(Int.MAX_VALUE)
         try {

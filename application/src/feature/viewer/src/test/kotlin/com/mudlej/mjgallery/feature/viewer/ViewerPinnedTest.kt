@@ -137,6 +137,26 @@ class ViewerPinnedTest {
     }
 
     @Test
+    fun `a read that recovers on its own keeps the neighbours of an unpinned item`() {
+        val pins = Pins(a, b, c)
+        val model = model(pins)
+        model.open(request(b))
+        pins.unpin(b)
+        pins.failing = true
+        pins.pin(d)
+        assertTrue(model.state.value.failed)
+
+        pins.failing = false
+        pins.pin(stranger)
+
+        assertEquals(b, model.state.value.request?.item)
+        assertEquals(listOf(a, b, c), media(model))
+        assertEquals(0, model.state.value.firstOrdinal)
+        assertFalse(model.state.value.failed)
+        model.close()
+    }
+
+    @Test
     fun `a guarded hide is dropped when another item is shown`() {
         val hiddenKeys = mutableListOf<MediaKey>()
         val model = model(Pins(a, b, c, d), hidden = Hidden { hiddenKeys += it })

@@ -13,21 +13,33 @@ class PinnedViewerRetentionTest {
     @Test
     fun `a kept item before the read window still counts in the position`() {
         val retention = PinnedViewerRetention()
-        val opened = checkNotNull(retention.adjust(around(all, 19), all[19], emptyList(), keep = true))
+        val opened = checkNotNull(retention.adjust(around(all, 19), all[19], emptyList(), 0, keep = true))
         val pinned = all - all[19]
 
-        val kept = checkNotNull(retention.adjust(around(pinned, 19, anchorMember = false), all[19], pages(opened), keep = true))
+        val kept = checkNotNull(retention.adjust(around(pinned, 19, anchorMember = false), all[19], pages(opened), opened.first, keep = true))
         assertEquals(19, kept.ordinal)
         assertEquals(50, kept.count)
 
-        val later = checkNotNull(retention.adjust(around(pinned, 32), all[33], pages(kept), keep = true))
+        val later = checkNotNull(retention.adjust(around(pinned, 32), all[33], pages(kept), kept.first, keep = true))
         assertEquals(all[33], later.current)
         assertEquals(33, later.ordinal)
         assertEquals(50, later.count)
 
-        val earlier = checkNotNull(retention.adjust(around(pinned, 4), all[4], pages(later), keep = true))
+        val earlier = checkNotNull(retention.adjust(around(pinned, 4), all[4], pages(later), later.first, keep = true))
         assertEquals(4, earlier.ordinal)
     }
+
+    @Test
+    fun `an unpinned item read with no window keeps the position of the pages around it`() {
+        val retention = PinnedViewerRetention()
+        val opened = checkNotNull(retention.adjust(around(all, 19), all[19], emptyList(), 0, keep = true))
+        val empty = ViewerWindow(emptyList(), null, emptyList(), 0, 49, 2, anchorMember = false)
+        val kept = checkNotNull(retention.adjust(empty, all[19], pages(opened), opened.first, keep = true))
+        assertEquals(all[19], kept.current)
+        assertEquals(19, kept.ordinal)
+    }
+
+    private val ViewerWindow.first get() = ordinal - before.size
 
     private fun pages(window: ViewerWindow) =
         (window.before + listOfNotNull(window.current) + window.after).map { ViewerPage(it) }

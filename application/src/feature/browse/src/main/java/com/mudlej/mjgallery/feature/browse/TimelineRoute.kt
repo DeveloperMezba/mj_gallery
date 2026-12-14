@@ -250,8 +250,8 @@ fun TimelineRoute(
                 model.acknowledgeLocalNavigationFromRoute(it, requestId, measuredAnchor)
             }
         },
-        onViewportDemand = { ordinal, identity, revision ->
-            attachment?.attachmentId?.let { model.demandMedia(it, ordinal, identity, revision) }
+        onViewportDemand = { ordinal, identity, revision, loaded ->
+            attachment?.attachmentId?.let { model.demandMedia(it, ordinal, identity, revision, loaded) }
         },
         onScrollStarted = { attachment?.attachmentId?.let(model::beginDirectScroll) },
         visibleMedia = visibleMedia.takeIf { album != null },

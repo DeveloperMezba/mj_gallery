@@ -44,7 +44,13 @@ internal class PinnedViewerRows(private val dao: OrderedMediaDao, scope: PinScop
     }
 
     private suspend fun inLibrary(key: MediaKey): Boolean = dao.count(SimpleSQLiteQuery(
-        "SELECT COUNT(*) FROM media_item AS m WHERE m.volumeName = ? AND m.kind = ? AND m.mediaStoreId = ? $NOT_HIDDEN_MEDIA $NOT_IN_HIDDEN_ALBUM",
+        """SELECT COUNT(*) FROM media_item AS m
+            CROSS JOIN access_state AS a ON a.singletonId = 1 AND a.phase = 'READY' AND a.accessEpoch = m.accessEpoch
+            CROSS JOIN volume_checkpoint AS v ON v.volumeName = m.volumeName AND v.mounted = 1
+              AND v.reconcileState = 'READY' AND v.committedAccessEpoch = a.accessEpoch
+            WHERE m.volumeName = ? AND m.kind = ? AND m.mediaStoreId = ?
+              AND ((m.kind = 'IMAGE' AND a.imageGrant != 'DENIED') OR (m.kind = 'VIDEO' AND a.videoGrant != 'DENIED'))
+              $NOT_HIDDEN_MEDIA $NOT_IN_HIDDEN_ALBUM""",
         arrayOf<Any>(key.volumeName, key.kind.name, key.mediaStoreId),
     )) > 0
 

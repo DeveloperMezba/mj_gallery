@@ -117,6 +117,11 @@ class PinnedViewerReaderTest {
             val bare = window(reader, pinned, 3)
             assertTrue(bare.anchorMember)
             assertNull(bare.current)
+
+            pins.unpin(PinScope.Timeline, listOf(key(4)))
+            assertFalse(window(reader, pinned, 4, fallbacks = listOf(5L)).anchorMember)
+            fixture.database.libraryDao().gateMountedVolumes(emptySet())
+            assertTrue(window(reader, pinned, 4, fallbacks = listOf(5L)).anchorMember)
         } finally { fixture.close() }
     }
 

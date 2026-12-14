@@ -1,10 +1,7 @@
 package com.mudlej.mjgallery.library
 
 import arrow.core.Either
-import android.database.sqlite.SQLiteException
 import com.mudlej.mjgallery.domain.media.FolderId
-import com.mudlej.mjgallery.domain.media.MediaKind
-import com.mudlej.mjgallery.library.db.PinDao
 import com.mudlej.mjgallery.library.db.TransferItemEntity
 import com.mudlej.mjgallery.library.db.TransferJournalDao
 import com.mudlej.mjgallery.library.db.TransferOperationEntity
@@ -14,7 +11,7 @@ import kotlinx.coroutines.sync.withLock
 
 internal class TransferRunner(private val journal: TransferJournalDao, private val storage: TransferStorage,
     private val admission: MediaOperationAdmission, private val claims: MutationJournalDao,
-    private val cancelled: () -> Boolean = { false }, private val pins: PinDao? = null) {
+    private val cancelled: () -> Boolean = { false }) {
     suspend fun run(id: String, foreground: () -> Boolean) {
         val operation = journal.operation()?.takeIf { it.id == id } ?: return
         val destination = operation.destination() ?: return
@@ -85,7 +82,6 @@ internal class TransferRunner(private val journal: TransferJournalDao, private v
             return when (val result = storage.move(item, target)) {
                 is Either.Left -> fail(result.value)
                 is Either.Right -> {
-                    carryPins(item, target)
                     save(item.copy(phase = "DONE", outputId = item.sourceId, outputName = result.value.displayName))
                     ItemResult.NEXT
                 }
@@ -147,14 +143,6 @@ internal class TransferRunner(private val journal: TransferJournalDao, private v
             is Either.Left -> fail(if (removed.value == TransferFailure.ORIGINAL_ACCESS) TransferFailure.CONSENT else removed.value)
             is Either.Right -> { save(item.copy(phase = "DONE")); ItemResult.NEXT }
         }
-    }
-
-    private suspend fun carryPins(item: TransferItemEntity, target: FolderId) {
-        val dao = pins ?: return
-        try {
-            dao.moveDirectoryPins(item.sourceVolume, item.sourcePath, target.volumeName, target.relativePath,
-                item.sourceVolume, MediaKind.valueOf(item.kind), item.sourceId)
-        } catch (_: SQLiteException) { }
     }
 
     private suspend fun finish(id: String, phase: TransferPhase) {

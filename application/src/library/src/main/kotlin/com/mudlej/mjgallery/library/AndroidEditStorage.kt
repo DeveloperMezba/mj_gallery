@@ -15,12 +15,12 @@ import com.mudlej.mjgallery.domain.media.FolderId
 import com.mudlej.mjgallery.domain.media.MediaGrant
 import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaKind
+import com.mudlej.mjgallery.diagnostics.DiagnosticSink
+import com.mudlej.mjgallery.library.db.CaptureDateDao
 import com.mudlej.mjgallery.library.db.CaptureDateEntity
 import com.mudlej.mjgallery.library.db.EditCommitEntity
 import com.mudlej.mjgallery.library.db.HiddenItemEntity
 import com.mudlej.mjgallery.library.db.LibraryDatabase
-import com.mudlej.mjgallery.library.db.MediaPinEntity
-import com.mudlej.mjgallery.library.db.PinScopeKind
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileInputStream
@@ -46,6 +46,7 @@ internal class AndroidEditStorage @Inject constructor(
     private val gates: VolumeGateRegistry,
     private val database: LibraryDatabase,
     @LibraryIo private val io: CoroutineDispatcher,
+    private val diagnostics: DiagnosticSink = IGNORED_DIAGNOSTICS,
 ) : EditStorage {
     private val resolver get() = context.contentResolver
     private val exact = ExactMediaAccess(authority, media, mounts, permissions, gates, database)
@@ -131,7 +132,6 @@ internal class AndroidEditStorage @Inject constructor(
             if (before.isPending) {
                 if (!owned(uri, row, pending = true)) return@withVolume Either.Left(EditCommitFailure.VERIFY_FAILED)
                 carryHidden(row, before.dateAdded)
-                carryPins(row, before.dateAdded)
                 resolver.update(uri, ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueTransferName(resolver, folder, row.copyName(), row.outputId,
                         placement.directory(folder)))
@@ -142,7 +142,7 @@ internal class AndroidEditStorage @Inject constructor(
             val after = exact.stable(key, version).getOrNull() ?: return@withVolume Either.Left(EditCommitFailure.VERIFY_FAILED)
             if (!publishedAsExpected(after, row)) return@withVolume Either.Left(EditCommitFailure.VERIFY_FAILED)
             if (after.dateAdded != before.dateAdded) carryHidden(row, after.dateAdded)
-            if (after.dateAdded != before.dateAdded) carryPins(row, after.dateAdded)
+            carryPins(row, after)
             carryCopyDate(row, uri)
             Either.Right(key)
         }
@@ -159,7 +159,7 @@ internal class AndroidEditStorage @Inject constructor(
         if (!publishedAsExpected(before, row) || providerBytes(uri) != row.staged) return@call Either.Right(null)
         gates.withVolume(volume) {
             carryHidden(row, before.dateAdded)
-            carryPins(row, before.dateAdded)
+            carryPins(row, before)
             carryCopyDate(row, uri)
         }
         exact.projectEventually(key, version) { it != null && publishedAsExpected(it, row) }
@@ -348,33 +348,31 @@ internal class AndroidEditStorage @Inject constructor(
         hidden.upsert(HiddenItemEntity(row.target.volumeName, row.outputMediaKind, row.outputId!!, dateAdded, System.currentTimeMillis()))
     }
 
-    private suspend fun carryPins(row: EditCommitEntity, dateAdded: Long) {
+    private suspend fun carryPins(row: EditCommitEntity, output: StagedMedia) {
         if (row.mode != EditCommitMode.CONVERT.name) return
-        val dao = database.pinDao()
-        val existing = pins { dao.mediaPinsOf(row.key.volumeName, row.mediaKind, row.key.mediaStoreId) } ?: return
-        if (existing.isEmpty()) return
-        val target = row.target
-        val rows = existing.map { pin ->
-            MediaPinEntity(
-                scopeKind = pin.scopeKind,
-                scopeVolume = if (pin.scopeKind == PinScopeKind.DIRECTORY) target.volumeName else pin.scopeVolume,
-                scopePath = if (pin.scopeKind == PinScopeKind.DIRECTORY) target.relativePath else pin.scopePath,
-                volumeName = target.volumeName,
-                kind = row.outputMediaKind,
-                mediaStoreId = row.outputId!!,
-                dateAdded = dateAdded,
-                sequence = pin.sequence,
+        try {
+            val read = exact.stable(row.key, row.originalVersion)
+            if (read is Either.Left) {
+                diagnostics.recordStorageFailure()
+                return
+            }
+            val source = (read as Either.Right).value ?: return
+            if (source.generationModified != row.sourceGeneration || source.relativePath != row.target.relativePath) return
+            RoomPins(database).carryConvertPins(
+                PinMediaIdentity(row.key, source.dateAdded, checkNotNull(source.relativePath)),
+                PinMediaIdentity(outputKey(row), output.dateAdded, row.target.relativePath),
             )
+        } catch (_: SecurityException) {
+            diagnostics.recordStorageFailure()
+        } catch (_: IllegalArgumentException) {
+            diagnostics.recordStorageFailure()
+        } catch (_: SQLiteException) {
+            diagnostics.recordStorageFailure()
         }
-        pins { dao.insertMediaPins(rows) }
     }
 
-    private suspend fun <T> dates(block: suspend com.mudlej.mjgallery.library.db.CaptureDateDao.() -> T): T? = try {
+    private suspend fun <T> dates(block: suspend CaptureDateDao.() -> T): T? = try {
         database.captureDateDao().block()
-    } catch (_: SecurityException) { null } catch (_: IllegalArgumentException) { null } catch (_: SQLiteException) { null }
-
-    private suspend fun <T> pins(block: suspend com.mudlej.mjgallery.library.db.PinDao.() -> T): T? = try {
-        database.pinDao().block()
     } catch (_: SecurityException) { null } catch (_: IllegalArgumentException) { null } catch (_: SQLiteException) { null }
 
     private fun publishedAsExpected(row: StagedMedia, entity: EditCommitEntity) = !row.isPending && !row.isTrashed &&

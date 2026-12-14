@@ -18,6 +18,7 @@ import com.mudlej.mjgallery.domain.media.EditMetadataPolicy
 import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaKind
 import com.mudlej.mjgallery.domain.media.MediaTile
+import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.library.db.CaptureDateEntity
 import com.mudlej.mjgallery.library.db.EditCommitEntity
 import com.mudlej.mjgallery.library.db.HiddenItemEntity
@@ -279,17 +280,34 @@ class EditCommitDeviceTest {
         val original = jpeg(0xff336699.toInt(), 64)
         val uri = insert("mj-edit-conv-$token.heic", "image/heic", original, MediaKind.IMAGE, 1_593_824_400_000L)
         val tile = source(uri, MediaKind.IMAGE)
+        val pins = RoomPins(fixture.database)
+        val directory = PinScope.Directory(tile.key.volumeName, folder)
+        assertEquals(1, pins.pin(PinScope.Timeline, listOf(tile.key)))
+        assertEquals(1, pins.pin(directory, listOf(tile.key)))
         val edited = jpeg(0xff996633.toInt(), 48)
         val done = run(coordinator(), request(tile, EditCommitMode.CONVERT, edited))
         assertEquals(done.failure?.name, EditCommitPhase.DONE, done.phase)
         assertTrue(done.originalKept)
         val converted = checkNotNull(done.result).also { owned += it.shareUri() }
+        assertEquals(setOf(converted), pins.pinnedIn(PinScope.Timeline, listOf(tile.key, converted)))
+        assertEquals(setOf(converted), pins.pinnedIn(directory, listOf(tile.key, converted)))
         assertEquals(tile.key.volumeName, converted.volumeName)
         assertNew(converted, "mj-edit-conv-$token.jpg", folder, edited)
         assertEquals(dateTaken(uri), dateTaken(converted.shareUri()))
         assertArrayEquals(original, read(uri))
         assertEquals(tile.generationModified, checkNotNull((media.queryExact(tile.key) as Either.Right).value).generationModified)
         assertTrue(File(context.noBackupFilesDir, "edit-commit").list().isNullOrEmpty())
+    }
+
+    @Test fun saveCopyDoesNotCarryPins() = runBlocking {
+        val original = jpeg(0xff336699.toInt(), 64)
+        val tile = source(insert("mj-edit-pinned-$token.jpg", "image/jpeg", original, MediaKind.IMAGE), MediaKind.IMAGE)
+        val pins = RoomPins(fixture.database)
+        assertEquals(1, pins.pin(PinScope.Timeline, listOf(tile.key)))
+        val done = run(coordinator(), request(tile, EditCommitMode.SAVE_COPY, jpeg(0xff996633.toInt(), 48)))
+        assertEquals(done.failure?.name, EditCommitPhase.DONE, done.phase)
+        val copy = checkNotNull(done.result).also { owned += it.shareUri() }
+        assertEquals(setOf(tile.key), pins.pinnedIn(PinScope.Timeline, listOf(tile.key, copy)))
     }
 
     @Test fun aConversionOfAnItemHiddenOnItsOwnIsHiddenAndANameTakenInTheFolderIsNumbered() = runBlocking {

@@ -299,6 +299,22 @@ class EditCommitDeviceTest {
         assertTrue(File(context.noBackupFilesDir, "edit-commit").list().isNullOrEmpty())
     }
 
+    @Test fun aDiscardedConversionGivesItsPinsBackToTheOriginal() = runBlocking {
+        val uri = insert("mj-edit-back-$token.heic", "image/heic", jpeg(0xff336699.toInt(), 64), MediaKind.IMAGE, 1_593_824_400_000L)
+        val tile = source(uri, MediaKind.IMAGE)
+        val pins = RoomPins(fixture.database)
+        val directory = PinScope.Directory(tile.key.volumeName, folder)
+        assertEquals(1, pins.pin(PinScope.Timeline, listOf(tile.key)))
+        assertEquals(1, pins.pin(directory, listOf(tile.key)))
+        val done = run(coordinator(), request(tile, EditCommitMode.CONVERT, jpeg(0xff996633.toInt(), 48)))
+        assertEquals(done.failure?.name, EditCommitPhase.DONE, done.phase)
+        val converted = checkNotNull(done.result).also { owned += it.shareUri() }
+        assertEquals(setOf(converted), pins.pinnedIn(PinScope.Timeline, listOf(tile.key, converted)))
+        assertEquals(Either.Right(Unit), storage.discardCopy(checkNotNull(fixture.database.editDao().get(done.id.value))))
+        assertEquals(setOf(tile.key), pins.pinnedIn(PinScope.Timeline, listOf(tile.key, converted)))
+        assertEquals(setOf(tile.key), pins.pinnedIn(directory, listOf(tile.key, converted)))
+    }
+
     @Test fun saveCopyDoesNotCarryPins() = runBlocking {
         val original = jpeg(0xff336699.toInt(), 64)
         val tile = source(insert("mj-edit-pinned-$token.jpg", "image/jpeg", original, MediaKind.IMAGE), MediaKind.IMAGE)

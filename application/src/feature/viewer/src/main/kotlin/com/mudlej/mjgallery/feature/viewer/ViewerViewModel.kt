@@ -343,6 +343,7 @@ class ViewerViewModel internal constructor(
                         }
                         if (leftByChange != null && (window.before + window.after).any { it.key == leftByChange }) leftByChange = null
                         if (window.current == null) unavailable = true
+                        else if (request.collection.membership is MediaCollectionMembership.Pinned) unavailable = false
                         saved["viewer.unavailable"] = unavailable
                         val current = if (unavailable) request.item else checkNotNull(window.current)
                         val updated = request.copy(item = current)

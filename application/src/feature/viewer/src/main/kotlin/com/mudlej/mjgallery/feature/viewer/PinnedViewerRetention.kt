@@ -40,7 +40,9 @@ internal class PinnedViewerRetention {
         val start = window.ordinal - window.before.size
         val count = window.count + kept.size
         if (index < 0) return around(anchor.key, pages.map { it.media }, pagesFirst, count, window)
-        val first = start + kept.values.count { entry -> entry.ordinal in 0 until start + index && list.none { it.key == entry.item.key } }
+        var first = start
+        kept.values.filter { entry -> entry.ordinal >= 0 && list.none { it.key == entry.item.key } }.map { it.ordinal }.sorted()
+            .forEach { if (it <= first + index) first++ }
         list.forEachIndexed { at, tile -> kept[tile.key]?.ordinal = first + at }
         return centred(list, index, first, count, window)
     }

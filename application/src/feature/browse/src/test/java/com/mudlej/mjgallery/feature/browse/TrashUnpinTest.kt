@@ -225,6 +225,26 @@ class TrashUnpinTest {
         } finally { model.dismiss() }
     }
 
+    @Test fun `a retry opened from history keeps the remove pin choice`() {
+        val coordinator = Coordinator()
+        val saved = SavedStateHandle()
+        val model = MediaMutationViewModel(coordinator, saved, ConfirmStore())
+        try {
+            model.review(MutationAction.TRASH, listOf(a, b), unpinChanged = true)
+            model.confirm()
+            coordinator.finish(MutationPhase.UNRESOLVED, a to MutationItemStatus.UNCHANGED, b to MutationItemStatus.UNRESOLVED)
+            val first = coordinator.id
+            model.dismiss()
+            model.showOperation(requireNotNull(coordinator.observe(first).value))
+            coordinator.next()
+            model.retry()
+            model.confirm()
+            assertTrue(coordinator.id.value in unpinIds(saved))
+            coordinator.finish(MutationPhase.COMPLETE, a to MutationItemStatus.CHANGED)
+            assertEquals(MutationChangedItems(coordinator.id, listOf(a.key)), model.unpinRequest.value)
+        } finally { model.dismiss() }
+    }
+
     private fun unpinIds(saved: SavedStateHandle): List<String> = saved.get<ArrayList<String>>("mutation.unpin.operations").orEmpty()
 
     private fun tile(id: Long): MediaTile {

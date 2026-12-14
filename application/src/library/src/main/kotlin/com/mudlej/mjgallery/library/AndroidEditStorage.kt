@@ -174,6 +174,7 @@ internal class AndroidEditStorage @Inject constructor(
             if (current is Either.Left) return@withVolume Either.Left(EditCommitFailure.PROVIDER_FAILED)
             if ((current as Either.Right).value == null) return@withVolume Either.Right(Unit)
             if (!owned(uri, row, pending = false)) return@withVolume Either.Left(EditCommitFailure.VERIFY_FAILED)
+            carryPins(row, checkNotNull(current.value), back = true)
             resolver.delete(uri, Bundle().apply {
                 putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
                 putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
@@ -348,7 +349,7 @@ internal class AndroidEditStorage @Inject constructor(
         hidden.upsert(HiddenItemEntity(row.target.volumeName, row.outputMediaKind, row.outputId!!, dateAdded, System.currentTimeMillis()))
     }
 
-    private suspend fun carryPins(row: EditCommitEntity, output: StagedMedia) {
+    private suspend fun carryPins(row: EditCommitEntity, output: StagedMedia, back: Boolean = false) {
         if (row.mode != EditCommitMode.CONVERT.name) return
         try {
             val read = exact.stable(row.key, row.originalVersion)
@@ -358,10 +359,9 @@ internal class AndroidEditStorage @Inject constructor(
             }
             val source = (read as Either.Right).value ?: return
             if (source.generationModified != row.sourceGeneration || source.relativePath != row.target.relativePath) return
-            RoomPins(database).carryConvertPins(
-                PinMediaIdentity(row.key, source.dateAdded, checkNotNull(source.relativePath)),
-                PinMediaIdentity(outputKey(row), output.dateAdded, row.target.relativePath),
-            )
+            val original = PinMediaIdentity(row.key, source.dateAdded, checkNotNull(source.relativePath))
+            val converted = PinMediaIdentity(outputKey(row), output.dateAdded, row.target.relativePath)
+            if (back) RoomPins(database).carryConvertPins(converted, original) else RoomPins(database).carryConvertPins(original, converted)
         } catch (_: SecurityException) {
             diagnostics.recordStorageFailure()
         } catch (_: IllegalArgumentException) {

@@ -157,6 +157,23 @@ class ViewerPinnedTest {
     }
 
     @Test
+    fun `a pinned item read as missing for a moment is available again on the next read`() {
+        val pins = Pins(a, b, c)
+        val model = model(pins)
+        model.open(request(b))
+        pins.blank = true
+        pins.pin(d)
+        assertFalse(model.state.value.pages.first { it.media.key == b.key }.available)
+
+        pins.blank = false
+        pins.pin(stranger)
+
+        assertEquals(b, model.state.value.request?.item)
+        assertTrue(model.state.value.pages.first { it.media.key == b.key }.available)
+        model.close()
+    }
+
+    @Test
     fun `a guarded hide is dropped when another item is shown`() {
         val hiddenKeys = mutableListOf<MediaKey>()
         val model = model(Pins(a, b, c, d), hidden = Hidden { hiddenKeys += it })
@@ -202,6 +219,7 @@ class ViewerPinnedTest {
     private inner class Pins(vararg items: MediaTile) : ViewerReader {
         private val order = MutableStateFlow(items.toList())
         var failing = false
+        var blank = false
 
         fun unpin(key: MediaKey) { order.value = order.value.filter { it.key != key } }
         fun unpin(item: MediaTile) = unpin(item.key)
@@ -215,6 +233,7 @@ class ViewerPinnedTest {
             check(collection.membership == pinned)
             return order.map { list ->
                 if (failing) return@map Either.Left(TimelineReaderFailure.DATABASE_IO)
+                if (blank) return@map ViewerWindow(emptyList(), null, emptyList(), 0, list.size, 1).right()
                 val member = list.any { it.key == anchor.key }
                 val center = if (member) anchor.key else fallbacks.map { it.key }.firstOrNull { key -> list.any { it.key == key } }
                 val index = list.indexOfFirst { it.key == center }

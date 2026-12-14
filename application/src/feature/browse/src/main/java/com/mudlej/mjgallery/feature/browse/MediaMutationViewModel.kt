@@ -258,7 +258,7 @@ class MediaMutationViewModel @Inject constructor(
 
     internal fun showHistory() { if (state.value == MediaMutationState.Idle) mutableState.value = MediaMutationState.History }
     internal fun showOperation(operation: MutationOperation) {
-        unpinNext = false
+        unpinNext = operation.id.value in unpinOperations()
         observe(operation.id, false)
     }
 

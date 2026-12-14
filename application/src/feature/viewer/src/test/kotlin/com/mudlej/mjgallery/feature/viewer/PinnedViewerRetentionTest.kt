@@ -39,6 +39,25 @@ class PinnedViewerRetentionTest {
         assertEquals(19, kept.ordinal)
     }
 
+    @Test
+    fun `many kept items before the read window all count in the position`() {
+        val retention = PinnedViewerRetention()
+        val all = (1L..80L).map(::tile)
+        val pinned = all.toMutableList()
+        var view = checkNotNull(retention.adjust(around(all, 0), all[0], emptyList(), 0, keep = true))
+        for (i in 0 until 30) {
+            pinned.remove(all[i])
+            view = checkNotNull(retention.adjust(around(pinned, 0, anchorMember = false), all[i], pages(view), view.first, keep = true))
+            assertEquals(i, view.ordinal)
+            view = checkNotNull(retention.adjust(around(pinned, 0), all[i + 1], pages(view), view.first, keep = true))
+            assertEquals(i + 1, view.ordinal)
+        }
+        val far = checkNotNull(retention.adjust(around(pinned, 20), all[50], pages(view), view.first, keep = true))
+        assertEquals(all[50], far.current)
+        assertEquals(50, far.ordinal)
+        assertEquals(80, far.count)
+    }
+
     private val ViewerWindow.first get() = ordinal - before.size
 
     private fun pages(window: ViewerWindow) =

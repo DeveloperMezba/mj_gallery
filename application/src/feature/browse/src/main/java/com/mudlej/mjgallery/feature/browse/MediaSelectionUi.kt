@@ -96,8 +96,15 @@ internal fun MediaSelectionBar(state: MediaSelectionState, onClear: () -> Unit, 
                 { onShare(state.items.values.toList()) }, enabled = state.active && state.verified)
             val enabled = state.active && state.verified
             val overflow = buildList {
-                if (pin != null) add(MjOverflowItem(stringResource(if (pin.allPinned) R.string.browse_unpin else R.string.browse_pin),
-                    enabled, if (pin.allPinned) Icons.Outlined.PushPin else Icons.Rounded.PushPin) { pin.toggle() })
+                if (pin != null) {
+                    when (pin.lookup) {
+                        SelectionPinLookup.AllPinned ->
+                            add(MjOverflowItem(stringResource(R.string.browse_unpin), enabled, Icons.Outlined.PushPin) { pin.toggle() })
+                        SelectionPinLookup.Mixed ->
+                            add(MjOverflowItem(stringResource(R.string.browse_pin), enabled, Icons.Rounded.PushPin) { pin.toggle() })
+                        else -> Unit
+                    }
+                }
                 if (onTransfer != null) {
                     add(MjOverflowItem(stringResource(R.string.browse_transfer_copy), enabled, Icons.Rounded.ContentCopy) {
                         onTransfer(TransferKind.COPY, state.items.values.toList(), onClear)

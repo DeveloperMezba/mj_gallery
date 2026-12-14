@@ -1,5 +1,6 @@
 package com.mudlej.mjgallery.feature.browse
 
+import android.database.sqlite.SQLiteException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mudlej.mjgallery.domain.media.MediaKey
@@ -7,20 +8,25 @@ import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.library.Pins
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+
+internal enum class SelectionPinLookup { Pending, Mixed, AllPinned, Failed }
 
 @HiltViewModel
 internal class SelectionPinViewModel @Inject constructor(private val pins: Pins) : ViewModel() {
-    fun allPinned(scope: PinScope, keys: Set<MediaKey>): Flow<Boolean> = pins.mediaPinChanges().map {
-        try {
-            keys.isNotEmpty() && pins.pinnedIn(scope, keys).size == keys.size
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            false
+    fun lookup(scope: PinScope, keys: Set<MediaKey>): Flow<SelectionPinLookup> = flow {
+        emit(SelectionPinLookup.Pending)
+        pins.mediaPinChanges().collect {
+            emit(
+                try {
+                    if (keys.isNotEmpty() && pins.pinnedIn(scope, keys).size == keys.size) SelectionPinLookup.AllPinned
+                    else SelectionPinLookup.Mixed
+                } catch (failure: SQLiteException) {
+                    SelectionPinLookup.Failed
+                },
+            )
         }
     }
 
@@ -29,4 +35,4 @@ internal class SelectionPinViewModel @Inject constructor(private val pins: Pins)
     }
 }
 
-internal class SelectionPin(val allPinned: Boolean, val toggle: () -> Unit)
+internal class SelectionPin(val lookup: SelectionPinLookup, val toggle: () -> Unit)

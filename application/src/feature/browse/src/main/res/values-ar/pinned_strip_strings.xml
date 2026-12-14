@@ -1,0 +1,5 @@
+<resources>
+    <string name="browse_pinned_photo_description">%1$s، صورة</string>
+    <string name="browse_pinned_item_date">%1$s، %2$s</string>
+    <string name="browse_pinned_item_position">%1$s، العنصر %2$d من %3$d في المثبّتة</string>
+</resources>

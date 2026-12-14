@@ -14,6 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Icon
@@ -22,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,12 +45,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
 import com.mudlej.mjgallery.domain.media.MediaKey
+import com.mudlej.mjgallery.domain.media.MediaKind
 import com.mudlej.mjgallery.domain.media.MediaTile
 import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.domain.media.ViewerReturnRequest
-import kotlinx.coroutines.delay
+import java.text.DateFormat
+import java.util.Date
+import java.util.TimeZone
 
 internal val LocalPinnedColumns = staticCompositionLocalOf<(Float) -> Int> { { 3 } }
+internal const val PINNED_VISIBLE_ROWS = 2
+internal fun pinnedVisibleRows(count: Int, columns: Int): Int =
+    minOf(PINNED_VISIBLE_ROWS, (count + columns - 1) / columns)
 
 @Composable
 internal fun PinnedStrip(
@@ -59,20 +70,24 @@ internal fun PinnedStrip(
         val columns = columnsFor(maxWidth.value).coerceAtLeast(1)
         val gap = TIMELINE_GRID_ITEM_GAP_DP.dp
         val cell = (maxWidth - TIMELINE_GRID_HORIZONTAL_PADDING_DP.dp * 2 - gap * (columns - 1)) / columns
+        val gridState = rememberLazyGridState()
+        LaunchedEffect(returnedKey, items, columns) {
+            val index = items.indexOfFirst { it.key == returnedKey }
+            if (index >= 0) gridState.scrollToItem(index)
+        }
         Column(Modifier.fillMaxWidth()) {
             PinnedDayHeader()
-            Column(
-                Modifier.padding(horizontal = TIMELINE_GRID_HORIZONTAL_PADDING_DP.dp),
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columns),
+                state = gridState,
+                modifier = Modifier.padding(horizontal = TIMELINE_GRID_HORIZONTAL_PADDING_DP.dp)
+                    .height(cell * pinnedVisibleRows(items.size, columns) +
+                        gap * (pinnedVisibleRows(items.size, columns) - 1).coerceAtLeast(0)),
+                horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalArrangement = Arrangement.spacedBy(gap),
             ) {
-                items.chunked(columns).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        row.forEach { tile ->
-                            key(tile.key.volumeName, tile.key.kind, tile.key.mediaStoreId) {
-                                PinnedTile(tile, preview, tile.key == returnedKey, cell)
-                            }
-                        }
-                    }
+                itemsIndexed(items, key = { _, tile -> tile.key.toString() }) { index, tile ->
+                    PinnedTile(tile, preview, tile.key == returnedKey, cell, index, items.size)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -99,8 +114,20 @@ private fun PinnedTile(
     preview: TimelinePreview,
     returned: Boolean,
     size: Dp,
+    index: Int,
+    count: Int,
 ) {
-    val description = mediaTypeDescription(tile, BidiFormatter.getInstance().unicodeWrap(tile.displayName))
+    val name = BidiFormatter.getInstance().unicodeWrap(tile.displayName)
+    val media = if (tile.key.kind == MediaKind.IMAGE && tile.mimeType != "image/gif")
+        stringResource(R.string.browse_pinned_photo_description, name) else mediaTypeDescription(tile, name)
+    val date = remember(tile.timelineInstant) {
+        tile.timelineInstant.takeIf { it > 0L }?.let {
+            DateFormat.getDateTimeInstance().apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(it))
+        }
+    }
+    val details = if (date == null) media else stringResource(R.string.browse_pinned_item_date, media, date)
+    val description = stringResource(R.string.browse_pinned_item_position, details, index + 1, count)
+    val returnedDescription = if (returned) stringResource(R.string.browse_returned_item_description, description) else description
     val edgePx = with(LocalDensity.current) { size.roundToPx() }
     Box(
         modifier = Modifier
@@ -108,12 +135,12 @@ private fun PinnedTile(
             .clip(TimelineTileShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .viewerReturnGlow(returned, MaterialTheme.colorScheme.primary)
-            .then(if (preview.ownsSemantics) Modifier else Modifier.semantics { contentDescription = description })
+            .then(if (preview.ownsSemantics) Modifier else Modifier.semantics { contentDescription = returnedDescription })
             .testTag("pinned-tile:${tile.key.mediaStoreId}"),
     ) {
         preview(
             tile,
-            description,
+            returnedDescription,
             stringResource(R.string.browse_timeline_preview_unavailable),
             edgePx,
             Modifier.fillMaxSize(),
@@ -130,7 +157,7 @@ internal fun pinnedReturnKey(viewerReturn: ViewerReturnRequest?, scope: PinScope
         val pinned = request.collection.membership as? MediaCollectionMembership.Pinned ?: return@LaunchedEffect
         if (scope == null || pinned.scope != scope) return@LaunchedEffect
         key = request.position.key
-        delay(2_200)
+        animate(0f, 1f, animationSpec = tween(RETURN_SWEEP_MILLIS)) { _, _ -> }
         key = null
     }
     return key

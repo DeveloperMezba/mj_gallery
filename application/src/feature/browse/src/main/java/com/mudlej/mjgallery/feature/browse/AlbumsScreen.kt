@@ -371,13 +371,14 @@ private fun AlbumsGrid(
                 placementAcknowledged && !content.catalogOutdated, prefetch, onWarmupAlbumPage)
         }
         val names = resolvedAlbumDisplayNames(content.nameCollisions)
+        val glowNeedsTopPadding = LocalPinnedMarker.current == PinnedMarker.GLOW && pageValues.any { it.item.summary.marked }
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = gridState,
             modifier = Modifier.fillMaxSize().mjUnderHeader(headerScroll).then(densityLayout.inputModifier).testTag("albums-grid"),
             contentPadding = PaddingValues(
                 start = ALBUM_GRID_SIDE_PADDING_DP.dp,
-                top = if (LocalPinnedMarker.current == PinnedMarker.GLOW) 12.dp else 4.dp,
+                top = if (glowNeedsTopPadding) 12.dp else 4.dp,
                 end = ALBUM_GRID_SIDE_PADDING_DP.dp,
                 bottom = if (bottomClearanceDp > 0f) bottomClearanceDp.dp else 16.dp,
             ),

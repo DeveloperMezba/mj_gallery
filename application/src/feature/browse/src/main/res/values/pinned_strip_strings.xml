@@ -1,0 +1,5 @@
+<resources>
+    <string name="browse_pinned_photo_description">%1$s, photo</string>
+    <string name="browse_pinned_item_date">%1$s, %2$s</string>
+    <string name="browse_pinned_item_position">%1$s, item %2$d of %3$d in Pinned</string>
+</resources>

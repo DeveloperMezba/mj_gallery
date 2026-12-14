@@ -21,6 +21,9 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.mudlej.mjgallery.preferences.PinnedMarker
@@ -29,7 +32,9 @@ internal val LocalPinnedMarker = staticCompositionLocalOf { PinnedMarker.PIN }
 
 @Composable
 internal fun Modifier.pinnedMarker(marked: Boolean, shape: Shape): Modifier {
-    if (!marked || LocalPinnedMarker.current != PinnedMarker.GLOW) return this
+    if (!marked) return this
+    val pinned = stringResource(R.string.browse_pin_marker_pinned)
+    if (LocalPinnedMarker.current != PinnedMarker.GLOW) return semantics { stateDescription = pinned }
     val glow = MaterialTheme.colorScheme.primary.toArgb()
     return drawWithCache {
         val reach = (size.minDimension / 150.dp.toPx()).coerceIn(0.5f, 1f)
@@ -41,7 +46,7 @@ internal fun Modifier.pinnedMarker(marked: Boolean, shape: Shape): Modifier {
             maskFilter = android.graphics.BlurMaskFilter(7.dp.toPx() * reach, android.graphics.BlurMaskFilter.Blur.NORMAL)
         }
         onDrawBehind { drawIntoCanvas { it.nativeCanvas.drawPath(path, paint) } }
-    }
+    }.semantics { stateDescription = pinned }
 }
 
 @Composable

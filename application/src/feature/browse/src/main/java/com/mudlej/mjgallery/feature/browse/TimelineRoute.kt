@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.Icons
 import android.os.Bundle
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -59,6 +60,7 @@ import androidx.paging.LoadState
 import com.mudlej.mjgallery.design.MjOverflowItem
 import com.mudlej.mjgallery.design.MjRootLayoutRegion
 import com.mudlej.mjgallery.library.permissionsForMediaAccessRequest
+import com.mudlej.mjgallery.library.MediaSelectionScope
 import com.mudlej.mjgallery.media.PreviewPrefetchLifecycle
 import com.mudlej.mjgallery.media.PreviewRenderer
 import com.mudlej.mjgallery.media.PreviewRequest
@@ -70,6 +72,7 @@ import com.mudlej.mjgallery.preferences.PreferenceStore
 import com.mudlej.mjgallery.preferences.TimelineGridProfile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 
 internal const val LEGACY_TIMELINE_ACTIVITY_VIEW_MODEL_KEY =
     "androidx.lifecycle.ViewModelProvider.DefaultKey:com.mudlej.mjgallery.integration.TimelineViewModel"
@@ -96,10 +99,10 @@ fun TimelineRoute(
     onViewerReturnPlaced: (ViewerReturnReceipt) -> Unit = {},
     visible: Boolean = true,
     onSelectionChanged: (Boolean) -> Unit = {},
-    onShare: (List<com.mudlej.mjgallery.domain.media.MediaTile>) -> Unit = {},
-    onTrash: (List<com.mudlej.mjgallery.domain.media.MediaTile>) -> Unit = {},
+    onShare: (List<MediaTile>) -> Unit = {},
+    onTrash: (List<MediaTile>) -> Unit = {},
     onTransfer: MediaTransferAction? = null,
-    onDetails: ((com.mudlej.mjgallery.domain.media.MediaTile) -> Unit)? = null,
+    onDetails: ((MediaTile) -> Unit)? = null,
     onHide: MediaHideAction? = null,
     album: AlbumId? = null,
     onBack: (() -> Unit)? = null,
@@ -197,14 +200,14 @@ fun TimelineRoute(
     val callbacks = TimelineCallbacks(
         onRequestAccess = {
             val permissions = permissionsForMediaAccessRequest(
-                android.os.Build.VERSION.SDK_INT,
+                Build.VERSION.SDK_INT,
                 model.requestAccessKinds(),
             )
             if (permissions.isNotEmpty()) accessLauncher.launch(permissions)
         },
         onChangeAccess = {
             val permissions = permissionsForMediaAccessRequest(
-                android.os.Build.VERSION.SDK_INT,
+                Build.VERSION.SDK_INT,
                 model.changeAccessKinds(),
             )
             if (permissions.isNotEmpty()) accessLauncher.launch(permissions)
@@ -259,8 +262,7 @@ fun TimelineRoute(
     var hideRequest by rememberAlbumChangeRequest()
     val selection = rememberMediaSelection(hiltViewModelFactory, visible, onSelectionChanged)
     val selectionState by selection.state.collectAsStateWithLifecycle()
-    val selectionScope = album?.let(com.mudlej.mjgallery.library.MediaSelectionScope::Album)
-        ?: com.mudlej.mjgallery.library.MediaSelectionScope.Timeline
+    val selectionScope = album?.let(MediaSelectionScope::Album) ?: MediaSelectionScope.Timeline
     val preview = if (pick != null) rememberPickMediaPreview(previewRenderer, pick)
         else rememberSelectableMediaPreview(previewRenderer, selection, selectionScope, onOpenMedia?.let { open ->
         { tile ->
@@ -274,19 +276,21 @@ fun TimelineRoute(
     val stripScope = if (pick == null) album?.let { PinScope.Directory(it.volumeName, it.relativePath) } ?: PinScope.Timeline else null
     val strip: PinnedStripViewModel? = stripScope?.let { viewModel(key = "mj.pinned.strip", factory = hiltViewModelFactory) }
     LaunchedEffect(strip, stripScope) { if (strip != null && stripScope != null) strip.bind(stripScope) }
-    val pinnedItems by (strip?.items ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList<MediaTile>()) })
+    val stripState by (strip?.state ?: remember { MutableStateFlow(PinnedStripState()) })
         .collectAsStateWithLifecycle()
+    val pinnedItems = stripState.items.takeIf { stripState.scope == stripScope }.orEmpty()
     val stripReturnKey = pinnedReturnKey(viewerReturn, stripScope)
     val stripPreview = rememberSelectableMediaPreview(previewRenderer, selection, selectionScope, onOpenMedia?.let { open ->
         { tile -> stripScope?.let { open(MediaViewingRequest(MediaCollection(MediaCollectionMembership.Pinned(it)), tile)) } }
     })
     val selectionPins: SelectionPinViewModel = viewModel(factory = hiltViewModelFactory)
     val selectedKeys = selectionState.items.keys
-    val allPinned by remember(stripScope, selectedKeys) {
-        if (stripScope == null || selectedKeys.isEmpty()) flowOf(false) else selectionPins.allPinned(stripScope, selectedKeys.toSet())
-    }.collectAsStateWithLifecycle(false)
+    val pinLookup by remember(stripScope, selectedKeys) {
+        if (stripScope == null || selectedKeys.isEmpty()) flowOf(SelectionPinLookup.Pending)
+        else selectionPins.lookup(stripScope, selectedKeys.toSet())
+    }.collectAsStateWithLifecycle(SelectionPinLookup.Pending)
     val selectionPin = stripScope?.takeIf { selectedKeys.isNotEmpty() }?.let { scope ->
-        SelectionPin(allPinned) { selectionPins.setPinned(scope, selectedKeys.toList(), !allPinned); selection.clear() }
+        SelectionPin(pinLookup) { selectionPins.setPinned(scope, selectedKeys.toList(), pinLookup == SelectionPinLookup.Mixed); selection.clear() }
     }
     val pinnedStrip: (@Composable () -> Unit)? = if (pinnedItems.isEmpty()) null else {
         { PinnedStrip(pinnedItems, stripPreview, stripReturnKey ?: returnedKey) }
@@ -295,7 +299,8 @@ fun TimelineRoute(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val profile = resolveTimelineGridProfile(maxWidth.value)
         TimelineScreen(
-            state = displayedState,
+            state = if (stripScope != null && (stripState.scope != stripScope || !stripState.loaded) &&
+                displayedState is TimelineScreenState.Content) TimelineScreenState.Bootstrapping else displayedState,
             items = paging.items,
             pagingGenerationIdentity = paging.identity?.generationIdentity,
             gridConfiguration = TimelineGridConfiguration(
@@ -385,7 +390,7 @@ internal fun resolveTimelineGridProfile(widthDp: Float): TimelineGridProfile {
     return if (widthDp < 600f) TimelineGridProfile.COMPACT else TimelineGridProfile.EXPANDED
 }
 
-internal fun com.mudlej.mjgallery.domain.media.MediaTile.toPreviewSource(
+internal fun MediaTile.toPreviewSource(
     settledTileEdgePx: Int,
     cover: Boolean = false,
 ) = PreviewSource(

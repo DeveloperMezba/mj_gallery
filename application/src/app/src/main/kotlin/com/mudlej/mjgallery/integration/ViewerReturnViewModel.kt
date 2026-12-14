@@ -10,11 +10,12 @@ import com.mudlej.mjgallery.domain.media.MediaCollectionSurface
 import com.mudlej.mjgallery.domain.media.MediaKeyCodec
 import com.mudlej.mjgallery.domain.media.MediaSortField
 import com.mudlej.mjgallery.domain.media.MediaViewingRequest
-import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.domain.media.TimelineDirection
 import com.mudlej.mjgallery.domain.media.TimelinePosition
 import com.mudlej.mjgallery.domain.media.TrashPosition
 import com.mudlej.mjgallery.domain.media.TrashSortField
+import com.mudlej.mjgallery.domain.media.identity
+import com.mudlej.mjgallery.domain.media.pinnedMembership
 import com.mudlej.mjgallery.domain.media.savedFields
 import com.mudlej.mjgallery.domain.media.trashPositionFromSaved
 import com.mudlej.mjgallery.domain.media.ViewerReturnOutcome
@@ -111,10 +112,7 @@ private fun MediaCollectionMembership.identityFields(): Pair<String, String> = w
     is MediaCollectionMembership.Hidden -> album?.volumeName.orEmpty() to album?.relativePath.orEmpty()
     is MediaCollectionMembership.Album -> album.volumeName to album.relativePath
     is MediaCollectionMembership.Folder -> folder.volumeName to folder.relativePath
-    is MediaCollectionMembership.Pinned -> when (val scope = scope) {
-        PinScope.Timeline -> "" to ""
-        is PinScope.Directory -> scope.volumeName to scope.relativePath
-    }
+    is MediaCollectionMembership.Pinned -> scope.identity
 }
 
 private fun decodeMembership(
@@ -135,9 +133,5 @@ private fun decodeMembership(
     MediaCollectionSurface.FOLDER -> volume.takeIf(String::isNotBlank)?.let {
         MediaCollectionMembership.Folder(FolderId(it, path))
     }
-    MediaCollectionSurface.PINNED -> when {
-        volume.isEmpty() && path.isEmpty() -> MediaCollectionMembership.Pinned(PinScope.Timeline)
-        volume.isNotEmpty() -> MediaCollectionMembership.Pinned(PinScope.Directory(volume, path))
-        else -> null
-    }
+    MediaCollectionSurface.PINNED -> pinnedMembership(volume, path)
 }

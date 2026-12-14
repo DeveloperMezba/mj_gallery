@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -160,9 +161,10 @@ fun TimelineRoute(
     LaunchedEffect(viewerReturn, returnState?.receipt) {
         returnState?.receipt?.takeIf { it.requestId == viewerReturn?.id }?.let(onViewerReturnPlaced)
     }
+    val stripScope = if (pick == null) album?.let { PinScope.Directory(it.volumeName, it.relativePath) } ?: PinScope.Timeline else null
     LaunchedEffect(viewerReturn) {
         if (viewerReturn == null) model.cancelViewerReturn()
-        viewerReturn?.let(model::returnFromViewer)
+        viewerReturn?.takeUnless { it.pinnedIn(stripScope) }?.let(model::returnFromViewer)
     }
     val collectionIdentity = attachment?.let { receipt ->
         content?.generationIdentity?.let {
@@ -273,13 +275,19 @@ fun TimelineRoute(
         }
     })
 
-    val stripScope = if (pick == null) album?.let { PinScope.Directory(it.volumeName, it.relativePath) } ?: PinScope.Timeline else null
     val strip: PinnedStripViewModel? = stripScope?.let { viewModel(key = "mj.pinned.strip", factory = hiltViewModelFactory) }
     LaunchedEffect(strip, stripScope) { if (strip != null && stripScope != null) strip.bind(stripScope) }
     val stripState by (strip?.state ?: remember { MutableStateFlow(PinnedStripState()) })
         .collectAsStateWithLifecycle()
     val pinnedItems = stripState.items.takeIf { stripState.scope == stripScope }.orEmpty()
-    val stripReturnKey = pinnedReturnKey(viewerReturn, stripScope)
+    val gridMembership = album?.let(MediaCollectionMembership::Album) ?: MediaCollectionMembership.Timeline
+    val pinnedReturn = rememberPinnedReturn(viewerReturn, stripScope, stripState,
+        terminal = displayedState is TimelineScreenState.Empty || displayedState is TimelineScreenState.Unavailable ||
+            displayedState is TimelineScreenState.PermissionRequired,
+        gridCollection = content?.generationIdentity?.query?.let { MediaCollection(gridMembership, it.direction, it.field) }
+            ?: MediaCollection(gridMembership, sort.direction, sort.field),
+        onGridReturn = model::returnFromViewer, onPlaced = onViewerReturnPlaced)
+    val stripExpanded = rememberSaveable(stripScope) { mutableStateOf(false) }
     val stripPreview = rememberSelectableMediaPreview(previewRenderer, selection, selectionScope, onOpenMedia?.let { open ->
         { tile -> stripScope?.let { open(MediaViewingRequest(MediaCollection(MediaCollectionMembership.Pinned(it)), tile)) } }
     })
@@ -293,7 +301,7 @@ fun TimelineRoute(
         SelectionPin(pinLookup) { selectionPins.setPinned(scope, selectedKeys.toList(), pinLookup == SelectionPinLookup.Mixed); selection.clear() }
     }
     val pinnedStrip: (@Composable () -> Unit)? = if (pinnedItems.isEmpty()) null else {
-        { PinnedStrip(pinnedItems, stripPreview, stripReturnKey ?: returnedKey) }
+        { PinnedStrip(pinnedItems, stripPreview, pinnedReturn.glowKey, expanded = stripExpanded, returnTarget = pinnedReturn.target) }
     }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -319,6 +327,7 @@ fun TimelineRoute(
             renderIdentityMarkers = renderIdentityMarkers,
             returnedKey = returnedKey,
             pinnedStrip = pinnedStrip,
+            pinnedReturn = pinnedReturn.target,
             modifier = Modifier.fillMaxSize(),
             layoutRegions = layoutRegions,
             chrome = album?.let {

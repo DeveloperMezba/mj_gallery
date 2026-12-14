@@ -28,9 +28,25 @@ class PinnedStripStateTest {
         assertEquals(null, recovered.failure)
     }
 
-    @Test fun `the section height is bounded independently of pin count`() {
-        assertEquals(0, pinnedVisibleRows(0, 3))
-        assertEquals(1, pinnedVisibleRows(3, 3))
-        assertEquals(2, pinnedVisibleRows(200, 3))
+    @Test fun `the collapsed section shows at most three rows whatever the pin count`() {
+        assertEquals(0, pinnedShownCount(0, 3, expanded = false))
+        assertEquals(4, pinnedShownCount(4, 3, expanded = false))
+        assertEquals(9, pinnedShownCount(200, 3, expanded = false))
+        assertEquals(15, pinnedShownCount(200, 5, expanded = false))
+        assertEquals(200, pinnedShownCount(200, 3, expanded = true))
+    }
+
+    @Test fun `resubscribing keeps the shown pins but marks them as not yet re-read`() {
+        val key = requireNotNull(MediaKey.create("external", MediaKind.IMAGE, 1).getOrNull())
+        val tile = MediaTile(key, "a.jpg", "image/jpeg", 1, 1, 0, 1, 1, 1, 1)
+        val read = reducePinnedStrip(PinnedStripState(scope = PinScope.Timeline), listOf(tile).right())
+        assertTrue(read.current)
+        val resumed = resumedPinnedStrip(read, PinScope.Timeline)
+        assertTrue(resumed.loaded)
+        assertFalse(resumed.current)
+        assertEquals(listOf(tile), resumed.items)
+        val other = PinScope.Directory("external", "DCIM/Camera/")
+        assertEquals(PinnedStripState(scope = other), resumedPinnedStrip(read, other))
+        assertTrue(reducePinnedStrip(resumed, emptyList<MediaTile>().right()).current)
     }
 }

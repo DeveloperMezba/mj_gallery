@@ -84,7 +84,29 @@ class MjHeaderScrollTest {
         scroll.onPreScroll(Offset(0f, -titlePx), NestedScrollSource.Drag)
         scroll.resize(titlePx * 3f)
         assertEquals(titlePx * 3f, scroll.heightPx, 0.01f)
-        assertEquals(titlePx, scroll.collapsedPx, 0.01f)
+        assertEquals(titlePx * 3f, scroll.collapsedPx, 0.01f)
+    }
+
+    @Test
+    fun `resize keeps the content where it was while the header is partly collapsed`() {
+        val scroll = MjHeaderScroll(titlePx).also { it.resize(titlePx * 2f) }
+        scroll.bind { true }
+        scroll.onPreScroll(Offset(0f, -titlePx / 2f), NestedScrollSource.Drag)
+        val offset = scroll.heightPx - scroll.collapsedPx
+        scroll.resize(titlePx * 3f)
+        assertEquals(offset, scroll.heightPx - scroll.collapsedPx, 0.01f)
+        scroll.resize(titlePx * 2f)
+        assertEquals(offset, scroll.heightPx - scroll.collapsedPx, 0.01f)
+    }
+
+    @Test
+    fun `resize of an expanded header moves the content with it`() {
+        val scroll = MjHeaderScroll(titlePx).also { it.resize(titlePx * 2f) }
+        scroll.bind { true }
+        scroll.resize(titlePx * 3f)
+        assertEquals(0f, scroll.collapsedPx, 0.01f)
+        scroll.resize(titlePx)
+        assertEquals(0f, scroll.collapsedPx, 0.01f)
     }
 
     @Test

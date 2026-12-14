@@ -65,8 +65,13 @@ class MjHeaderScroll internal constructor(private val titlePx: Float) : NestedSc
     fun collapsed(): Float = (collapsedPx / titlePx).coerceIn(0f, 1f)
 
     fun resize(heightPx: Float) {
-        this.heightPx = heightPx.coerceAtLeast(titlePx)
-        taken = taken.coerceIn(0f, this.heightPx)
+        val next = heightPx.coerceAtLeast(titlePx)
+        taken = when {
+            !bodyAtTop() -> next
+            taken > 0f -> (taken + next - this.heightPx).coerceIn(0f, next)
+            else -> 0f
+        }
+        this.heightPx = next
     }
 
     internal fun bind(atTop: () -> Boolean) {

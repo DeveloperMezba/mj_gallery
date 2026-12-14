@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,6 +94,7 @@ fun TimelineScreen(
     chrome: TimelineChrome = TimelineChrome(),
     selectionBar: (@Composable () -> Unit)? = null,
     pinnedStrip: (@Composable () -> Unit)? = null,
+    pinnedReturn: PinnedReturnTarget? = null,
 ) {
     val contentState = state as? TimelineScreenState.Content
     val pagingRefreshFailed = contentState != null &&
@@ -119,7 +121,8 @@ fun TimelineScreen(
             if (pinnedStrip == null) {
                 SideEffect { scroll.resize(0f) }
                 MjLargeHeader(title, supporting, scroll)
-            } else Column(Modifier.onSizeChanged { scroll.resize(it.height.toFloat()) }
+            } else Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true)
+                .onSizeChanged { scroll.resize(it.height.toFloat()) }
                 .graphicsLayer { translationY = -scroll.collapsedPx }) {
                 if (rootHeader) MjLargeHeader(title, supporting, scroll, travels = false)
                 val pinnedColumns = remember(gridConfiguration) { { width: Float -> resolveTimelineColumnCount(width, gridConfiguration) } }
@@ -187,6 +190,7 @@ fun TimelineScreen(
                 returnedKey,
                 headerScroll,
                 largeHeader,
+                pinnedReturn,
             ) }
         }
     }
@@ -208,6 +212,7 @@ private fun TimelineBody(
     returnedKey: MediaKey?,
     headerScroll: MjHeaderScroll?,
     largeHeader: (@Composable () -> Unit)?,
+    pinnedReturn: PinnedReturnTarget?,
 ) {
     val headerHeight = if (largeHeader == null) 0.dp else mjLargeHeaderHeight()
     val below = modifier.padding(top = headerHeight)
@@ -288,6 +293,7 @@ private fun TimelineBody(
                 returnedKey,
                 headerScroll,
                 largeHeader,
+                pinnedReturn,
             )
         }
     }

@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Remeasurement
 import androidx.compose.ui.layout.RemeasurementModifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -80,6 +81,7 @@ internal fun TimelineGrid(
     returnedKey: MediaKey? = null,
     headerScroll: MjHeaderScroll? = null,
     largeHeader: (@Composable () -> Unit)? = null,
+    pinnedReturn: PinnedReturnTarget? = null,
 ) {
     val localLayout = windowLayout.forGeneration(content.generationIdentity)
     val gridState = rememberLazyListState()
@@ -113,7 +115,8 @@ internal fun TimelineGrid(
     LaunchedEffect(gridConfiguration) {
         if (gridConfiguration.choice.columns == provisionalColumns) provisionalColumns = null
     }
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()
+        .then(pinnedReturn?.let { target -> Modifier.onGloballyPositioned { target.body = it } } ?: Modifier)) {
         val configuredColumns = resolveTimelineColumnCount(maxWidth.value, gridConfiguration)
         val maximumColumns = resolveTimelineMaximumColumnCount(maxWidth.value, gridConfiguration.profile)
         val columns = provisionalColumns?.coerceAtMost(maximumColumns) ?: configuredColumns
@@ -342,6 +345,18 @@ internal fun TimelineGrid(
             }.distinctUntilChanged().filterNotNull().collect { ordinal ->
                 currentCallbacks.onViewportDemand(ordinal, content.generationIdentity, content.presentationRevision)
             }
+        }
+        if (pinnedReturn != null) PinnedReturnEffect(pinnedReturn, gridState, headerScroll, constraints.maxHeight - bottom, gap,
+            ready = {
+                val shown = currentContent
+                appliedGeometry != null && shown.settledPlacement.let { it == null || it.placementId == placedPlacementId } &&
+                    shown.navigationRequest?.takeIf { it.status == TimelineNavigationStatus.PENDING &&
+                        it.presentationRevision == shown.presentationRevision } == null
+            },
+        ) {
+            framePlacement.measurement?.forceRemeasure()
+            if (currentLayout.generationMatches) gridState.timelineAnchor(currentNavigation, currentLayout,
+                currentContent.generationIdentity)?.let(currentCallbacks.onViewerReturnViewportPlaced)
         }
         TimelineViewportDemandEffect(gridState, navigation, localLayout, content.generationIdentity,
             edge, columns, localLayout.generationMatches, placement == null, prefetchEligibility, previewPrefetchLifecycle,

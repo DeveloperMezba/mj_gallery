@@ -68,6 +68,8 @@
     <string name="settings_exit_permission_change">تغيير إذن</string>
     <string name="settings_exit_app_update">تحديث التطبيق</string>
     <string name="settings_exit_user_requested">أغلقته أنت</string>
+    <string name="settings_exit_dependency_died">توقفت خدمة نظام يعتمد عليها</string>
+    <string name="settings_exit_other">أغلقه أندرويد</string>
     <string name="settings_export_title">مراجعة التقرير</string>
     <string name="settings_export_explanation">تحقّق من محتويات التقرير. لن يُشارَك أي شيء حتى تنشئه ثم تضغط «مشاركة».</string>
     <string name="settings_included">في التقرير</string>

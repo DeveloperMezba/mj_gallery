@@ -138,6 +138,15 @@ class AndroidProcessExitSourceTest {
         assertNotEquals(packageUpdated.fingerprint, packageStateChanged.fingerprint)
     }
 
+    @SdkSuppress(minSdkVersion = 36)
+    @Test
+    fun everyExitReasonIsRecorded() = runBlocking {
+        assertEquals(ProcessExitCategory.DEPENDENCY_DIED,
+            singleExit(exitInfo(reason = ApplicationExitInfo.REASON_DEPENDENCY_DIED)) { null }.category)
+        listOf(ApplicationExitInfo.REASON_OTHER, ApplicationExitInfo.REASON_EXIT_SELF, ApplicationExitInfo.REASON_UNKNOWN)
+            .forEach { assertEquals(ProcessExitCategory.OTHER, singleExit(exitInfo(reason = it)) { null }.category) }
+    }
+
     private fun source(
         info: ApplicationExitInfo,
         trace: () -> InputStream?,

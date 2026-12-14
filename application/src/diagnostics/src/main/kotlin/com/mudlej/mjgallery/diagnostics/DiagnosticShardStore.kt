@@ -401,6 +401,8 @@ internal class DiagnosticShardStore(
             "permission_change" -> ProcessExitCategory.PERMISSION_CHANGE
             "app_update" -> ProcessExitCategory.APP_UPDATE
             "user_requested" -> ProcessExitCategory.USER_REQUESTED
+            "dependency_died" -> ProcessExitCategory.DEPENDENCY_DIED
+            "other" -> ProcessExitCategory.OTHER
             else -> null
         }
     }
@@ -435,7 +437,7 @@ internal class DiagnosticShardStore(
         private val EXIT_FINGERPRINT_FIELD = Regex("\\\"exit_fingerprint\\\":\\\"([A-Za-z0-9_-]{43})\\\"")
         private val EXIT_CATEGORY_FIELD = Regex(
             "\\\"exit_category\\\":\\\"(crash|native_crash|anr|low_memory|resource_limit|signal|" +
-                "permission_change|app_update|user_requested)\\\"",
+                "permission_change|app_update|user_requested|dependency_died|other)\\\"",
         )
         private val WALL_FIELD = Regex("\\\"wall_ms\\\":(\\d+)")
         private val SAFE_LINE = Regex("[A-Za-z0-9_$ {}\\\":,.\\-\\[\\]]+".replace(" ", ""))

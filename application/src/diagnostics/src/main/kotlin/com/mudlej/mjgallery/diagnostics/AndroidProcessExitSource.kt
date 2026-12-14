@@ -49,7 +49,7 @@ internal class AndroidProcessExitSource internal constructor(
             historicalExitReasons()
                 .asSequence()
                 .sortedByDescending(ApplicationExitInfo::getTimestamp)
-                .mapNotNull(::sanitize)
+                .map(::sanitize)
                 .filterNot { it.fingerprint in seen }
                 .take(boundedLimit)
                 .toList()
@@ -69,9 +69,9 @@ internal class AndroidProcessExitSource internal constructor(
         }
     }
 
-    private fun sanitize(info: ApplicationExitInfo): SanitizedProcessExit? {
+    private fun sanitize(info: ApplicationExitInfo): SanitizedProcessExit {
         val rawReason = info.reason
-        val category = category(rawReason) ?: return null
+        val category = category(rawReason)
         val frames = if (rawReason == ApplicationExitInfo.REASON_ANR) {
             recognizedAnrFrames(optionalTraceInputStream(info))
         } else {
@@ -228,6 +228,8 @@ internal class AndroidProcessExitSource internal constructor(
         ProcessExitCategory.PERMISSION_CHANGE -> 7
         ProcessExitCategory.APP_UPDATE -> 8
         ProcessExitCategory.USER_REQUESTED -> 9
+        ProcessExitCategory.DEPENDENCY_DIED -> 10
+        ProcessExitCategory.OTHER -> 11
     }
 
     private fun importanceWire(importance: ProcessImportance): Int = when (importance) {
@@ -260,7 +262,7 @@ internal class AndroidProcessExitSource internal constructor(
         }
     }
 
-    private fun category(reason: Int): ProcessExitCategory? = when (reason) {
+    private fun category(reason: Int): ProcessExitCategory = when (reason) {
         ApplicationExitInfo.REASON_CRASH -> ProcessExitCategory.CRASH
         ApplicationExitInfo.REASON_CRASH_NATIVE -> ProcessExitCategory.NATIVE_CRASH
         ApplicationExitInfo.REASON_ANR -> ProcessExitCategory.ANR
@@ -274,7 +276,8 @@ internal class AndroidProcessExitSource internal constructor(
         ApplicationExitInfo.REASON_USER_REQUESTED,
         ApplicationExitInfo.REASON_USER_STOPPED,
         -> ProcessExitCategory.USER_REQUESTED
-        else -> null
+        ApplicationExitInfo.REASON_DEPENDENCY_DIED -> ProcessExitCategory.DEPENDENCY_DIED
+        else -> ProcessExitCategory.OTHER
     }
 
     private fun importance(value: Int): ProcessImportance = when {

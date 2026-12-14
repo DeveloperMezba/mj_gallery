@@ -57,10 +57,8 @@ internal class FoldersViewModel private constructor(
     @Inject constructor(coordinator: LibraryCoordinator, reader: FolderReader, savedState: SavedStateHandle, pins: Pins) :
         this(coordinator.state, reader, savedState, coordinator::retry, { coordinator.requestRefresh(RefreshTrigger.PERMISSION_RESULT) },
             emptyFlow(), { parent ->
-                val folders = pins.observeFolderPinIdentities(parent).mapNotNull { it.getOrNull() }
-                    .distinctUntilChanged().drop(1).map { Unit }
-                if (parent == null) merge(folders, pins.observeShortcutIdentities().mapNotNull { it.getOrNull() }
-                    .distinctUntilChanged().drop(1).map { Unit }) else folders
+                val folders = pins.observeFolderPinIdentities(parent).identityChanges()
+                if (parent == null) merge(folders, pins.observeShortcutIdentities().identityChanges()) else folders
             })
 
     internal constructor(library: StateFlow<LibraryState>, reader: FolderReader, savedState: SavedStateHandle,
@@ -219,5 +217,8 @@ internal class FoldersViewModel private constructor(
 
     private fun retire() { pageLifetime?.cancel(); pageLifetime = null }
 }
+
+internal fun <E, T> Flow<Either<E, T>>.identityChanges(): Flow<Unit> =
+    distinctUntilChanged().drop(1).mapNotNull { it.getOrNull() }.map { }
 
 private val EMPTY_FOLDERS = FoldersPresentation(FoldersState.Opening, flowOf(PagingData.empty()))

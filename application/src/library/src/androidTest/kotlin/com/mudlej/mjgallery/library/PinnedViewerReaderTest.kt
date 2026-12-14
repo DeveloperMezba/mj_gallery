@@ -7,12 +7,16 @@ import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaKind
 import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.domain.media.TimelinePosition
+import arrow.core.Either
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -128,15 +132,53 @@ class PinnedViewerReaderTest {
                 MediaCollection(MediaCollectionMembership.Hidden()),
             )
             withContext(Dispatchers.Main) {
-                val others = collections.map { collection ->
-                    async { withTimeoutOrNull(1_500) { reader.observe(collection, anchor).drop(1).first() } }
+                val flows = collections.map { reader.observe(it, anchor) } + reader.observe(pinned, position(1))
+                val jobs = mutableListOf<Job>()
+                val channels = flows.map { flow ->
+                    Channel<Either<TimelineReaderFailure, ViewerWindow>>(Channel.UNLIMITED).also { channel ->
+                        jobs += launch { flow.collect { channel.send(it) } }
+                    }
                 }
-                val pinnedAgain = async { withTimeoutOrNull(5_000) { reader.observe(pinned, position(1)).drop(1).first() } }
-                kotlinx.coroutines.delay(300)
-                pins.pin(PinScope.Timeline, listOf(key(2)))
-                others.forEach { assertNull(it.await()) }
-                assertEquals(2, pinnedAgain.await()?.getOrNull()?.count)
+                try {
+                    channels.forEach { withTimeout(5_000) { it.receive() } }
+                    pins.pin(PinScope.Timeline, listOf(key(2)))
+                    assertEquals(2, withTimeoutOrNull(5_000) { channels.last().receive() }?.getOrNull()?.count)
+                    delay(1_000)
+                    channels.dropLast(1).forEach { assertTrue(it.tryReceive().isFailure) }
+                } finally { jobs.forEach { it.cancel() } }
             }
+        } finally { fixture.close() }
+    }
+
+    @Test fun aPinnedAnchorWithAnOlderDateAddedIsFoundByItsKey() = runBlocking {
+        val fixture = TimelineReaderRoomFixture()
+        try {
+            fixture.publish((1L..5L).map { fixture.staged(volume, MediaKind.IMAGE, it, it * 1_000L, it) })
+            RoomPins(fixture.database).pin(PinScope.Timeline, (1L..5L).map(::key))
+            val reader = RoomViewerReader(fixture.database)
+
+            val window = withContext(Dispatchers.Main) {
+                requireNotNull(reader.observePinned(pinned, TimelinePosition(3_000L, 99L, key(3)), emptyList()).first().getOrNull())
+            }
+
+            assertTrue(window.anchorMember)
+            assertEquals(key(3), window.current?.key)
+            assertEquals(3L, window.current?.dateAdded)
+            assertEquals(2, window.ordinal)
+        } finally { fixture.close() }
+    }
+
+    @Test fun thePinnedWindowIsNotReadyWhileAccessIsEvaluating() = runBlocking {
+        val fixture = TimelineReaderRoomFixture()
+        try {
+            fixture.publish((1L..3L).map { fixture.staged(volume, MediaKind.IMAGE, it, it * 1_000L, it) })
+            RoomPins(fixture.database).pin(PinScope.Timeline, (1L..3L).map(::key))
+            fixture.database.openHelper.writableDatabase.execSQL("UPDATE access_state SET phase = 'EVALUATING'")
+            val reader = RoomViewerReader(fixture.database)
+
+            val read = withContext(Dispatchers.Main) { reader.observePinned(pinned, position(2), emptyList()).first() }
+
+            assertEquals(TimelineReaderFailure.NOT_READY, read.leftOrNull())
         } finally { fixture.close() }
     }
 

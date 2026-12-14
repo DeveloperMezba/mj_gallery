@@ -71,8 +71,15 @@ class RoomViewerReader internal constructor(
         database.invalidationTracker.createFlow("media_item", "hidden_item", "hidden_album", "media_pin", "access_state", "volume_checkpoint")
             .mapLatest {
                 val membership = collection.membership as MediaCollectionMembership.Pinned
-                val revision = revision()
-                hiddenRead { PinnedViewerRows(database.orderedMediaDao(), membership.scope).window(anchor, fallbacks, revision) }
+                val read = hiddenRead {
+                    database.timelineDao().presentationSnapshot()?.takeIf { it.phase == AccessPhase.READY }?.let {
+                        PinnedViewerRows(database.orderedMediaDao(), membership.scope).window(anchor, fallbacks, it.presentationRevision)
+                    }
+                }
+                when (read) {
+                    is Either.Left -> read.value.left()
+                    is Either.Right -> read.value?.right() ?: TimelineReaderFailure.NOT_READY.left()
+                }
             }
 
     private suspend fun revision() = database.timelineDao().presentationSnapshot()?.presentationRevision ?: 0L

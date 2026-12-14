@@ -128,9 +128,33 @@ class PinnedStripTest {
         compose.onNodeWithText("Show less").assertExists()
     }
 
-    private fun showTimeline(pins: List<MediaTile>, target: androidx.compose.runtime.State<PinnedReturnTarget?>) {
+    @Test fun expandedStripTallerThanTheScreenScrollsByDraggingItAndReachesTheGrid() {
+        val expanded = mutableStateOf(false)
+        showTimeline(pins(40), mutableStateOf(null), expanded)
+        assertTrue(within(compose.onNodeWithTag("pinned-tile:1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot))
+        compose.runOnIdle { expanded.value = true }
+        compose.waitForIdle()
+        assertTrue(within(compose.onNodeWithTag("pinned-tile:1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot))
+        assertFalse(within(compose.onNodeWithText("Show less").fetchSemanticsNode().boundsInRoot))
+        assertTrue(dragUntil { within(compose.onNodeWithText("Show less").fetchSemanticsNode().boundsInRoot) })
+        assertTrue(dragUntil { within(compose.onNodeWithContentDescription("1, item 1 of 60").fetchSemanticsNode().boundsInRoot) })
+    }
+
+    private fun dragUntil(done: () -> Boolean): Boolean {
+        repeat(20) {
+            if (done()) return true
+            compose.onNodeWithTag(SCREEN_TAG).performTouchInput {
+                swipeUp(startY = bottom * 0.8f, endY = bottom * 0.4f, durationMillis = 800)
+            }
+            compose.waitForIdle()
+        }
+        return done()
+    }
+
+    private fun showTimeline(pins: List<MediaTile>, target: androidx.compose.runtime.State<PinnedReturnTarget?>,
+        expanded: androidx.compose.runtime.MutableState<Boolean> = mutableStateOf(false)) {
         val fixture = TimelineScreenFixture(compose)
-        val values = (0 until 60).map { fixture.item(it + 1L, it) }
+        val values = (0 until 60).map { fixture.item(it + 1L, it, startsDay = it == 0) }
         val state = fixture.content(itemCount = 60)
         compose.setContent {
             val items = remember { flowOf(PagingData.from(values.map { TimelinePagingItem(state.generationIdentity, it) })) }
@@ -139,7 +163,8 @@ class PinnedStripTest {
                 MjGalleryTheme {
                     TimelineScreen(state, items, state.generationIdentity, GRID, fixture.callbacks(), EMPTY_PREVIEW, EMPTY_PREFETCH,
                         Modifier.width(360.dp).height(SCREEN_HEIGHT.dp).testTag(SCREEN_TAG),
-                        pinnedStrip = { PinnedStrip(pins, EMPTY_PREVIEW, null, returnTarget = target.value) },
+                        pinnedStrip = { PinnedStrip(pins, EMPTY_PREVIEW, null, expanded = expanded,
+                            returnTarget = target.value) },
                         pinnedReturn = target.value)
                 }
             }

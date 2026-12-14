@@ -11,7 +11,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.runningFold
-import kotlinx.coroutines.launch
 
 @HiltViewModel
 internal class FolderPinViewModel @Inject constructor(private val pins: Pins) : ViewModel() {
@@ -24,13 +23,13 @@ internal class FolderPinViewModel @Inject constructor(private val pins: Pins) : 
 
     fun shortcutIdentities(): Flow<List<FolderId>> = pins.observeShortcutIdentities().lastGood()
 
-    fun setPinned(folder: FolderId, pinned: Boolean) {
-        viewModelScope.launch { if (pinned) pins.pinFolder(folder) else pins.unpinFolder(folder) }
-    }
+    private val writes = PinWrites(viewModelScope)
+    val writeFailed: Flow<Unit> = writes.failed
 
-    fun setShortcut(folder: FolderId, shortcut: Boolean) {
-        viewModelScope.launch { if (shortcut) pins.addShortcut(folder) else pins.removeShortcut(folder) }
-    }
+    fun setPinned(folder: FolderId, pinned: Boolean) = writes.launch { if (pinned) pins.pinFolder(folder) else pins.unpinFolder(folder) }
+
+    fun setShortcut(folder: FolderId, shortcut: Boolean) =
+        writes.launch { if (shortcut) pins.addShortcut(folder) else pins.removeShortcut(folder) }
 }
 
 internal fun <E, T> Flow<Either<E, List<T>>>.lastGood(): Flow<List<T>> =

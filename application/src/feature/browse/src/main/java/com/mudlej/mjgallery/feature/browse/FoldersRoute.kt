@@ -164,8 +164,7 @@ fun FoldersRoute(
     }?.position?.key
     LaunchedEffect(viewerReturn, stripState) {
         val request = viewerReturn ?: return@LaunchedEffect
-        if (pendingStripKey != null && stripState.scope == stripScope && stripState.loaded && stripState.failure == null &&
-            pinnedItems.none { it.key == pendingStripKey }) model.returnFromViewer(request)
+        if (stripState.lacks(stripScope, pendingStripKey)) model.returnFromViewer(request)
     }
     val pinnedTarget = remember(viewerReturn?.id, pendingStripKey) {
         pendingStripKey?.let { PinnedReturnTarget(requireNotNull(viewerReturn).id, it) }
@@ -175,6 +174,8 @@ fun FoldersRoute(
             { tile -> stripScope?.let { open(MediaViewingRequest(MediaCollection(MediaCollectionMembership.Pinned(it)), tile)) } }
         })
     val selectionPins: SelectionPinViewModel = viewModel(factory = hiltViewModelFactory)
+    PinWriteFeedback(folderPins.writeFailed, snackbar)
+    PinWriteFeedback(selectionPins.writeFailed, snackbar)
     val selectedKeys = selectionState.items.keys
     val pinLookup by remember(stripScope, selectedKeys) {
         if (stripScope == null || selectedKeys.isEmpty()) flowOf(SelectionPinLookup.Pending)

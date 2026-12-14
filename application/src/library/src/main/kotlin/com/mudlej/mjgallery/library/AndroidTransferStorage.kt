@@ -220,7 +220,9 @@ internal class AndroidTransferStorage @Inject constructor(
     override suspend fun checkRemoved(item: TransferItemEntity) = call {
         val result = gates.withVolume(item.sourceVolume) { removed(item) }
         if (result is Either.Left) return@call result
-        projectRemoved(item, removalCarry(item))
+        val carry = removalCarry(item)
+        if (carry is Either.Left) return@call carry
+        projectRemoved(item, (carry as Either.Right).value)
     }
     private suspend fun projectRemoved(item: TransferItemEntity, carry: PinCarry?): Either<TransferFailure, Unit> {
         val projected = projectEventually(item.key(), item.sourceVersion, TransferFailure.COPIED_ONLY, carry?.companion()) {
@@ -229,15 +231,17 @@ internal class AndroidTransferStorage @Inject constructor(
         if (projected is Either.Left) carry?.alone()
         return projected
     }
-    private suspend fun removalCarry(item: TransferItemEntity): PinCarry? {
-        val uri = item.outputUri?.let(Uri::parse) ?: return null
+    private suspend fun removalCarry(item: TransferItemEntity): Either<TransferFailure, PinCarry?> {
+        val uri = item.outputUri?.let(Uri::parse) ?: return Either.Right(null)
         val output = key(uri, MediaStore.getVolumeName(uri), item.kind)
-        val row = stable(output, item.outputVersion ?: "").getOrNull()?.takeIf { !it.isPending && !it.isTrashed } ?: return null
-        return PinCarry(item.pinSource(), PinMediaIdentity(output, row.dateAdded, row.relativePath ?: return null))
+        val read = stable(output, item.outputVersion ?: "")
+        if (read is Either.Left) return read
+        val row = (read as Either.Right).value?.takeIf { !it.isPending && !it.isTrashed } ?: return Either.Right(null)
+        return Either.Right(PinCarry(item.pinSource(), PinMediaIdentity(output, row.dateAdded, row.relativePath ?: return Either.Right(null))))
     }
 
     private inner class PinCarry(val source: PinMediaIdentity, val destination: PinMediaIdentity) {
-        fun companion() = ProjectionCompanion({ pins.carryMovePins(source, destination) }, { diagnostics.recordStorageFailure() })
+        fun companion() = ProjectionCompanion { pins.carryMovePins(source, destination) }
         suspend fun alone() = try {
             pins.carryMovePins(source, destination)
         } catch (_: SQLiteException) {

@@ -233,6 +233,13 @@ class PinsTest {
             assertTrue(pins.directoryPinned(album))
             pins.removeShortcut(folder)
             assertFalse(pins.directoryPinned(album))
+
+            val camera = AlbumId(volume, "DCIM/Camera/")
+            assertTrue(pins.directoryPinned(camera))
+            pins.removeDirectoryPins(camera)
+            assertFalse(pins.directoryPinned(camera))
+            pins.pinAlbum(camera)
+            assertTrue(pins.directoryPinned(camera))
         } finally { fixture.close() }
     }
 

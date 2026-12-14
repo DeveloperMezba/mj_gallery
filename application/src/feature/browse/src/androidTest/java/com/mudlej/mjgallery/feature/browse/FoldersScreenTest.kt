@@ -14,6 +14,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -297,6 +299,27 @@ class FoldersScreenTest {
         }
         compose.onNodeWithText("Pinned").assertIsDisplayed()
         compose.onNodeWithText("No accessible folders").assertDoesNotExist()
+    }
+
+    @Test fun expandedPinnedFoldersScrollByDragWhenTheFolderHasNoOtherItems() {
+        val first = directoryItem(1).entry as FolderEntry.Directory
+        val pinned = (0 until 60).map { first.copy(id = FolderId("external_primary", "Pictures/Folder$it/")) }
+        compose.setContent {
+            val items = flowOf(PagingData.empty<FolderPagingItem>()).collectAsLazyPagingItems()
+            MjGalleryTheme {
+                FoldersScreen(FolderId("external_primary", "Pictures/"),
+                    FoldersState.Empty(MediaAccessScope(MediaGrant.FULL, MediaGrant.FULL)),
+                    items, null, TimelinePreview { _, _, _, _, _ -> }, {}, {}, {}, {}, {}, { _, _ -> }, emptyList(),
+                    headerBlock = { PinnedFoldersSection(pinned, TimelinePreview { _, _, _, _, _ -> },
+                        {}, { emptyList() }, "Pinned") })
+            }
+        }
+        compose.onNodeWithText("Show all (60)").performClick()
+        compose.onNodeWithText("Show less").assertIsNotDisplayed()
+        repeat(40) { compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.3f) } }
+        compose.onNodeWithContentDescription("Folder Folder59,", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Show less").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Show all (60)").assertIsDisplayed()
     }
 
     @Test fun shortcutMenuOffersPinAndRemovalAndLargeSectionIsBounded() {

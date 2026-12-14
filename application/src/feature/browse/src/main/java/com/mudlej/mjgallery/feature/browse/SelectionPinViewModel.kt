@@ -10,7 +10,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.launch
 
 internal enum class SelectionPinLookup { Pending, Mixed, AllPinned, Failed }
 
@@ -30,8 +29,11 @@ internal class SelectionPinViewModel @Inject constructor(private val pins: Pins)
         }
     }
 
-    fun setPinned(scope: PinScope, keys: List<MediaKey>, pinned: Boolean) {
-        viewModelScope.launch { if (pinned) pins.pin(scope, keys) else pins.unpin(scope, keys) }
+    private val writes = PinWrites(viewModelScope)
+    val writeFailed: Flow<Unit> = writes.failed
+
+    fun setPinned(scope: PinScope, keys: List<MediaKey>, pinned: Boolean) = writes.launch {
+        if (pinned) pins.pin(scope, keys) else pins.unpin(scope, keys)
     }
 }
 

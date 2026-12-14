@@ -40,7 +40,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 sealed interface PinRemoval {
-    data class Items(val keys: List<MediaKey>) : PinRemoval
+    data class Items(val keys: List<MediaKey>) : PinRemoval {
+        fun limitedTo(changed: Collection<MediaKey>): Items = changed.toHashSet().let { done -> Items(keys.filter { it in done }) }
+    }
     data class Directory(val album: AlbumId) : PinRemoval
     data class Shortcut(val folder: FolderId) : PinRemoval
 }
@@ -99,6 +101,11 @@ class PinGuardViewModel @Inject constructor(private val pins: Pins) : ViewModel(
     }
 
     fun removePins(removal: PinRemoval) {
+        removePins(removal) {}
+    }
+
+    fun removePins(removal: PinRemoval, finished: () -> Unit) {
+        if (removal is PinRemoval.Items && removal.keys.isEmpty()) return finished()
         viewModelScope.launch {
             try {
                 withContext(NonCancellable) {
@@ -111,6 +118,7 @@ class PinGuardViewModel @Inject constructor(private val pins: Pins) : ViewModel(
             } catch (_: SQLiteException) {
                 failures.trySend(Unit)
             }
+            finished()
         }
     }
 
@@ -146,8 +154,7 @@ class PinGuardViewModel @Inject constructor(private val pins: Pins) : ViewModel(
 fun UnpinAfterTrash(model: PinGuardViewModel, mutations: MediaMutationViewModel) {
     LaunchedEffect(model, mutations) {
         mutations.unpinRequest.filterNotNull().collect { changed ->
-            model.removePins(PinRemoval.Items(changed.keys))
-            mutations.unpinHandled(changed.operation)
+            model.removePins(PinRemoval.Items(changed.keys)) { mutations.unpinHandled(changed) }
         }
     }
 }

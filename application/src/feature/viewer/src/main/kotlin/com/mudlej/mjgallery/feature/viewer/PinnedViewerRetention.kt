@@ -5,7 +5,7 @@ import com.mudlej.mjgallery.domain.media.MediaTile
 import com.mudlej.mjgallery.library.ViewerWindow
 
 internal class PinnedViewerRetention {
-    private class Kept(val item: MediaTile, val previous: MediaKey?, val next: MediaKey?)
+    private class Kept(val item: MediaTile, val previous: MediaKey?, val next: MediaKey?, var ordinal: Int = -1)
 
     private val kept = LinkedHashMap<MediaKey, Kept>()
     private val seen = HashSet<MediaKey>()
@@ -37,9 +37,11 @@ internal class PinnedViewerRetention {
         val list = splice(pinned)
         val center = window.current?.key.takeIf { window.anchorMember } ?: anchor.key
         val index = list.indexOfFirst { it.key == center }
-        val first = window.ordinal - window.before.size
+        val start = window.ordinal - window.before.size
         val count = window.count + kept.size
-        if (index < 0) return around(anchor.key, pages.map { it.media }, first, count, window)
+        if (index < 0) return around(anchor.key, pages.map { it.media }, start, count, window)
+        val first = start + kept.values.count { entry -> entry.ordinal in 0 until start + index && list.none { it.key == entry.item.key } }
+        list.forEachIndexed { at, tile -> kept[tile.key]?.ordinal = first + at }
         return centred(list, index, first, count, window)
     }
 

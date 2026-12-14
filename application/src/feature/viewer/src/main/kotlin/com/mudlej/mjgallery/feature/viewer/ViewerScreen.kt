@@ -369,7 +369,7 @@ fun ViewerScreen(
                     ViewerCommand.UNHIDE -> model.requestUnhide()
                     ViewerCommand.COPY -> onTransfer?.invoke(com.mudlej.mjgallery.library.TransferKind.COPY, item)
                     ViewerCommand.MOVE -> onTransfer?.invoke(com.mudlej.mjgallery.library.TransferKind.MOVE, item)
-                    ViewerCommand.HIDE -> guardHide(item) { onHidden -> model.hide(onHidden) }
+                    ViewerCommand.HIDE -> guardHide(item) { onHidden -> model.hide(onHidden, item.key) }
                     ViewerCommand.LOCK -> onLock?.invoke(item)
                     ViewerCommand.PIN, ViewerCommand.UNPIN -> onTogglePin?.invoke()
                 }

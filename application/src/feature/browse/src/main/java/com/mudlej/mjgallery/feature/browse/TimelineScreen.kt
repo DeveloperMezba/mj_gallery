@@ -1,8 +1,5 @@
 package com.mudlej.mjgallery.feature.browse
 
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.SideEffect
 import android.text.BidiFormatter
 import androidx.compose.foundation.background
@@ -16,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +35,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -62,6 +59,7 @@ import com.mudlej.mjgallery.design.MjPermissionScope
 import com.mudlej.mjgallery.design.MjPermissionState
 import com.mudlej.mjgallery.design.MjRegionAwareRootLayout
 import com.mudlej.mjgallery.design.MjRootLayoutRegion
+import com.mudlej.mjgallery.design.MjScrollingHeader
 import com.mudlej.mjgallery.design.MjTopAppBar
 import com.mudlej.mjgallery.design.MjTopAppBarIconButton
 import com.mudlej.mjgallery.design.mjLargeHeaderHeight
@@ -111,22 +109,22 @@ fun TimelineScreen(
     val rootHeader = chrome.onBack == null
     val scrollingHeader = rememberMjHeaderScroll()
     val headerScroll = scrollingHeader.takeIf { rootHeader || pinnedStrip != null }
-    val largeHeader: (@Composable () -> Unit)? = headerScroll?.let { scroll ->
-        {
-            val count = contentState?.itemCount
-            val supporting = count?.let {
-                pluralStringResource(R.plurals.browse_album_item_count, it,
-                    NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(it))
-            }
-            if (pinnedStrip == null) {
-                SideEffect { scroll.resize(0f) }
-                MjLargeHeader(title, supporting, scroll)
-            } else Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true)
-                .onSizeChanged { scroll.resize(it.height.toFloat()) }
-                .graphicsLayer { translationY = -scroll.collapsedPx }) {
-                if (rootHeader) MjLargeHeader(title, supporting, scroll, travels = false)
-                val pinnedColumns = remember(gridConfiguration) { { width: Float -> resolveTimelineColumnCount(width, gridConfiguration) } }
-                CompositionLocalProvider(LocalPinnedColumns provides pinnedColumns) { pinnedStrip() }
+    val largeHeader: ((Float) -> @Composable () -> Unit)? = headerScroll?.let { scroll ->
+        { bottomDp ->
+            {
+                val count = contentState?.itemCount
+                val supporting = count?.let {
+                    pluralStringResource(R.plurals.browse_album_item_count, it,
+                        NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(it))
+                }
+                if (pinnedStrip == null) {
+                    SideEffect { scroll.resize(0f) }
+                    MjLargeHeader(title, supporting, scroll)
+                } else MjScrollingHeader(scroll, with(LocalDensity.current) { bottomDp.dp.toPx() }) {
+                    if (rootHeader) MjLargeHeader(title, supporting, scroll, travels = false)
+                    val pinnedColumns = remember(gridConfiguration) { { width: Float -> resolveTimelineColumnCount(width, gridConfiguration) } }
+                    CompositionLocalProvider(LocalPinnedColumns provides pinnedColumns) { pinnedStrip() }
+                }
             }
         }
     }
@@ -189,7 +187,7 @@ fun TimelineScreen(
                 neighborLookup,
                 returnedKey,
                 headerScroll,
-                largeHeader,
+                remember(largeHeader, bottomOverlayClearanceDp) { largeHeader?.invoke(bottomOverlayClearanceDp) },
                 pinnedReturn,
             ) }
         }

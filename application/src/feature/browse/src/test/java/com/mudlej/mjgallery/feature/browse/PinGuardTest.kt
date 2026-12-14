@@ -167,6 +167,21 @@ class PinGuardTest {
     }
 
     @Test
+    fun `a hide removes only the pins of the items it hid`() {
+        val pins = FakePins(pinned = setOf(a, b))
+        val model = PinGuardViewModel(pins)
+        val runs = mutableListOf<PinRemoval?>()
+        model.items(listOf(a, b)) { runs += it }
+        model.remove()
+        val removal = runs.single() as PinRemoval.Items
+        var finished = 0
+        model.removePins(removal.limitedTo(emptyList())) { finished++ }
+        model.removePins(removal.limitedTo(listOf(b)))
+        assertEquals(listOf<Any>(listOf(b)), pins.writes)
+        assertEquals(1, finished)
+    }
+
+    @Test
     fun `a failed removal is reported`() {
         val model = PinGuardViewModel(FakePins(failingWrites = true))
         val reported = mutableListOf<Unit>()

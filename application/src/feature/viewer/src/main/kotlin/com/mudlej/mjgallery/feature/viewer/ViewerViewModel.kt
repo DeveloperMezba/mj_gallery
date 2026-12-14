@@ -101,6 +101,7 @@ class ViewerViewModel internal constructor(
     private var leftByChange: com.mudlej.mjgallery.domain.media.MediaKey? = null
     private var advanceAfterRemoval = saved.get<Boolean>("viewer.advanceAfterRemoval") ?: false
     private val retention = PinnedViewerRetention()
+    private var anchors = emptyList<ViewerPage>()
 
     fun attach(width: Int, height: Int, handoff: ViewerFrame? = null) {
         if (closed) return
@@ -211,7 +212,8 @@ class ViewerViewModel internal constructor(
         observe(request.copy(item = item))
     }
 
-    fun hide(onHidden: () -> Unit = {}) = changeHidden(ViewerMessage.HIDE_FAILED, onHidden) { hidden.hide(it) }
+    fun hide(onHidden: () -> Unit = {}, guarded: com.mudlej.mjgallery.domain.media.MediaKey? = null) =
+        changeHidden(ViewerMessage.HIDE_FAILED, onHidden, guarded) { hidden.hide(it) }
 
     fun requestUnhide() {
         if (closed || state.value.request?.collection?.membership?.unhidesItems() != true) return
@@ -239,10 +241,15 @@ class ViewerViewModel internal constructor(
         saved["viewer.confirmUnhide"] = asking
     }
 
-    private fun changeHidden(failure: ViewerMessage, onChanged: () -> Unit = {}, change: suspend (List<com.mudlej.mjgallery.domain.media.MediaKey>) -> Int) {
+    private fun changeHidden(
+        failure: ViewerMessage,
+        onChanged: () -> Unit = {},
+        guarded: com.mudlej.mjgallery.domain.media.MediaKey? = null,
+        change: suspend (List<com.mudlej.mjgallery.domain.media.MediaKey>) -> Int,
+    ) {
         val current = state.value
         val request = current.request ?: return
-        if (closed || current.exitRequested) return
+        if (closed || current.exitRequested || guarded != null && guarded != request.item.key) return
         val index = current.pages.indexOfFirst { it.media.key == request.item.key }
         val next = current.pages.getOrNull(index + 1)?.media ?: current.pages.getOrNull(index - 1)?.media
         viewModelScope.launch {
@@ -291,7 +298,7 @@ class ViewerViewModel internal constructor(
                 is MediaCollectionMembership.Trash -> reader.observeTrash(request.collection, request.item.trashPosition
                     ?: com.mudlej.mjgallery.domain.media.TrashPosition(null, request.item.key))
                 is MediaCollectionMembership.Pinned -> reader.observePinned(request.collection, request.item.position(field),
-                    retention.fallbacks(request.item.key, state.value.pages).map { it.position(field) })
+                    retention.fallbacks(request.item.key, if (state.value.failed) anchors else state.value.pages).map { it.position(field) })
                 else -> reader.observe(request.collection, request.item.position(field))
             }
             windows.collect { result ->
@@ -301,6 +308,7 @@ class ViewerViewModel internal constructor(
                     selected.generationModified != request.item.generationModified || selected.size != request.item.size) return@collect
                 when (result) {
                     is Either.Left -> {
+                        if (!state.value.failed) anchors = state.value.pages
                         still.invalidateAuthority()
                         playback.select(null)
                         mutableState.value = state.value.copy(failed = true,

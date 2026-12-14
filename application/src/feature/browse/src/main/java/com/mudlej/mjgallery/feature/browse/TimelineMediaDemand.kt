@@ -1,7 +1,6 @@
 package com.mudlej.mjgallery.feature.browse
 
 import com.mudlej.mjgallery.library.LibraryState
-import kotlin.math.abs
 
 internal const val TIMELINE_OPEN_WINDOW_ITEMS = 60
 
@@ -47,7 +46,7 @@ internal class TimelineDemandGuard {
         if (last / TIMELINE_OPEN_WINDOW_ITEMS == ordinal / TIMELINE_OPEN_WINDOW_ITEMS && (opening || navigationFailed)) {
             return true
         }
-        return generationId == this.generationId && abs(last - ordinal) < TIMELINE_OPEN_WINDOW_ITEMS
+        return generationId == this.generationId && ordinal - last in -TIMELINE_OPEN_WINDOW_ITEMS / 2 until TIMELINE_OPEN_WINDOW_ITEMS / 2
     }
 
     fun demanded(ordinal: Int) {

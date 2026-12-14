@@ -1,6 +1,7 @@
 package com.mudlej.mjgallery.library
 
 import androidx.sqlite.db.SimpleSQLiteQuery
+import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaSortField
 import com.mudlej.mjgallery.domain.media.MediaTile
 import com.mudlej.mjgallery.domain.media.PinScope
@@ -16,21 +17,30 @@ internal class PinnedViewerRows(private val dao: OrderedMediaDao, scope: PinScop
     }
 
     suspend fun window(anchor: TimelinePosition, fallbacks: List<TimelinePosition>, revision: Long): ViewerWindow {
+        val window = read(anchor, fallbacks, revision)
+        return if (window.anchorMember && window.current == null && !pinned(anchor)) read(anchor, fallbacks, revision) else window
+    }
+
+    private suspend fun read(anchor: TimelinePosition, fallbacks: List<TimelinePosition>, revision: Long): ViewerWindow {
         val member = pinned(anchor)
-        val center = if (member) anchor else fallbacks.firstOrNull { it.key != anchor.key && pinned(it) }
+        val renewed = if (member) null else visible(anchor.key)?.let { anchor.copy(dateAdded = it.dateAdded) }
+        val center = if (member) anchor else renewed ?: fallbacks.firstOrNull { it.key != anchor.key && pinned(it) }
             ?: return ViewerWindow(emptyList(), null, emptyList(), 0, count(VISIBLE, emptyList()), revision, anchorMember = false)
         val at = pinArgs(center)
         return ViewerWindow(
             before = rows("$VISIBLE AND p.sequence < $PIN_SEQUENCE ORDER BY p.sequence DESC LIMIT $SIDE", at).asReversed(),
-            current = rows("$VISIBLE AND p.volumeName = ? AND p.kind = ? AND p.mediaStoreId = ?",
-                listOf(center.key.volumeName, center.key.kind.name, center.key.mediaStoreId)).firstOrNull(),
+            current = visible(center.key),
             after = rows("$VISIBLE AND p.sequence > $PIN_SEQUENCE ORDER BY p.sequence LIMIT $SIDE", at),
             ordinal = count("$VISIBLE AND p.sequence < $PIN_SEQUENCE", at),
             count = count(VISIBLE, emptyList()),
             revision = revision,
-            anchorMember = member,
+            anchorMember = member || renewed != null,
         )
     }
+
+    private suspend fun visible(key: MediaKey): MediaTile? =
+        rows("$VISIBLE AND p.volumeName = ? AND p.kind = ? AND p.mediaStoreId = ?", listOf(key.volumeName, key.kind.name, key.mediaStoreId))
+            .firstOrNull()
 
     private suspend fun pinned(position: TimelinePosition) =
         dao.count(SimpleSQLiteQuery("SELECT COUNT(*) FROM media_pin AS q WHERE $PIN_ROW", pinArgs(position).toTypedArray())) > 0

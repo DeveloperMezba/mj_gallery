@@ -204,6 +204,7 @@ internal class TimelineViewModel private constructor(
             latestAcceptedRequestId = request.requestId
             intentSequence++
             openJob?.cancel()
+            demand.clear()
             target = local.toReaderTarget()
             targetPixelOffset = -request.position.scrollOffset
             updateContent {
@@ -436,6 +437,7 @@ internal class TimelineViewModel private constructor(
         if (reflow.globalOrdinal !in 0 until content.itemCount) return false
         intentSequence++
         openJob?.cancel()
+        demand.clear()
         target = anchor.toReaderTarget()
         targetPixelOffset = anchor.pixelOffset
         updateContent { current ->

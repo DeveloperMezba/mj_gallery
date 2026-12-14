@@ -26,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -64,6 +65,8 @@ class MediaMutationViewModel @Inject constructor(
     private val mutableUnpin = MutableStateFlow<MutationChangedItems?>(null)
     val unpinRequest = mutableUnpin.asStateFlow()
     private var unpinNext = false
+    private val unpinOffered = HashSet<MediaKey>()
+    private var unpinLatest: MutationOperation? = null
     private var work: Job? = null
     private var observing: Job? = null
     private var sequence = 0L
@@ -128,7 +131,10 @@ class MediaMutationViewModel @Inject constructor(
                     current.review.action, current.review.items.map { it.key }, result.value,
                 )
                 is Either.Right -> if (sequence == request) {
-                    if (unpin) savedState[UNPIN_OPERATION] = result.value.value
+                    if (unpin) {
+                        savedState[UNPIN_OPERATION] = result.value.value
+                        unpinOffered.clear()
+                    }
                     observe(result.value, true)
                 } else coordinator.cancel(result.value)
             }
@@ -154,16 +160,22 @@ class MediaMutationViewModel @Inject constructor(
 
     private fun offerUnpin(operation: MutationOperation) {
         if (!operation.terminal || savedState.get<String>(UNPIN_OPERATION) != operation.id.value) return
-        if (mutableUnpin.value?.operation == operation.id) return
-        val changed = operation.items.filter { it.status == MutationItemStatus.CHANGED }.map { it.key }
-        if (changed.isEmpty()) savedState.remove<String>(UNPIN_OPERATION)
-        else mutableUnpin.value = MutationChangedItems(operation.id, changed)
+        unpinLatest = operation
+        if (mutableUnpin.value != null) return
+        val changed = operation.items.filter { it.status == MutationItemStatus.CHANGED && it.key !in unpinOffered }.map { it.key }
+        if (changed.isNotEmpty()) {
+            unpinOffered += changed
+            mutableUnpin.value = MutationChangedItems(operation.id, changed)
+        } else if (operation.unresolved == 0) {
+            savedState.remove<String>(UNPIN_OPERATION)
+            unpinLatest = null
+        }
     }
 
-    fun unpinHandled(id: OperationId) {
-        if (mutableUnpin.value?.operation != id) return
-        savedState.remove<String>(UNPIN_OPERATION)
+    fun unpinHandled(request: MutationChangedItems) {
+        if (mutableUnpin.value != request) return
         mutableUnpin.value = null
+        unpinLatest?.let(::offerUnpin)
     }
 
     internal fun completionHandled(id: OperationId) {
@@ -276,10 +288,15 @@ class MediaMutationViewModel @Inject constructor(
         dispatchReceipt?.complete(false)
         val operation = (state.value as? MediaMutationState.Operation)?.operation
         if (operation != null) viewModelScope.launch {
-            if (operation.terminal) coordinator.acknowledge(operation.id) else coordinator.cancel(operation.id)
+            if (operation.terminal) coordinator.acknowledge(operation.id)
+            else {
+                coordinator.cancel(operation.id)
+                if (savedState.get<String>(UNPIN_OPERATION) == operation.id.value) {
+                    coordinator.observe(operation.id).first { it == null || it.terminal }?.let(::offerUnpin)
+                }
+            }
         }
         savedState.remove<String>(OPERATION)
-        if (mutableUnpin.value == null) savedState.remove<String>(UNPIN_OPERATION)
         mutableState.value = MediaMutationState.Idle
     }
 

@@ -157,11 +157,14 @@ abstract class PinDao {
     abstract suspend fun mediaPinsOf(volume: String, kind: MediaKind, id: Long): List<MediaPinEntity>
 
     @Query("""
-        SELECT EXISTS (SELECT 1 FROM album_pin WHERE volumeName = :volume AND relativePath = :path AND pinned = 1)
+        SELECT COALESCE((SELECT pinned FROM album_pin WHERE volumeName = :volume AND relativePath = :path), :pinnedByDefault)
             OR EXISTS (SELECT 1 FROM folder_pin WHERE volumeName = :volume AND relativePath = :path)
             OR EXISTS (SELECT 1 FROM folder_shortcut WHERE volumeName = :volume AND relativePath = :path)
     """)
-    abstract suspend fun directoryPinned(volume: String, path: String): Boolean
+    protected abstract suspend fun directoryPinned(volume: String, path: String, pinnedByDefault: Boolean): Boolean
+
+    open suspend fun directoryPinned(volume: String, path: String): Boolean =
+        directoryPinned(volume, path, defaultAlbumPinRank(path) < PIN_RANK_BASE)
 
     @Query(PINNED_ROWS)
     abstract suspend fun pinnedRows(scopeKind: PinScopeKind, scopeVolume: String, scopePath: String): List<HiddenMediaRow>

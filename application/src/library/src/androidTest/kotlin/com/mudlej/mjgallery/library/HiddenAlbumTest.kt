@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -161,6 +162,20 @@ class HiddenAlbumTest {
             library.database.libraryDao().gateMountedVolumes(setOf(primary))
             assertEquals(listOf(empty), library.hidden.read().getOrNull()!!.albums.map { it.album })
         } finally { library.close() }
+    }
+
+    @Test fun aHideReportsExactlyWhatItChanged(): Unit = runBlocking {
+        for (threshold in listOf(Int.MAX_VALUE, 0)) {
+            val library = Library(threshold)
+            try {
+                assertEquals(setOf(key(primary, 2), key(card, 21)),
+                    library.hidden.hideChanged(listOf(key(primary, 2), key(primary, 9_999), key(card, 21))).toSet())
+                assertTrue(library.hidden.hideAlbumChanged(album))
+                assertFalse(library.hidden.hideAlbumChanged(album))
+                assertFalse(library.hidden.hideAlbumChanged(AlbumId(primary, "")))
+                assertTrue(library.hidden.hideAlbumChanged(AlbumId(primary, "Pictures/Later/")))
+            } finally { library.close() }
+        }
     }
 
     @Test fun theHiddenReadsTheViewerAndTheSelectionAgree(): Unit = runBlocking {

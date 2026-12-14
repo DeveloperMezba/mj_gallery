@@ -1,7 +1,6 @@
 package com.mudlej.mjgallery.library
 
 import android.content.ContentResolver
-import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,7 +20,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class ExactFailure { UNAVAILABLE, CHANGED, MISMATCH }
 
-internal class ProjectionCompanion(val apply: suspend () -> Unit, val failed: (SQLiteException) -> Unit)
+internal class ProjectionCompanion(val apply: suspend () -> Unit)
 
 internal class ExactMediaAccess(
     private val authority: MutationAuthority,
@@ -99,14 +98,7 @@ internal class ExactMediaAccess(
             checkpoint.copy(durableGeneration = fence.generation), row?.toMediaItem(projection.accessEpoch), key.kind,
             key.mediaStoreId, fileDated = row?.fileDated == true)
         if (companion == null) return commit()
-        var applying = false
-        return try {
-            database.withTransaction { commit().also { if (it) { applying = true; companion.apply() } } }
-        } catch (failure: SQLiteException) {
-            if (!applying) throw failure
-            companion.failed(failure)
-            commit()
-        }
+        return database.withTransaction { commit().also { if (it) companion.apply() } }
     }
 }
 

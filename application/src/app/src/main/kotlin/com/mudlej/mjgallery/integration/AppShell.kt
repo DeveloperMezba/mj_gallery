@@ -403,7 +403,10 @@ internal fun AppShell(
                 },
                 onTransfer = { kind, items, accepted -> transfers.model.begin(kind, items) { accepted() } },
                 onHide = { items, done -> pinGuard.items(items.map { it.key }) { removal ->
-                    hiding.hide(items) { done(); removal?.let(pinGuard::removePins) }
+                    hiding.hide(items) { hidden ->
+                        done()
+                        (removal as? com.mudlej.mjgallery.feature.browse.PinRemoval.Items)?.limitedTo(hidden)?.let(pinGuard::removePins)
+                    }
                 } },
                 onHideAlbum = { album -> pinGuard.album(album) { removal ->
                     hiding.hideAlbum(album) { removal?.let(pinGuard::removePins) }

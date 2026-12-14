@@ -75,6 +75,25 @@ class PinMigrationTest {
         }
     }
 
+    @Test fun upgradeTo28SeedsFromWhicheverPinTableHoldsTheHighestSequence() {
+        for (highest in 0 until 4) {
+            val sequences = List(4) { if (it == highest) 40L + it else 1L + it }
+            helper.createDatabase(name, 27).use { db ->
+                db.execSQL("INSERT INTO album_pin VALUES ('external_primary', 'Pictures/A/', 1, ${sequences[0]})")
+                db.execSQL("INSERT INTO folder_pin VALUES ('external_primary', 'Pictures/', ${sequences[1]})")
+                db.execSQL("INSERT INTO folder_shortcut VALUES ('card', 'DCIM/', ${sequences[2]})")
+                db.execSQL("INSERT INTO media_pin VALUES ('TIMELINE', '', '', 'external_primary', 'IMAGE', 7, 70, ${sequences[3]})")
+            }
+            helper.runMigrationsAndValidate(name, 28, true, MIGRATION_27_28).use { db ->
+                db.query("SELECT lastSequence FROM pin_sequence WHERE singletonId = 1").use {
+                    it.moveToFirst()
+                    assertEquals("highest in table $highest", sequences.max(), it.getLong(0))
+                }
+            }
+            context.deleteDatabase(name)
+        }
+    }
+
     @Test fun upgradeTo28FromEmptyPinsStartsTheSequenceAtZero() {
         helper.createDatabase(name, 27).close()
         helper.runMigrationsAndValidate(name, 28, true, MIGRATION_27_28).use { db ->

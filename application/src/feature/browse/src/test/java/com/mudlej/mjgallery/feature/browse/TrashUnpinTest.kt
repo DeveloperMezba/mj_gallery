@@ -43,7 +43,7 @@ class TrashUnpinTest {
             assertNull(model.unpinRequest.value)
             coordinator.finish(MutationPhase.COMPLETE, a to MutationItemStatus.CHANGED, b to MutationItemStatus.CHANGED)
             assertEquals(MutationChangedItems(coordinator.id, listOf(a.key, b.key)), model.unpinRequest.value)
-            model.unpinHandled(coordinator.id)
+            model.unpinHandled(requireNotNull(model.unpinRequest.value))
             assertNull(model.unpinRequest.value)
             assertNull(saved.get<String>("mutation.unpin.operation"))
             coordinator.finish(MutationPhase.COMPLETE, a to MutationItemStatus.CHANGED, b to MutationItemStatus.CHANGED)
@@ -136,10 +136,70 @@ class TrashUnpinTest {
             mutations.confirm()
             coordinator.finish(MutationPhase.COMPLETE, a to MutationItemStatus.CHANGED)
             val changed = requireNotNull(mutations.unpinRequest.value)
-            guard.removePins(PinRemoval.Items(changed.keys))
-            mutations.unpinHandled(changed.operation)
+            guard.removePins(PinRemoval.Items(changed.keys)) { mutations.unpinHandled(changed) }
             assertEquals(listOf(a.key), pins.removed)
+            assertNull(mutations.unpinRequest.value)
         } finally { mutations.dismiss() }
+    }
+
+    @Test fun `a failed pin write still reports the request handled once the write ends`() {
+        val pins = PinsRecorder(fail = true)
+        val guard = PinGuardViewModel(pins)
+        var finished = false
+        guard.removePins(PinRemoval.Items(listOf(a.key))) { finished = true }
+        assertTrue(finished)
+        assertTrue(pins.removed.isEmpty())
+    }
+
+    @Test fun `items still unresolved keep the choice so check again can unpin them`() {
+        val coordinator = Coordinator()
+        val saved = SavedStateHandle()
+        val model = MediaMutationViewModel(coordinator, saved, ConfirmStore())
+        try {
+            model.review(MutationAction.TRASH, listOf(a, b), unpinChanged = true)
+            model.confirm()
+            coordinator.finish(MutationPhase.UNRESOLVED, a to MutationItemStatus.UNRESOLVED, b to MutationItemStatus.UNRESOLVED)
+            assertNull(model.unpinRequest.value)
+            assertEquals(coordinator.id.value, saved.get<String>("mutation.unpin.operation"))
+            coordinator.finish(MutationPhase.UNRESOLVED, a to MutationItemStatus.CHANGED, b to MutationItemStatus.UNRESOLVED)
+            assertEquals(MutationChangedItems(coordinator.id, listOf(a.key)), model.unpinRequest.value)
+            model.unpinHandled(requireNotNull(model.unpinRequest.value))
+            assertEquals(coordinator.id.value, saved.get<String>("mutation.unpin.operation"))
+            coordinator.finish(MutationPhase.COMPLETE, a to MutationItemStatus.CHANGED, b to MutationItemStatus.CHANGED)
+            assertEquals(MutationChangedItems(coordinator.id, listOf(b.key)), model.unpinRequest.value)
+            model.unpinHandled(requireNotNull(model.unpinRequest.value))
+            assertNull(model.unpinRequest.value)
+            assertNull(saved.get<String>("mutation.unpin.operation"))
+        } finally { model.dismiss() }
+    }
+
+    @Test fun `changes that end while a request is pending are offered after it is handled`() {
+        val coordinator = Coordinator()
+        val model = MediaMutationViewModel(coordinator, SavedStateHandle(), ConfirmStore())
+        try {
+            model.review(MutationAction.TRASH, listOf(a, b), unpinChanged = true)
+            model.confirm()
+            coordinator.finish(MutationPhase.UNRESOLVED, a to MutationItemStatus.CHANGED, b to MutationItemStatus.UNRESOLVED)
+            val first = requireNotNull(model.unpinRequest.value)
+            coordinator.finish(MutationPhase.COMPLETE, a to MutationItemStatus.CHANGED, b to MutationItemStatus.CHANGED)
+            assertEquals(first, model.unpinRequest.value)
+            model.unpinHandled(first)
+            assertEquals(MutationChangedItems(coordinator.id, listOf(b.key)), model.unpinRequest.value)
+        } finally { model.dismiss() }
+    }
+
+    @Test fun `closing the progress dialog during the trash still unpins what Android changed`() {
+        val coordinator = Coordinator()
+        val model = MediaMutationViewModel(coordinator, SavedStateHandle(), ConfirmStore())
+        model.review(MutationAction.TRASH, listOf(a, b), unpinChanged = true)
+        model.confirm()
+        coordinator.finish(MutationPhase.VERIFYING, a to MutationItemStatus.CHANGED, b to MutationItemStatus.UNRESOLVED)
+        assertTrue(model.state.value is MediaMutationState.Operation)
+        model.dismiss()
+        assertEquals(1, coordinator.cancels)
+        assertNull(model.unpinRequest.value)
+        coordinator.finish(MutationPhase.PARTIAL, a to MutationItemStatus.CHANGED, b to MutationItemStatus.UNCHANGED)
+        assertEquals(MutationChangedItems(coordinator.id, listOf(a.key)), model.unpinRequest.value)
     }
 
     private fun tile(id: Long): MediaTile {
@@ -152,6 +212,7 @@ class TrashUnpinTest {
         val operation = MutableStateFlow<MutationOperation?>(null)
         var accepts = 0
         var prepares = 0
+        var cancels = 0
 
         fun finish(phase: MutationPhase, vararg items: Pair<MediaTile, MutationItemStatus>) {
             operation.value = MutationOperation(id, MutationAction.TRASH, phase, items.map { (tile, status) ->
@@ -182,15 +243,19 @@ class TrashUnpinTest {
         override suspend fun consentResult(id: OperationId, batchId: Int, launchToken: String, approved: Boolean) = Unit
         override suspend fun launchFailed(id: OperationId, batchId: Int, launchToken: String) = Unit
         override suspend fun checkAgain(id: OperationId) = Unit
-        override suspend fun cancel(id: OperationId) = Unit
+        override suspend fun cancel(id: OperationId) { cancels++ }
         override suspend fun acknowledge(id: OperationId) = Unit
         override suspend fun recover() = Unit
     }
 
-    private class PinsRecorder : com.mudlej.mjgallery.library.Pins by NotUsedPins {
+    private class PinsRecorder(private val fail: Boolean = false) : com.mudlej.mjgallery.library.Pins by NotUsedPins {
         val removed = mutableListOf<MediaKey>()
         override suspend fun pinnedAmong(keys: Collection<MediaKey>): Set<MediaKey> = keys.toSet()
-        override suspend fun removeAllPins(keys: Collection<MediaKey>): Int { removed += keys; return keys.size }
+        override suspend fun removeAllPins(keys: Collection<MediaKey>): Int {
+            if (fail) throw android.database.sqlite.SQLiteException("full")
+            removed += keys
+            return keys.size
+        }
     }
 
     private object NotUsedPins : com.mudlej.mjgallery.library.Pins by

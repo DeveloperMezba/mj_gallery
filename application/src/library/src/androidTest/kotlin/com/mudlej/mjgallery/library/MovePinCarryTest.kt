@@ -8,6 +8,7 @@ import com.mudlej.mjgallery.domain.media.PinScope
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -22,7 +23,6 @@ class MovePinCarryTest {
     private val targetPath = "Pictures/Target/"
     private val source = key("external_primary", MediaKind.IMAGE, 1)
     private val output = key("card", MediaKind.IMAGE, 101)
-    private var failures = 0
 
     @Before fun setup() = runBlocking {
         fixture = LibraryCoordinatorFixture()
@@ -51,7 +51,6 @@ class MovePinCarryTest {
         }
         pins.prune()
         assertEquals(setOf(output), pins.pinnedIn(PinScope.Directory(output.volumeName, targetPath), listOf(output)))
-        assertEquals(0, failures)
     }
 
     @Test fun relocatingWithinAVolumeRescopesTheFolderPinWithTheProjection() = runBlocking {
@@ -66,18 +65,25 @@ class MovePinCarryTest {
         assertEquals(setOf(source), pins.pinnedIn(PinScope.Directory(source.volumeName, targetPath), listOf(source)))
     }
 
-    @Test fun aFailedCarryIsRecordedAndStillProjectsTheMove() = runBlocking {
+    @Test fun aFailedCarryFailsTheProjectionSoTheMoveCanBeRetried() = runBlocking {
         fixture.mediaStore.rows = fixture.mediaStore.rows.map { if (it.volumeName == source.volumeName) it.copy(relativePath = targetPath) else it }
-        val broken = ProjectionCompanion({ throw SQLiteException("carry failed") }, { failures++ })
-        assertTrue(exact.projectEventually(source, "v1", broken) { it?.relativePath == targetPath } is Either.Right)
-        assertEquals(1, failures)
-        val path = fixture.database.openHelper.readableDatabase.query(
-            "SELECT relativePath FROM media_item WHERE volumeName = ? AND mediaStoreId = ?", arrayOf<Any?>(source.volumeName, 1L),
-        ).use { assertTrue(it.moveToFirst()); it.getString(0) }
-        assertEquals(targetPath, path)
+        val broken = ProjectionCompanion { throw SQLiteException("carry failed") }
+        assertThrows(SQLiteException::class.java) {
+            runBlocking { exact.projectEventually(source, "v1", broken) { it?.relativePath == targetPath } }
+        }
+        assertEquals(sourcePath, projectedPath())
+        assertEquals(setOf(source), pins.pinnedIn(PinScope.Directory(source.volumeName, sourcePath), listOf(source)))
+        val carry = companion(PinMediaIdentity(source, 1, sourcePath), PinMediaIdentity(source, 1, targetPath))
+        assertTrue(exact.projectEventually(source, "v1", carry) { it?.relativePath == targetPath } is Either.Right)
+        assertEquals(targetPath, projectedPath())
         assertEquals(setOf(source), pins.pinnedIn(PinScope.Timeline, listOf(source)))
+        assertEquals(setOf(source), pins.pinnedIn(PinScope.Directory(source.volumeName, targetPath), listOf(source)))
     }
 
+    private fun projectedPath() = fixture.database.openHelper.readableDatabase.query(
+        "SELECT relativePath FROM media_item WHERE volumeName = ? AND mediaStoreId = ?", arrayOf<Any?>(source.volumeName, 1L),
+    ).use { assertTrue(it.moveToFirst()); it.getString(0) }
+
     private fun companion(from: PinMediaIdentity, to: PinMediaIdentity) =
-        ProjectionCompanion({ pins.carryMovePins(from, to) }, { failures++ })
+        ProjectionCompanion { pins.carryMovePins(from, to) }
 }

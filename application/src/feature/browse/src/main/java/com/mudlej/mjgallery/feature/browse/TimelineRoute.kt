@@ -292,6 +292,8 @@ fun TimelineRoute(
         { tile -> stripScope?.let { open(MediaViewingRequest(MediaCollection(MediaCollectionMembership.Pinned(it)), tile)) } }
     })
     val selectionPins: SelectionPinViewModel = viewModel(factory = hiltViewModelFactory)
+    PinWriteFeedback(albumPins?.writeFailed, snackbar)
+    PinWriteFeedback(selectionPins.writeFailed, snackbar)
     val selectedKeys = selectionState.items.keys
     val pinLookup by remember(stripScope, selectedKeys) {
         if (stripScope == null || selectedKeys.isEmpty()) flowOf(SelectionPinLookup.Pending)

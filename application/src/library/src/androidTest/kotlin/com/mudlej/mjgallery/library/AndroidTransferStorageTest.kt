@@ -237,6 +237,16 @@ class AndroidTransferStorageTest {
         assertPinnedAt(key(destination.volumeName, MediaKind.IMAGE, checkNotNull(published.outputId)), destination)
     }
 
+    @Test fun removalCheckThatCannotReadTheDestinationKeepsThePinsForTheRetry() = runBlocking {
+        pinSource()
+        val published = copied().copy(phase = "REMOVING")
+        assertEquals(1, resolver.delete(source, null, null))
+        assertTrue(withTimeout(10_000) { storage.checkRemoved(published.copy(outputVersion = "stale")) } is Either.Left)
+        assertEquals(2, fixture.database.pinDao().mediaPinsOf(item.sourceVolume, MediaKind.IMAGE, item.sourceId).size)
+        assertEquals(Either.Right(Unit), withTimeout(10_000) { storage.checkRemoved(published) })
+        assertPinnedAt(key(target.volumeName, MediaKind.IMAGE, checkNotNull(published.outputId)), target)
+    }
+
     private suspend fun pinSource() {
         val pins = RoomPins(fixture.database)
         assertEquals(1, pins.pin(PinScope.Timeline, listOf(item.key())))

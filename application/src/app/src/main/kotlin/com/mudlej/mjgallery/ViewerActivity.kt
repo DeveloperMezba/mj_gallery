@@ -202,6 +202,7 @@ class ViewerActivity : AppCompatActivity() {
                             com.mudlej.mjgallery.feature.browse.MediaDetailsSheet(details)
                         }
                         com.mudlej.mjgallery.feature.browse.PinGuardDialog(pinGuard, snackbar)
+                        com.mudlej.mjgallery.feature.viewer.ViewerPinMessages(pinModel, snackbar)
                         com.mudlej.mjgallery.feature.browse.UnpinAfterTrash(pinGuard, mutations)
                         com.mudlej.mjgallery.feature.browse.MediaMutationDialogs(mutations, previews,
                             onCompleted = model::mutationCompleted)

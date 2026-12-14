@@ -41,8 +41,11 @@ data class HiddenAlbumContent(val items: List<MediaTile>, val hiddenOneByOne: In
 
 interface HiddenMedia {
     suspend fun hide(keys: Collection<MediaKey>): Int
+    suspend fun hideChanged(keys: Collection<MediaKey>): List<MediaKey> =
+        keys.distinct().let { distinct -> if (hide(distinct) == distinct.size) distinct else emptyList() }
     suspend fun unhide(keys: Collection<MediaKey>): Int
     suspend fun hideAlbum(album: AlbumId): Int
+    suspend fun hideAlbumChanged(album: AlbumId): Boolean = hideAlbum(album) > 0
     suspend fun unhideAlbum(album: AlbumId): Int
     suspend fun prune(): Int
     fun observe(): Flow<Either<TimelineReaderFailure, HiddenContent>>
@@ -60,23 +63,32 @@ class RoomHiddenMedia internal constructor(
 
     private val dao get() = database.hiddenDao()
 
-    override suspend fun hide(keys: Collection<MediaKey>): Int = keys.distinct().let { distinct ->
-        database.withTransaction { if (bulk(distinct.size)) hideInBulk(distinct) else hideEach(distinct) }
+    override suspend fun hide(keys: Collection<MediaKey>): Int = hideKeys(keys, null)
+
+    override suspend fun hideChanged(keys: Collection<MediaKey>): List<MediaKey> =
+        ArrayList<MediaKey>().also { hideKeys(keys, it) }
+
+    private suspend fun hideKeys(keys: Collection<MediaKey>, hidden: MutableList<MediaKey>?): Int = keys.distinct().let { distinct ->
+        database.withTransaction { if (bulk(distinct.size)) hideInBulk(distinct, hidden) else hideEach(distinct, hidden) }
     }.also { if (it > 0) changed() }
 
     override suspend fun unhide(keys: Collection<MediaKey>): Int = keys.distinct().let { distinct ->
         database.withTransaction { unhideKeys(outsideHiddenAlbums(distinct)) }
     }.also { if (it > 0) changed() }
 
-    override suspend fun hideAlbum(album: AlbumId): Int {
-        if (album.relativePath.isEmpty()) return 0
+    override suspend fun hideAlbum(album: AlbumId): Int = hideAlbumWrite(album).coerceAtLeast(0)
+
+    override suspend fun hideAlbumChanged(album: AlbumId): Boolean = hideAlbumWrite(album) >= 0
+
+    private suspend fun hideAlbumWrite(album: AlbumId): Int {
+        if (album.relativePath.isEmpty()) return -1
         return database.withTransaction {
             if (dao.albumHidden(album.volumeName, album.relativePath)) return@withTransaction -1
             val instants = albumInstants(album)
             dao.upsertAlbum(HiddenAlbumEntity(album.volumeName, album.relativePath, System.currentTimeMillis()))
             publishAlbum(TimelineDayAdvance.Delta(instants, emptyList()), instants.isNotEmpty())
             instants.size
-        }.also { if (it >= 0) changed() }.coerceAtLeast(0)
+        }.also { if (it >= 0) changed() }
     }
 
     override suspend fun unhideAlbum(album: AlbumId): Int = database.withTransaction {
@@ -110,7 +122,7 @@ class RoomHiddenMedia internal constructor(
     private suspend fun bulk(keys: Int): Boolean = bulkThreshold?.let { keys > it }
         ?: (keys > MIN_BULK_KEYS && keys > hideBulkThreshold(database.libraryDao().accessState()?.timelineItemCount ?: 0))
 
-    private suspend fun hideEach(keys: List<MediaKey>): Int {
+    private suspend fun hideEach(keys: List<MediaKey>, hidden: MutableList<MediaKey>?): Int {
         val removed = ArrayList<Long>()
         var changed = 0
         val now = System.currentTimeMillis()
@@ -119,6 +131,7 @@ class RoomHiddenMedia internal constructor(
             dao.visibleInstant(key.volumeName, key.kind, key.mediaStoreId)?.let(removed::add)
             dao.upsert(HiddenItemEntity(key.volumeName, key.kind, key.mediaStoreId, dateAdded, now))
             dao.touch(key.volumeName, key.kind, key.mediaStoreId)
+            hidden?.add(key)
             changed++
         }
         if (changed > 0) publish(TimelineDayAdvance.Delta(removed, emptyList()))
@@ -138,7 +151,7 @@ class RoomHiddenMedia internal constructor(
         return changed
     }
 
-    private suspend fun hideInBulk(keys: List<MediaKey>): Int {
+    private suspend fun hideInBulk(keys: List<MediaKey>, hidden: MutableList<MediaKey>?): Int {
         val removed = ArrayList<Long>()
         val volumes = HashSet<String>()
         var changed = 0
@@ -148,6 +161,7 @@ class RoomHiddenMedia internal constructor(
             if (rows.isEmpty()) return@forEachIdChunk
             removed += dao.visibleInstants(volume, kind, ids)
             dao.upsert(rows.map { HiddenItemEntity(volume, kind, it.mediaStoreId, it.dateAdded, now) })
+            hidden?.let { rows.mapTo(it) { row -> persistedMediaKey(volume, kind, row.mediaStoreId) } }
             volumes += volume
             changed += rows.size
         }

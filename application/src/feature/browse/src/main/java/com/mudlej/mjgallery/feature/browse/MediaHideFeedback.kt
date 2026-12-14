@@ -21,6 +21,7 @@ import com.mudlej.mjgallery.design.MessageLength
 import com.mudlej.mjgallery.design.TimedSnackbarVisuals
 import com.mudlej.mjgallery.design.show
 import com.mudlej.mjgallery.domain.media.AlbumId
+import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaTile
 import com.mudlej.mjgallery.library.HiddenMedia
 import com.mudlej.mjgallery.preferences.HIDDEN_ENTRY_TAP_COUNT
@@ -74,15 +75,15 @@ class MediaHideViewModel @Inject constructor(
         if (requests != null) viewModelScope.launch { requests.requests.collect { offerTip() } }
     }
 
-    fun hide(items: List<MediaTile>, done: () -> Unit) {
+    fun hide(items: List<MediaTile>, done: (hidden: List<MediaKey>) -> Unit) {
         viewModelScope.launch {
-            try {
-                withContext(NonCancellable) { hidden.hide(items.map { it.key }) }
+            val changed = try {
+                withContext(NonCancellable) { hidden.hideChanged(items.map { it.key }) }
             } catch (_: SQLiteException) {
                 failures.trySend(Unit)
                 return@launch
             }
-            done()
+            done(changed)
             offerTip()
         }
     }
@@ -90,15 +91,15 @@ class MediaHideViewModel @Inject constructor(
     fun hideAlbum(album: AlbumId, onHidden: () -> Unit = {}) {
         viewModelScope.launch {
             mutableWorking.value = true
-            try {
-                withContext(NonCancellable) { hidden.hideAlbum(album) }
+            val changed = try {
+                withContext(NonCancellable) { hidden.hideAlbumChanged(album) }
             } catch (_: SQLiteException) {
                 failures.trySend(Unit)
                 return@launch
             } finally {
                 mutableWorking.value = false
             }
-            onHidden()
+            if (changed) onHidden()
             hiddenAlbums.trySend(Unit)
         }
     }

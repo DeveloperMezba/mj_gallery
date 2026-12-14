@@ -28,6 +28,20 @@ class PinnedStripStateTest {
         assertEquals(null, recovered.failure)
     }
 
+    @Test fun `a failed read without the returned item falls back to the grid`() {
+        val key = requireNotNull(MediaKey.create("external", MediaKind.IMAGE, 1).getOrNull())
+        val tile = MediaTile(key, "a.jpg", "image/jpeg", 1, 1, 0, 1, 1, 1, 1)
+        val scope = PinScope.Directory("external", "DCIM/Camera/")
+        val failed = reducePinnedStrip(PinnedStripState(scope = scope), TimelineReaderFailure.DATABASE_IO.left())
+        assertTrue(failed.lacks(scope, key))
+        assertFalse(PinnedStripState(scope = scope).lacks(scope, key))
+        assertFalse(failed.lacks(PinScope.Timeline, key))
+        assertFalse(failed.lacks(scope, null))
+        val cached = reducePinnedStrip(reducePinnedStrip(PinnedStripState(scope = scope), listOf(tile).right()),
+            TimelineReaderFailure.DATABASE_IO.left())
+        assertFalse(cached.lacks(scope, key))
+    }
+
     @Test fun `the collapsed section shows at most three rows whatever the pin count`() {
         assertEquals(0, pinnedShownCount(0, 3, expanded = false))
         assertEquals(4, pinnedShownCount(4, 3, expanded = false))

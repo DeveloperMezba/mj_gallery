@@ -59,6 +59,7 @@
     <string name="viewer_details">التفاصيل</string>
     <string name="viewer_hide_failed">تعذّر الإخفاء. حاول مرة أخرى.</string>
     <string name="viewer_unhide_failed">تعذّر الإظهار. حاول مرة أخرى.</string>
+    <string name="viewer_pin_failed">تعذّر حفظ هذا التغيير. حاول مرة أخرى.</string>
     <string name="viewer_unhide_confirm_title">هل تريد إظهار هذا العنصر؟</string>
     <string name="viewer_unhide_confirm_message">سيظهر مجددًا في المخطط الزمني وفي ألبومه.</string>
     <plurals name="viewer_hide_tip">

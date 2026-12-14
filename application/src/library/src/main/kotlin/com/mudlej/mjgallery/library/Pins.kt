@@ -1,7 +1,9 @@
 package com.mudlej.mjgallery.library
 
+import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
 import arrow.core.Either
+import com.mudlej.mjgallery.diagnostics.DiagnosticSink
 import com.mudlej.mjgallery.domain.media.AlbumId
 import com.mudlej.mjgallery.domain.media.FolderId
 import com.mudlej.mjgallery.domain.media.MediaKey
@@ -59,58 +61,75 @@ interface Pins {
 }
 
 @Singleton
-class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins {
+class RoomPins @Inject constructor(
+    private val database: LibraryDatabase,
+    private val diagnostics: DiagnosticSink = IGNORED_DIAGNOSTICS,
+) : Pins {
     private val dao get() = database.pinDao()
 
-    override suspend fun pinAlbum(album: AlbumId): Unit = database.withTransaction {
-        if (albumPinned(album)) return@withTransaction
-        val sequence = dao.reserveSequences(1)
-        dao.upsertAlbumPin(AlbumPinEntity(album.volumeName, album.relativePath, true, sequence))
-        dao.setAlbumRank(album.volumeName, album.relativePath, manualAlbumPinRank(sequence))
+    override suspend fun pinAlbum(album: AlbumId): Unit = logged {
+        database.withTransaction {
+            if (readAlbumPinned(album)) return@withTransaction
+            val sequence = dao.reserveSequences(1)
+            dao.upsertAlbumPin(AlbumPinEntity(album.volumeName, album.relativePath, true, sequence))
+            dao.setAlbumRank(album.volumeName, album.relativePath, manualAlbumPinRank(sequence))
+        }
     }
 
-    override suspend fun unpinAlbum(album: AlbumId): Unit = database.withTransaction {
+    override suspend fun unpinAlbum(album: AlbumId): Unit = logged { database.withTransaction { clearAlbumPin(album) } }
+
+    private suspend fun clearAlbumPin(album: AlbumId) {
         val sequence = dao.albumPin(album.volumeName, album.relativePath)?.sequence
             ?: dao.reserveSequences(1)
         dao.upsertAlbumPin(AlbumPinEntity(album.volumeName, album.relativePath, false, sequence))
         dao.setAlbumRank(album.volumeName, album.relativePath, UNPINNED_RANK)
     }
 
-    override suspend fun albumPinned(album: AlbumId): Boolean {
+    override suspend fun albumPinned(album: AlbumId): Boolean = logged { readAlbumPinned(album) }
+
+    private suspend fun readAlbumPinned(album: AlbumId): Boolean {
         val pin = dao.albumPin(album.volumeName, album.relativePath)
         return pin?.pinned ?: (defaultAlbumPinRank(album.relativePath) < PIN_RANK_BASE)
     }
 
     override suspend fun directoryPinned(album: AlbumId): Boolean =
-        dao.directoryPinned(album.volumeName, album.relativePath)
+        logged { dao.directoryPinned(album.volumeName, album.relativePath) }
 
-    override suspend fun pinFolder(folder: FolderId): Unit = database.withTransaction {
-        if (dao.folderPinned(folder.volumeName, folder.relativePath)) return@withTransaction
-        dao.upsertFolderPin(FolderPinEntity(folder.volumeName, folder.relativePath, dao.reserveSequences(1)))
+    override suspend fun pinFolder(folder: FolderId): Unit = logged {
+        database.withTransaction {
+            if (dao.folderPinned(folder.volumeName, folder.relativePath)) return@withTransaction
+            dao.upsertFolderPin(FolderPinEntity(folder.volumeName, folder.relativePath, dao.reserveSequences(1)))
+        }
     }
 
-    override suspend fun unpinFolder(folder: FolderId): Unit = database.withTransaction {
-        dao.deleteFolderPin(folder.volumeName, folder.relativePath)
-        Unit
+    override suspend fun unpinFolder(folder: FolderId): Unit = logged {
+        database.withTransaction {
+            dao.deleteFolderPin(folder.volumeName, folder.relativePath)
+            Unit
+        }
     }
 
     override suspend fun folderPinned(folder: FolderId): Boolean =
-        dao.folderPinned(folder.volumeName, folder.relativePath)
+        logged { dao.folderPinned(folder.volumeName, folder.relativePath) }
 
-    override suspend fun addShortcut(folder: FolderId): Unit = database.withTransaction {
-        if (dao.hasShortcut(folder.volumeName, folder.relativePath)) return@withTransaction
-        dao.upsertShortcut(FolderShortcutEntity(folder.volumeName, folder.relativePath, dao.reserveSequences(1)))
+    override suspend fun addShortcut(folder: FolderId): Unit = logged {
+        database.withTransaction {
+            if (dao.hasShortcut(folder.volumeName, folder.relativePath)) return@withTransaction
+            dao.upsertShortcut(FolderShortcutEntity(folder.volumeName, folder.relativePath, dao.reserveSequences(1)))
+        }
     }
 
-    override suspend fun removeShortcut(folder: FolderId): Unit = database.withTransaction {
-        dao.deleteShortcut(folder.volumeName, folder.relativePath)
-        Unit
+    override suspend fun removeShortcut(folder: FolderId): Unit = logged {
+        database.withTransaction {
+            dao.deleteShortcut(folder.volumeName, folder.relativePath)
+            Unit
+        }
     }
 
     override suspend fun hasShortcut(folder: FolderId): Boolean =
-        dao.hasShortcut(folder.volumeName, folder.relativePath)
+        logged { dao.hasShortcut(folder.volumeName, folder.relativePath) }
 
-    override suspend fun pin(scope: PinScope, keys: List<MediaKey>): Int = database.withTransaction {
+    override suspend fun pin(scope: PinScope, keys: List<MediaKey>): Int = logged { database.withTransaction {
         val (scopeKind, scopeVolume, scopePath) = scope.parts()
         val distinct = keys.distinct()
         if (distinct.isEmpty()) return@withTransaction 0
@@ -130,50 +149,59 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
                 key.mediaStoreId, added, first + index)
         }
         dao.insertMediaPins(rows).count { it != -1L }
-    }
+    } }
 
-    override suspend fun unpin(scope: PinScope, keys: Collection<MediaKey>): Int = database.withTransaction {
+    override suspend fun unpin(scope: PinScope, keys: Collection<MediaKey>): Int = logged { database.withTransaction {
         val (scopeKind, scopeVolume, scopePath) = scope.parts()
         var removed = 0
         keys.forEachIdChunk { volume, kind, ids ->
             removed += dao.deleteMediaPins(scopeKind, scopeVolume, scopePath, volume, kind, ids)
         }
         removed
-    }
+    } }
 
-    override suspend fun pinnedIn(scope: PinScope, keys: Collection<MediaKey>): Set<MediaKey> {
-        if (keys.isEmpty() || !dao.hasMediaPins()) return emptySet()
+    override suspend fun pinnedIn(scope: PinScope, keys: Collection<MediaKey>): Set<MediaKey> = logged {
+        if (keys.isEmpty() || !dao.hasMediaPins()) return@logged emptySet()
         val (scopeKind, scopeVolume, scopePath) = scope.parts()
         val pinned = HashSet<MediaKey>()
         keys.forEachIdChunk { volume, kind, ids ->
             dao.pinnedIdsIn(scopeKind, scopeVolume, scopePath, volume, kind, ids)
                 .forEach { pinned += persistedMediaKey(volume, kind, it) }
         }
-        return pinned
+        pinned
     }
 
-    override suspend fun pinnedAmong(keys: Collection<MediaKey>): Set<MediaKey> {
-        if (keys.isEmpty() || !dao.hasMediaPins()) return emptySet()
+    override suspend fun pinnedAmong(keys: Collection<MediaKey>): Set<MediaKey> = logged {
+        if (keys.isEmpty() || !dao.hasMediaPins()) return@logged emptySet()
         val pinned = HashSet<MediaKey>()
         keys.forEachIdChunk { volume, kind, ids ->
             dao.pinnedIds(volume, kind, ids).forEach { pinned += persistedMediaKey(volume, kind, it) }
         }
-        return pinned
+        pinned
     }
 
-    override suspend fun removeAllPins(keys: Collection<MediaKey>): Int = database.withTransaction {
+    override suspend fun removeAllPins(keys: Collection<MediaKey>): Int = logged { database.withTransaction {
         var removed = 0
         keys.forEachIdChunk { volume, kind, ids ->
             removed += dao.deleteAllMediaPins(volume, kind, ids)
         }
         removed
+    } }
+
+    override suspend fun removeDirectoryPins(album: AlbumId): Unit = logged {
+        database.withTransaction {
+            clearAlbumPin(album)
+            dao.deleteFolderPin(album.volumeName, album.relativePath)
+            dao.deleteShortcut(album.volumeName, album.relativePath)
+            Unit
+        }
     }
 
-    override suspend fun removeDirectoryPins(album: AlbumId): Unit = database.withTransaction {
-        val folder = FolderId(album.volumeName, album.relativePath)
-        unpinAlbum(album)
-        unpinFolder(folder)
-        removeShortcut(folder)
+    private inline fun <T> logged(block: () -> T): T = try {
+        block()
+    } catch (failure: SQLiteException) {
+        diagnostics.recordStorageFailure()
+        throw failure
     }
 
     suspend fun carryMovePins(source: PinMediaIdentity, destination: PinMediaIdentity) =
@@ -208,13 +236,18 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
     override fun observeStrip(scope: PinScope): Flow<Either<TimelineReaderFailure, List<MediaTile>>> {
         val (scopeKind, scopeVolume, scopePath) = scope.parts()
         return database.invalidationTracker.createFlow("media_pin")
-            .mapLatest { dao.scopePins(scopeKind, scopeVolume, scopePath) }
+            .mapLatest { hiddenRead { dao.scopePins(scopeKind, scopeVolume, scopePath) } }
             .distinctUntilChanged()
-            .flatMapLatest { pins ->
-                if (pins.isEmpty()) flowOf(Either.Right(emptyList()))
-                else database.invalidationTracker
-                    .createFlow("media_item", "hidden_item", "hidden_album", "access_state", "volume_checkpoint")
-                    .mapLatest { read(scopeKind, scopeVolume, scopePath) }
+            .flatMapLatest { result ->
+                result.fold(
+                    { failure -> flowOf(Either.Left(failure)) },
+                    { pins ->
+                        if (pins.isEmpty()) flowOf(Either.Right(emptyList()))
+                        else database.invalidationTracker
+                            .createFlow("media_item", "hidden_item", "hidden_album", "access_state", "volume_checkpoint")
+                            .mapLatest { read(scopeKind, scopeVolume, scopePath) }
+                    },
+                )
             }.distinctUntilChanged()
     }
 

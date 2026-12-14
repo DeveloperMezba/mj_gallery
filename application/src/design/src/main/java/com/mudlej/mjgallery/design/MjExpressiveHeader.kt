@@ -3,12 +3,16 @@ package com.mudlej.mjgallery.design
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -31,6 +36,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -59,8 +66,15 @@ class MjHeaderScroll internal constructor(private val titlePx: Float) : NestedSc
         private set
     private var taken by mutableFloatStateOf(0f)
     private var bodyAtTop by mutableStateOf({ true })
+    private var bound = false
+    internal var bodyPx by mutableFloatStateOf(Float.POSITIVE_INFINITY)
 
     val collapsedPx: Float get() = if (bodyAtTop()) taken else heightPx
+
+    internal val tall: Boolean get() = heightPx > bodyPx
+
+    private fun limit(height: Float): Float =
+        if (bound || bodyPx == Float.POSITIVE_INFINITY) height else (height - bodyPx).coerceIn(0f, height)
 
     fun collapsed(): Float = (collapsedPx / titlePx).coerceIn(0f, 1f)
 
@@ -68,7 +82,7 @@ class MjHeaderScroll internal constructor(private val titlePx: Float) : NestedSc
         val next = heightPx.coerceAtLeast(titlePx)
         taken = when {
             !bodyAtTop() -> next
-            taken > 0f -> (taken + next - this.heightPx).coerceIn(0f, next)
+            taken > 0f -> (taken + next - this.heightPx).coerceIn(0f, limit(next))
             else -> 0f
         }
         this.heightPx = next
@@ -76,10 +90,12 @@ class MjHeaderScroll internal constructor(private val titlePx: Float) : NestedSc
 
     internal fun bind(atTop: () -> Boolean) {
         bodyAtTop = atTop
+        bound = true
     }
 
     internal fun unbind() {
         bodyAtTop = { true }
+        bound = false
         taken = 0f
     }
 
@@ -91,8 +107,9 @@ class MjHeaderScroll internal constructor(private val titlePx: Float) : NestedSc
     }
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-        if (available.y >= 0f || !bodyAtTop() || taken >= heightPx) return Offset.Zero
-        val used = available.y.coerceAtLeast(taken - heightPx)
+        val limit = limit(heightPx)
+        if (available.y >= 0f || !bodyAtTop() || taken >= limit) return Offset.Zero
+        val used = available.y.coerceAtLeast(taken - limit)
         taken -= used
         return Offset(0f, used)
     }
@@ -120,6 +137,25 @@ fun rememberMjHeaderScroll(): MjHeaderScroll {
 fun Modifier.mjUnderHeader(scroll: MjHeaderScroll?): Modifier = if (scroll == null) this else this
     .nestedScroll(scroll)
     .offset { IntOffset(0, (scroll.heightPx - scroll.collapsedPx).roundToInt()) }
+
+@Composable
+fun MjScrollingHeader(scroll: MjHeaderScroll, bottomPx: Float, content: @Composable () -> Unit) {
+    val tall by remember(scroll) { derivedStateOf { scroll.tall } }
+    val idle = rememberScrollableState { 0f }
+    Column(
+        Modifier
+            .layout { measurable, constraints ->
+                if (constraints.hasBoundedHeight) scroll.bodyPx = constraints.maxHeight - bottomPx
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            }
+            .wrapContentHeight(Alignment.Top, unbounded = true)
+            .onSizeChanged { scroll.resize(it.height.toFloat()) }
+            .graphicsLayer { translationY = -scroll.collapsedPx }
+            .nestedScroll(scroll)
+            .scrollable(idle, Orientation.Vertical, enabled = tall),
+    ) { content() }
+}
 
 @Composable
 fun MjHeaderSettle(scroll: MjHeaderScroll?, state: LazyListState) {

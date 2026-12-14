@@ -3,6 +3,7 @@ package com.mudlej.mjgallery.feature.browse
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import arrow.core.Either
+import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaTile
 import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.library.Pins
@@ -33,6 +34,9 @@ internal fun reducePinnedStrip(state: PinnedStripState, result: Either<TimelineR
         is Either.Left -> state.copy(loaded = true, failure = result.value, current = true)
         is Either.Right -> state.copy(loaded = true, items = result.value, failure = null, current = true)
     }
+
+internal fun PinnedStripState.lacks(scope: PinScope?, key: MediaKey?): Boolean =
+    key != null && this.scope == scope && loaded && items.none { it.key == key }
 
 internal fun resumedPinnedStrip(last: PinnedStripState, scope: PinScope): PinnedStripState =
     if (last.scope == scope) last.copy(current = false) else PinnedStripState(scope = scope)

@@ -118,6 +118,25 @@ class TransferCoordinatorTest {
         assertEquals(1, fixture.mediaStore.rows.size)
     }
 
+    @Test fun removalWhosePinCarryFailsIsRetriedWithoutAnotherDelete() = runBlocking {
+        storage.failCarry = true
+        val id = begin(TransferKind.MOVE)
+        coordinator.submit(id, target)
+        grant()
+        assertEquals(TransferFailure.UNAVAILABLE, await(TransferPhase.ATTENTION).items.single().failure)
+        val journal = fixture.database.transferDao()
+        assertEquals("REMOVING", journal.items(id).single().phase)
+        coordinator.retry(id)
+        assertEquals(TransferFailure.UNAVAILABLE, await(TransferPhase.ATTENTION).items.single().failure)
+        assertEquals("REMOVING", journal.items(id).single().phase)
+        storage.failCarry = false
+        coordinator.retry(id)
+        await(TransferPhase.COMPLETE)
+        assertEquals("DONE", journal.items(id).single().phase)
+        assertEquals(1, storage.removals)
+        assertEquals(listOf(1), storage.consentSizes)
+    }
+
     @Test fun interruptedPublicationIsInspectedWithoutRepeatingCopy() = runBlocking {
         storage.failAfterPublish = true
         val id = begin(TransferKind.COPY)
@@ -396,6 +415,7 @@ class TransferCoordinatorTest {
         var refuseRemoval = false; var refuseRemovalVerification = false; var failAfterPublish = false
         var interruptAfterCreate = false
         var failMove = false
+        var failCarry = false
         var copyEntered: CompletableDeferred<Unit>? = null; var releaseCopy: CompletableDeferred<Unit>? = null
         val effects = mutableListOf<String>()
         val consentSizes = mutableListOf<Int>()
@@ -458,10 +478,13 @@ class TransferCoordinatorTest {
             effects += "remove"; removals++
             fixture.mediaStore.rows = fixture.mediaStore.rows.filterNot { it.matches(item.key()) }
             fixture.coordinator.refreshForTest()
-            return Either.Right(Unit)
+            return if (failCarry) Either.Left(TransferFailure.UNAVAILABLE) else Either.Right(Unit)
         }
-        override suspend fun checkRemoved(item: TransferItemEntity): Either<TransferFailure, Unit> =
-            if (fixture.mediaStore.rows.none { it.matches(item.key()) }) Either.Right(Unit) else Either.Left(TransferFailure.COPIED_ONLY)
+        override suspend fun checkRemoved(item: TransferItemEntity): Either<TransferFailure, Unit> = when {
+            fixture.mediaStore.rows.any { it.matches(item.key()) } -> Either.Left(TransferFailure.COPIED_ONLY)
+            failCarry -> Either.Left(TransferFailure.UNAVAILABLE)
+            else -> Either.Right(Unit)
+        }
         override suspend fun discardPending(item: TransferItemEntity): Either<TransferFailure, Unit> {
             discards++
             if (fixture.mediaStore.rows.any { it.mediaStoreId == item.outputId && !it.isPending }) return Either.Left(TransferFailure.VERIFY)

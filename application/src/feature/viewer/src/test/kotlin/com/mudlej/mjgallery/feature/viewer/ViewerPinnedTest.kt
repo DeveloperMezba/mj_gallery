@@ -118,6 +118,44 @@ class ViewerPinnedTest {
     }
 
     @Test
+    fun `a retry after a failed read keeps the neighbours of an unpinned item`() {
+        val pins = Pins(a, b, c)
+        val model = model(pins)
+        model.open(request(b))
+        pins.unpin(b)
+        pins.failing = true
+        pins.pin(d)
+        assertTrue(model.state.value.failed)
+
+        pins.failing = false
+        model.retry()
+
+        assertEquals(b, model.state.value.request?.item)
+        assertEquals(listOf(a, b, c, d), media(model))
+        assertFalse(model.state.value.failed)
+        model.close()
+    }
+
+    @Test
+    fun `a guarded hide is dropped when another item is shown`() {
+        val hiddenKeys = mutableListOf<MediaKey>()
+        val model = model(Pins(a, b, c, d), hidden = Hidden { hiddenKeys += it })
+        model.open(request(b))
+        model.select(c)
+        var removed = false
+
+        model.hide({ removed = true }, b.key)
+
+        assertTrue(hiddenKeys.isEmpty())
+        assertFalse(removed)
+        assertEquals(c, model.state.value.request?.item)
+        model.hide({ removed = true }, c.key)
+        assertEquals(listOf(c.key), hiddenKeys)
+        assertTrue(removed)
+        model.close()
+    }
+
+    @Test
     fun `a restored pinned viewer whose item is no longer pinned closes`() {
         val model = model(Pins(a, b, c, d))
 
@@ -143,6 +181,7 @@ class ViewerPinnedTest {
 
     private inner class Pins(vararg items: MediaTile) : ViewerReader {
         private val order = MutableStateFlow(items.toList())
+        var failing = false
 
         fun unpin(key: MediaKey) { order.value = order.value.filter { it.key != key } }
         fun unpin(item: MediaTile) = unpin(item.key)
@@ -155,6 +194,7 @@ class ViewerPinnedTest {
             Flow<Either<TimelineReaderFailure, ViewerWindow>> {
             check(collection.membership == pinned)
             return order.map { list ->
+                if (failing) return@map Either.Left(TimelineReaderFailure.DATABASE_IO)
                 val member = list.any { it.key == anchor.key }
                 val center = if (member) anchor.key else fallbacks.map { it.key }.firstOrNull { key -> list.any { it.key == key } }
                 val index = list.indexOfFirst { it.key == center }

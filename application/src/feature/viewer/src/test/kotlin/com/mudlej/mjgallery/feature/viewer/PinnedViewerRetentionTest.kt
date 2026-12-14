@@ -1,0 +1,49 @@
+package com.mudlej.mjgallery.feature.viewer
+
+import com.mudlej.mjgallery.domain.media.MediaKey
+import com.mudlej.mjgallery.domain.media.MediaKind
+import com.mudlej.mjgallery.domain.media.MediaTile
+import com.mudlej.mjgallery.library.ViewerWindow
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+class PinnedViewerRetentionTest {
+    private val all = (1L..50L).map(::tile)
+
+    @Test
+    fun `a kept item before the read window still counts in the position`() {
+        val retention = PinnedViewerRetention()
+        val opened = checkNotNull(retention.adjust(around(all, 19), all[19], emptyList(), keep = true))
+        val pinned = all - all[19]
+
+        val kept = checkNotNull(retention.adjust(around(pinned, 19, anchorMember = false), all[19], pages(opened), keep = true))
+        assertEquals(19, kept.ordinal)
+        assertEquals(50, kept.count)
+
+        val later = checkNotNull(retention.adjust(around(pinned, 32), all[33], pages(kept), keep = true))
+        assertEquals(all[33], later.current)
+        assertEquals(33, later.ordinal)
+        assertEquals(50, later.count)
+
+        val earlier = checkNotNull(retention.adjust(around(pinned, 4), all[4], pages(later), keep = true))
+        assertEquals(4, earlier.ordinal)
+    }
+
+    private fun pages(window: ViewerWindow) =
+        (window.before + listOfNotNull(window.current) + window.after).map { ViewerPage(it) }
+
+    private fun around(list: List<MediaTile>, index: Int, anchorMember: Boolean = true) = ViewerWindow(
+        before = list.subList((index - 12).coerceAtLeast(0), index),
+        current = list[index],
+        after = list.subList(index + 1, (index + 13).coerceAtMost(list.size)),
+        ordinal = index,
+        count = list.size,
+        revision = 1,
+        anchorMember = anchorMember,
+    )
+
+    private fun tile(id: Long) = MediaTile(
+        MediaKey.create("external_primary", MediaKind.IMAGE, id).getOrNull()!!,
+        "$id.jpg", "image/jpeg", 20, 30, 0, id * 1_000, id, 1, 100,
+    )
+}

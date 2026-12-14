@@ -59,10 +59,13 @@ internal class TransferRunner(private val journal: TransferJournalDao, private v
                     return fail(TransferFailure.VERIFY)
                 } else if (output.value == null) return fail(TransferFailure.VERIFY)
             }
-            if (storage.checkRemoved(item) is Either.Right) {
-                if (storage.checkOutput(item, target) is Either.Left) return fail(TransferFailure.VERIFY)
-                save(item.copy(phase = "DONE"))
-                return ItemResult.NEXT
+            when (val removed = storage.checkRemoved(item)) {
+                is Either.Right -> {
+                    if (storage.checkOutput(item, target) is Either.Left) return fail(TransferFailure.VERIFY)
+                    save(item.copy(phase = "DONE"))
+                    return ItemResult.NEXT
+                }
+                is Either.Left -> if (removed.value != TransferFailure.COPIED_ONLY) return fail(removed.value)
             }
             save(item.copy(phase = "COPIED", writeGranted = false))
         }

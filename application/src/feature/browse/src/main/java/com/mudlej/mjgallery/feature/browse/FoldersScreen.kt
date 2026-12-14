@@ -4,7 +4,6 @@ import android.text.BidiFormatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,9 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -91,6 +88,7 @@ import com.mudlej.mjgallery.design.MjHeaderScroll
 import com.mudlej.mjgallery.design.MjCorners
 import com.mudlej.mjgallery.design.mjUnderHeader
 import com.mudlej.mjgallery.design.MjHeaderSettle
+import com.mudlej.mjgallery.design.MjScrollingHeader
 
 @Composable
 internal fun FoldersScreen(
@@ -183,9 +181,7 @@ internal fun FoldersScreen(
                     MjLargeHeader(rootTitle, stringResource(R.string.browse_folders_supporting), headerScroll)
                 } else {
                     val block = headerBlock
-                    Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true)
-                        .onSizeChanged { headerScroll.resize(it.height.toFloat()) }
-                        .graphicsLayer { translationY = -headerScroll.collapsedPx }) {
+                    MjScrollingHeader(headerScroll, with(LocalDensity.current) { bottom.dp.toPx() }) {
                         if (folder == null) MjLargeHeader(rootTitle,
                             stringResource(R.string.browse_folders_supporting), headerScroll, travels = false)
                         val pinnedColumns = remember(mediaGridConfiguration) {

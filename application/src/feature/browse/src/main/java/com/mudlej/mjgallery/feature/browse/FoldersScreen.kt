@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -165,6 +166,7 @@ internal fun FoldersScreen(
         BrowseRefreshOverlay(content?.refreshing == true, regionModifier) { modifier ->
             if (headerScroll != null) {
                 if (headerBlock == null) {
+                    SideEffect { headerScroll.resize(0f) }
                     MjLargeHeader(rootTitle, stringResource(R.string.browse_folders_supporting), headerScroll)
                 } else {
                     val block = headerBlock

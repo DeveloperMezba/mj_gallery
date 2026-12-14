@@ -1,6 +1,5 @@
 package com.mudlej.mjgallery.library
 
-import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
 import arrow.core.Either
 import com.mudlej.mjgallery.domain.media.AlbumId
@@ -18,13 +17,14 @@ import com.mudlej.mjgallery.library.db.PinScopeKind
 import com.mudlej.mjgallery.library.db.UNPINNED_RANK
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+
+data class PinMediaIdentity(val key: MediaKey, val dateAdded: Long, val relativePath: String)
 
 interface Pins {
     suspend fun pinAlbum(album: AlbumId)
@@ -65,19 +65,15 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
     }
 
     override suspend fun unpinAlbum(album: AlbumId): Unit = database.withTransaction {
-        if (defaultAlbumPin(album.relativePath) < 2) {
-            val sequence = dao.albumPin(album.volumeName, album.relativePath)?.sequence
-                ?: (dao.maxSequence() + 1)
-            dao.upsertAlbumPin(AlbumPinEntity(album.volumeName, album.relativePath, false, sequence))
-        } else {
-            dao.deleteAlbumPin(album.volumeName, album.relativePath)
-        }
+        val sequence = dao.albumPin(album.volumeName, album.relativePath)?.sequence
+            ?: (dao.maxSequence() + 1)
+        dao.upsertAlbumPin(AlbumPinEntity(album.volumeName, album.relativePath, false, sequence))
         dao.setAlbumRank(album.volumeName, album.relativePath, UNPINNED_RANK)
     }
 
     override suspend fun albumPinned(album: AlbumId): Boolean {
         val pin = dao.albumPin(album.volumeName, album.relativePath)
-        return pin?.pinned ?: (defaultAlbumPin(album.relativePath) < 2)
+        return pin?.pinned ?: (defaultAlbumPinRank(album.relativePath) < 2)
     }
 
     override suspend fun directoryPinned(album: AlbumId): Boolean =
@@ -123,6 +119,7 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
         val rows = ArrayList<MediaPinEntity>()
         distinct.forEach { key ->
             val added = dateAdded[key] ?: return@forEach
+            dao.deleteStalePin(scopeKind, scopeVolume, scopePath, key.volumeName, key.kind, key.mediaStoreId, added)
             sequence++
             rows += MediaPinEntity(scopeKind, scopeVolume, scopePath, key.volumeName, key.kind,
                 key.mediaStoreId, added, sequence)
@@ -174,19 +171,46 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
         removeShortcut(folder)
     }
 
+    suspend fun carryMovePins(source: PinMediaIdentity, destination: PinMediaIdentity) =
+        carryPins(source, destination)
+
+    suspend fun carryConvertPins(source: PinMediaIdentity, destination: PinMediaIdentity) =
+        carryPins(source, destination)
+
+    suspend fun updateCarriedPinDate(previous: PinMediaIdentity, published: PinMediaIdentity) =
+        carryPins(previous, published)
+
+    private suspend fun carryPins(source: PinMediaIdentity, destination: PinMediaIdentity): Unit = database.withTransaction {
+        val key = source.key
+        val target = destination.key
+        val rows = dao.mediaPinsOf(key.volumeName, key.kind, key.mediaStoreId)
+            .filter { it.dateAdded == source.dateAdded && (it.scopeKind == PinScopeKind.TIMELINE ||
+                (it.scopeVolume == key.volumeName && it.scopePath == source.relativePath)) }
+        rows.forEach { row ->
+            dao.deleteExactPin(row.scopeKind, row.scopeVolume, row.scopePath, row.volumeName, row.kind, row.mediaStoreId, row.dateAdded)
+            dao.upsertMediaPin(row.copy(
+                scopeVolume = if (row.scopeKind == PinScopeKind.DIRECTORY) target.volumeName else row.scopeVolume,
+                scopePath = if (row.scopeKind == PinScopeKind.DIRECTORY) destination.relativePath else row.scopePath,
+                volumeName = target.volumeName, kind = target.kind, mediaStoreId = target.mediaStoreId,
+                dateAdded = destination.dateAdded,
+            ))
+        }
+    }
+
     override suspend fun prune(): Int = database.withTransaction { dao.pruneMissingMediaPins() }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     override fun observeStrip(scope: PinScope): Flow<Either<TimelineReaderFailure, List<MediaTile>>> {
         val (scopeKind, scopeVolume, scopePath) = scope.parts()
-        return flow {
-            if (dao.hasMediaPins()) prune()
-            emitAll(database.invalidationTracker
-                .createFlow("media_pin", "media_item", "hidden_item", "hidden_album", "access_state",
-                    "volume_checkpoint")
-                .mapLatest { read(scopeKind, scopeVolume, scopePath) }
-                .distinctUntilChanged())
-        }
+        return database.invalidationTracker.createFlow("media_pin")
+            .mapLatest { dao.scopePins(scopeKind, scopeVolume, scopePath) }
+            .distinctUntilChanged()
+            .flatMapLatest { pins ->
+                if (pins.isEmpty()) flowOf(Either.Right(emptyList()))
+                else database.invalidationTracker
+                    .createFlow("media_item", "hidden_item", "hidden_album", "access_state", "volume_checkpoint")
+                    .mapLatest { read(scopeKind, scopeVolume, scopePath) }
+            }.distinctUntilChanged()
     }
 
     private suspend fun read(
@@ -223,15 +247,7 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
     ): Flow<List<FolderEntry.Directory>> = database.invalidationTracker
         .createFlow("folder_pin", "folder_shortcut", "media_item", "hidden_album",
             "access_state", "volume_checkpoint")
-        .mapLatest {
-            try {
-                read()
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: SQLiteException) {
-                emptyList()
-            }
-        }
+        .mapLatest { read() }
         .distinctUntilChanged()
 
     private suspend fun presentationRevision(): Long? =

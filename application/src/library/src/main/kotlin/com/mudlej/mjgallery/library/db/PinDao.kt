@@ -81,9 +81,9 @@ abstract class PinDao {
     ): Int
 
     @Query("""
-        SELECT DISTINCT mediaStoreId FROM media_pin
-        WHERE scopeKind = :scopeKind AND scopeVolume = :scopeVolume AND scopePath = :scopePath
-          AND volumeName = :volume AND kind = :kind AND mediaStoreId IN (:ids)
+        SELECT DISTINCT p.mediaStoreId FROM media_pin AS p JOIN media_item AS m ON m.volumeName = p.volumeName AND m.kind = p.kind AND m.mediaStoreId = p.mediaStoreId AND m.dateAdded = p.dateAdded
+        WHERE (p.scopeKind = 'TIMELINE' OR (m.volumeName = p.scopeVolume AND COALESCE(m.relativePath, '') = p.scopePath)) AND p.scopeKind = :scopeKind AND p.scopeVolume = :scopeVolume AND p.scopePath = :scopePath
+          AND p.volumeName = :volume AND p.kind = :kind AND p.mediaStoreId IN (:ids)
     """)
     abstract suspend fun pinnedIdsIn(
         scopeKind: PinScopeKind,
@@ -95,8 +95,9 @@ abstract class PinDao {
     ): List<Long>
 
     @Query("""
-        SELECT DISTINCT mediaStoreId FROM media_pin
-        WHERE volumeName = :volume AND kind = :kind AND mediaStoreId IN (:ids)
+        SELECT DISTINCT p.mediaStoreId FROM media_pin AS p JOIN media_item AS m ON m.volumeName = p.volumeName AND m.kind = p.kind AND m.mediaStoreId = p.mediaStoreId AND m.dateAdded = p.dateAdded
+        WHERE p.volumeName = :volume AND p.kind = :kind AND p.mediaStoreId IN (:ids)
+          AND (p.scopeKind = 'TIMELINE' OR (m.volumeName = p.scopeVolume AND COALESCE(m.relativePath, '') = p.scopePath))
     """)
     abstract suspend fun pinnedIds(volume: String, kind: MediaKind, ids: List<Long>): List<Long>
 
@@ -135,20 +136,26 @@ abstract class PinDao {
     abstract suspend fun pinnedRows(scopeKind: PinScopeKind, scopeVolume: String, scopePath: String): List<HiddenMediaRow>
 
     @Query("""
-        DELETE FROM media_pin WHERE volumeName IN (
+        DELETE FROM media_pin WHERE scopeKind = 'DIRECTORY' AND volumeName IN (
             SELECT v.volumeName FROM volume_checkpoint AS v
             JOIN access_state AS a ON a.singletonId = 1 AND a.phase = 'READY'
               AND a.imageGrant = 'FULL' AND a.videoGrant = 'FULL' AND v.committedAccessEpoch = a.accessEpoch
-            WHERE v.mounted = 1 AND v.reconcileState = 'READY')
-        AND (
-            (NOT EXISTS (SELECT 1 FROM media_item AS m WHERE m.volumeName = media_pin.volumeName
-                AND m.kind = media_pin.kind AND m.mediaStoreId = media_pin.mediaStoreId AND m.dateAdded = media_pin.dateAdded)
-            AND NOT EXISTS (SELECT 1 FROM trash_item AS t WHERE t.volumeName = media_pin.volumeName
-                AND t.kind = media_pin.kind AND t.mediaStoreId = media_pin.mediaStoreId AND t.dateAdded = media_pin.dateAdded))
-            OR (media_pin.scopeKind = 'DIRECTORY' AND EXISTS (SELECT 1 FROM media_item AS m WHERE m.volumeName = media_pin.volumeName
-                AND m.kind = media_pin.kind AND m.mediaStoreId = media_pin.mediaStoreId AND m.dateAdded = media_pin.dateAdded
-                AND (m.volumeName != media_pin.scopeVolume OR COALESCE(m.relativePath, '') != media_pin.scopePath)))
-        )
+            WHERE v.mounted = 1 AND v.reconcileState = 'READY') AND EXISTS (
+            SELECT 1 FROM media_item AS m WHERE m.volumeName = media_pin.volumeName
+              AND m.kind = media_pin.kind AND m.mediaStoreId = media_pin.mediaStoreId
+              AND m.dateAdded = media_pin.dateAdded
+              AND (m.volumeName != media_pin.scopeVolume OR COALESCE(m.relativePath, '') != media_pin.scopePath))
     """)
     abstract suspend fun pruneMissingMediaPins(): Int
+
+    @Query("DELETE FROM media_pin WHERE scopeKind = :scopeKind AND scopeVolume = :scopeVolume AND scopePath = :scopePath AND volumeName = :volume AND kind = :kind AND mediaStoreId = :id AND dateAdded != :dateAdded")
+    abstract suspend fun deleteStalePin(scopeKind: PinScopeKind, scopeVolume: String, scopePath: String, volume: String, kind: MediaKind, id: Long, dateAdded: Long): Int
+
+    @Upsert abstract suspend fun upsertMediaPin(row: MediaPinEntity)
+
+    @Query("DELETE FROM media_pin WHERE scopeKind = :scopeKind AND scopeVolume = :scopeVolume AND scopePath = :scopePath AND volumeName = :volume AND kind = :kind AND mediaStoreId = :id AND dateAdded = :dateAdded")
+    abstract suspend fun deleteExactPin(scopeKind: PinScopeKind, scopeVolume: String, scopePath: String, volume: String, kind: MediaKind, id: Long, dateAdded: Long): Int
+
+    @Query("SELECT * FROM media_pin WHERE scopeKind = :scopeKind AND scopeVolume = :scopeVolume AND scopePath = :scopePath ORDER BY sequence")
+    abstract suspend fun scopePins(scopeKind: PinScopeKind, scopeVolume: String, scopePath: String): List<MediaPinEntity>
 }

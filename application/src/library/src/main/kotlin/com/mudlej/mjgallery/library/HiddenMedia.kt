@@ -211,7 +211,7 @@ class RoomHiddenMedia internal constructor(
         val albums = dao.hiddenAlbums().map { row ->
             val cover = if (row.itemCount == 0) null else dao.hiddenAlbumRows(row.volumeName, row.relativePath, 1).firstOrNull()
             HiddenAlbum(AlbumId(row.volumeName, row.relativePath), row.itemCount, cover?.item()?.media)
-        }.sortedWith(compareBy({ defaultAlbumPin(it.album.relativePath) }, { it.album.relativePath.lowercase() },
+        }.sortedWith(compareBy({ defaultAlbumPinRank(it.album.relativePath) }, { it.album.relativePath.lowercase() },
             { it.album.relativePath }, { it.album.volumeName }))
         readHiddenItems(database).map { HiddenContent(albums, it, catalog) }
     } catch (failure: SQLiteException) {
@@ -245,13 +245,13 @@ internal inline fun <T> hiddenRead(read: () -> T): Either<TimelineReaderFailure,
 }
 
 private val hiddenOrder = compareBy<HiddenMediaItem>(
-    { it.album?.relativePath?.let(::defaultAlbumPin) ?: 3 },
+    { it.album?.relativePath?.let(::defaultAlbumPinRank) ?: 3 },
     { it.album?.relativePath?.lowercase() ?: "" },
     { it.album?.relativePath ?: "" },
     { it.album?.volumeName ?: it.media.key.volumeName },
 )
 
-internal fun defaultAlbumPin(path: String): Int {
+internal fun defaultAlbumPinRank(path: String): Int {
     val folder = path.trimEnd('/').lowercase()
     return when {
         folder == "camera" || folder.endsWith("/camera") -> 0

@@ -5,6 +5,8 @@ import com.mudlej.mjgallery.domain.media.FolderId
 import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaKind
 import com.mudlej.mjgallery.domain.media.PinScope
+import com.mudlej.mjgallery.library.db.MediaPinEntity
+import com.mudlej.mjgallery.library.db.PinScopeKind
 import com.mudlej.mjgallery.library.db.PINNED_ROWS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -119,7 +121,59 @@ class PinsTest {
             assertEquals(listOf(key(5)), strip(pins, PinScope.Timeline))
             assertEquals(emptySet<MediaKey>(), pins.pinnedAmong(listOf(key(3))))
             assertEquals(emptySet<MediaKey>(), pins.pinnedIn(directory, listOf(key(5))))
-            assertEquals(0, pins.prune())
+            assertEquals(1, pins.prune())
+        } finally { fixture.close() }
+    }
+
+    @Test fun stalePinIsReplacedAndAlbumMarkersPersist() = runBlocking {
+        val fixture = TimelineReaderRoomFixture()
+        try {
+            val row = fixture.staged(volume, MediaKind.IMAGE, 1, 1_000L, 1L).copy(relativePath = albumA)
+            val cameraRow = fixture.staged(volume, MediaKind.IMAGE, 2, 2_000L, 2L).copy(relativePath = camera)
+            fixture.publish(listOf(row, cameraRow))
+            val pins = RoomPins(fixture.database)
+            pins.pinAlbum(AlbumId(volume, albumA))
+            pins.unpinAlbum(AlbumId(volume, albumA))
+            assertTrue(summaries(fixture).getValue(camera).marked)
+            assertEquals(1, pins.pin(PinScope.Timeline, listOf(key(1))))
+            fixture.publish(listOf(row.copy(dateAdded = row.dateAdded + 1), cameraRow))
+            assertTrue(pins.pinnedAmong(listOf(key(1))).isEmpty())
+            assertEquals(1, pins.pin(PinScope.Timeline, listOf(key(1))))
+            assertEquals(setOf(key(1)), pins.pinnedIn(PinScope.Timeline, listOf(key(1))))
+        } finally { fixture.close() }
+    }
+
+    @Test fun carriedPinsAreIdempotentAndPublishedDateCanChange() = runBlocking {
+        val fixture = TimelineReaderRoomFixture()
+        try {
+            val row = fixture.staged(volume, MediaKind.IMAGE, 1, 1_000L, 1L).copy(relativePath = albumA)
+            fixture.publish(listOf(row))
+            val pins = RoomPins(fixture.database)
+            pins.pin(PinScope.Timeline, listOf(key(1)))
+            pins.pin(PinScope.Directory(volume, albumA), listOf(key(1)))
+            val source = PinMediaIdentity(key(1), row.dateAdded, albumA)
+            val destination = PinMediaIdentity(key(2), row.dateAdded + 1, albumB)
+            pins.carryMovePins(source, destination)
+            pins.carryMovePins(source, destination)
+            val published = destination.copy(dateAdded = destination.dateAdded + 1)
+            pins.updateCarriedPinDate(destination, published)
+            pins.updateCarriedPinDate(destination, published)
+            val rows = fixture.database.pinDao().mediaPinsOf(volume, MediaKind.IMAGE, 2)
+            assertEquals(2, rows.size)
+            assertTrue(rows.all { it.dateAdded == published.dateAdded })
+            assertTrue(rows.any { it.scopePath == albumB })
+            assertTrue(fixture.database.pinDao().mediaPinsOf(volume, MediaKind.IMAGE, 1).isEmpty())
+        } finally { fixture.close() }
+    }
+
+    @Test fun pruneRetainsPinsForUnprojectedItems() = runBlocking {
+        val fixture = TimelineReaderRoomFixture()
+        try {
+            fixture.database.pinDao().upsertMediaPin(MediaPinEntity(
+                PinScopeKind.TIMELINE, "", "", volume, MediaKind.IMAGE, 42, 10, 1,
+            ))
+            assertEquals(0, RoomPins(fixture.database).prune())
+            assertEquals(1, fixture.database.pinDao().mediaPinsOf(volume, MediaKind.IMAGE, 42).size)
         } finally { fixture.close() }
     }
 
@@ -154,6 +208,7 @@ class PinsTest {
             assertEquals(1, fixture.database.pinDao()
                 .moveDirectoryPins(volume, albumA, volume, albumB, volume, MediaKind.IMAGE, 1L))
 
+            fixture.publish(listOf(fixture.staged(volume, MediaKind.IMAGE, 1, 1_000L, 1L).copy(relativePath = albumB)))
             assertEquals(emptySet<MediaKey>(), pins.pinnedIn(from, listOf(key(1))))
             assertEquals(setOf(key(1)), pins.pinnedIn(to, listOf(key(1))))
         } finally { fixture.close() }

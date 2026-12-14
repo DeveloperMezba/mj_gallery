@@ -187,9 +187,9 @@ internal fun FoldersScreen(
                 is FoldersState.Redirect -> MjLoadingState(stringResource(R.string.browse_folders_loading), modifier = below)
                 FoldersState.Loading -> MjLoadingState(stringResource(R.string.browse_folders_loading), modifier = below)
                 is FoldersState.PermissionRequired -> MjPermissionState(MjPermissionScope.IMAGES_AND_VIDEOS, onRequestAccess, below)
-                is FoldersState.Empty -> MjEmptyState(stringResource(if (state.scope.isPartial)
+                is FoldersState.Empty -> if (headerBlock == null) MjEmptyState(stringResource(if (state.scope.isPartial)
                     R.string.browse_empty_selection_title else R.string.browse_folders_empty),
-                    stringResource(R.string.browse_folders_empty_message), below)
+                    stringResource(R.string.browse_folders_empty_message), below) else Unit
                 FoldersState.Unavailable -> MjErrorState(stringResource(R.string.browse_folders_unavailable), onRetry, below)
                 is FoldersState.Content -> key(state.identity.query) {
                     FolderGrid(state, items, pagingIdentity, preview, onOpenFolder, onAnchorChanged,
@@ -416,7 +416,8 @@ private fun FolderRow(
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         options = true
     }
-    MjAnchoredMenu(options, { options = false }, if (options && menu != null) menu(entry.id) else emptyList()) {
+    val menuItems = if (options && menu != null) menu(entry.id) else emptyList()
+    MjAnchoredMenu(options && menuItems.isNotEmpty(), { options = false }, menuItems) {
         CollectionRow(name, count, description, entry.cover, preview, onOpen = { onOpen(entry.id) }, folderBadge = true,
             position = position, inset = 12.dp, onLongClick = menu?.let { { showOptions() } },
             onLongClickLabel = optionsLabel)

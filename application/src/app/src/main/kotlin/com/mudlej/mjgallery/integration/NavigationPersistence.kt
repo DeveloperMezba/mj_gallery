@@ -48,6 +48,7 @@ internal fun List<AppNavKey>.folderResolutionIndex(folder: FolderId?): Int {
         ancestor >= 0 -> ancestor
         SearchKey in this -> lastIndexOf(SearchKey)
         folder == null -> 0
+        (getOrNull(1) as? FolderKey)?.fromShortcut == true -> 0
         else -> -1
     }
 }

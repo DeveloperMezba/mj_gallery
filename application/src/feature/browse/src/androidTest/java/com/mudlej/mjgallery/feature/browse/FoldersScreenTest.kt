@@ -21,6 +21,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -37,6 +39,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mudlej.mjgallery.design.MjGalleryTheme
+import com.mudlej.mjgallery.design.MjOverflowItem
 import com.mudlej.mjgallery.domain.media.FolderId
 import com.mudlej.mjgallery.domain.media.MediaAccessScope
 import com.mudlej.mjgallery.domain.media.MediaGrant
@@ -278,6 +281,41 @@ class FoldersScreenTest {
             assertEquals(bounds, compose.onNodeWithContentDescription("Folder Folder90,", substring = true).fetchSemanticsNode().boundsInRoot)
             compose.runOnIdle { assertEquals(1, opens) }
         } finally { compose.runOnUiThread { store.clear() } }
+    }
+
+    @Test fun pinnedFoldersReplaceEmptyMessage() {
+        val folder = FolderId("external_primary", "Pictures/")
+        val directory = directoryItem(1).entry as FolderEntry.Directory
+        compose.setContent {
+            val items = flowOf(PagingData.empty<FolderPagingItem>()).collectAsLazyPagingItems()
+            MjGalleryTheme {
+                FoldersScreen(folder, FoldersState.Empty(MediaAccessScope(MediaGrant.FULL, MediaGrant.FULL)),
+                    items, null, TimelinePreview { _, _, _, _, _ -> }, {}, {}, {}, {}, {}, { _, _ -> }, emptyList(),
+                    headerBlock = { PinnedFoldersSection(listOf(directory), TimelinePreview { _, _, _, _, _ -> },
+                        {}, { emptyList() }, "Pinned") })
+            }
+        }
+        compose.onNodeWithText("Pinned").assertIsDisplayed()
+        compose.onNodeWithText("No accessible folders").assertDoesNotExist()
+    }
+
+    @Test fun shortcutMenuOffersPinAndRemovalAndLargeSectionIsBounded() {
+        val first = directoryItem(1).entry as FolderEntry.Directory
+        val shortcuts = (0 until 200).map { first.copy(id = FolderId("external_primary", "Pictures/Folder$it/")) }
+        var removed: FolderId? = null
+        compose.setContent {
+            MjGalleryTheme {
+                ShortcutsSection(shortcuts, TimelinePreview { _, _, _, _, _ -> }, {}, { id ->
+                    listOf(MjOverflowItem("Pin folder") {}, MjOverflowItem("Remove from Folders shortcuts") { removed = id })
+                })
+            }
+        }
+        compose.onNodeWithContentDescription("Folder Folder0,", substring = true).performTouchInput { longClick() }
+        compose.onNodeWithText("Pin folder").assertIsDisplayed()
+        compose.onNodeWithText("Remove from Folders shortcuts").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(shortcuts.first().id, removed) }
+        compose.onNodeWithText("Show all").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Folder Folder199,", substring = true).assertDoesNotExist()
     }
 
     private fun show(language: String, fontScale: Float) {

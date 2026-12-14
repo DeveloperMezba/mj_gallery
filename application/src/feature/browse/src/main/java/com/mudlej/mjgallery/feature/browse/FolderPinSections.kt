@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -12,6 +15,13 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -49,19 +59,66 @@ internal fun folderPinMenu(folder: FolderId, pins: FolderPinViewModel): List<MjO
     )
 }
 
+private const val FOLDER_SECTION_LIMIT = 5
+
 @Composable
 internal fun ShortcutsSection(
     shortcuts: List<FolderEntry.Directory>,
     preview: TimelinePreview,
     onOpen: (FolderId) -> Unit,
-    onRemove: (FolderId) -> Unit,
+    menu: @Composable (FolderId) -> List<MjOverflowItem>,
 ) {
+    FolderSection(shortcuts, preview, onOpen, menu, stringResource(R.string.browse_shortcuts), shortcut = true)
+}
+
+@Composable
+internal fun PinnedFoldersSection(
+    folders: List<FolderEntry.Directory>,
+    preview: TimelinePreview,
+    onOpen: (FolderId) -> Unit,
+    menu: @Composable (FolderId) -> List<MjOverflowItem>,
+    title: String? = null,
+) {
+    FolderSection(folders, preview, onOpen, menu, title, shortcut = false)
+}
+
+@Composable
+private fun FolderSection(
+    folders: List<FolderEntry.Directory>,
+    preview: TimelinePreview,
+    onOpen: (FolderId) -> Unit,
+    menu: @Composable (FolderId) -> List<MjOverflowItem>,
+    title: String?,
+    shortcut: Boolean,
+) {
+    var showAll by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
-        PinSectionTitle(stringResource(R.string.browse_shortcuts))
-        shortcuts.forEachIndexed { index, entry ->
-            ShortcutRow(entry, groupPosition(index, shortcuts.size), preview, onOpen, onRemove)
+        if (title != null) {
+            if (shortcut) PinSectionTitle(title) else PinnedFolderTitle(title)
         }
-        Spacer(Modifier.height(12.dp))
+        val shown = folders.take(FOLDER_SECTION_LIMIT)
+        shown.forEachIndexed { index, entry ->
+            FolderPinRow(entry, groupPosition(index, shown.size), preview, onOpen, menu, shortcut)
+        }
+        if (folders.size > FOLDER_SECTION_LIMIT) {
+            TextButton(onClick = { showAll = true }, modifier = Modifier.padding(horizontal = 16.dp)) {
+                Text(stringResource(R.string.browse_folder_show_all))
+            }
+        }
+        Spacer(Modifier.height(if (shortcut) 12.dp else 8.dp))
+    }
+    if (showAll && folders.isNotEmpty()) {
+        AlertDialog(onDismissRequest = { showAll = false }, title = { if (title != null) Text(title) },
+            text = {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
+                    itemsIndexed(folders, key = { _, entry -> entry.id.stableKey }) { index, entry ->
+                        FolderPinRow(entry, groupPosition(index, folders.size), preview,
+                            { showAll = false; onOpen(it) }, menu, shortcut)
+                    }
+                }
+            }, confirmButton = {
+                TextButton(onClick = { showAll = false }) { Text(stringResource(R.string.browse_folder_close)) }
+            })
     }
 }
 
@@ -73,12 +130,23 @@ internal fun PinSectionTitle(title: String) {
 }
 
 @Composable
-private fun ShortcutRow(
+private fun PinnedFolderTitle(title: String) {
+    Row(Modifier.fillMaxWidth().heightIn(min = TIMELINE_DAY_HEADER_HEIGHT)
+        .padding(horizontal = TIMELINE_DAY_HEADER_INSET + TIMELINE_GRID_HORIZONTAL_PADDING_DP.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = timelineDayHeaderStyle(), modifier = Modifier.semantics { heading() })
+        Icon(Icons.Rounded.PushPin, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+private fun FolderPinRow(
     entry: FolderEntry.Directory,
     position: GroupPosition,
     preview: TimelinePreview,
     onOpen: (FolderId) -> Unit,
-    onRemove: (FolderId) -> Unit,
+    menu: @Composable (FolderId) -> List<MjOverflowItem>,
+    shortcut: Boolean,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val name = BidiFormatter.getInstance(locale).unicodeWrap(entry.id.name)
@@ -88,60 +156,12 @@ private fun ShortcutRow(
     val description = stringResource(R.string.browse_folder_description, name, count, context)
     val haptics = LocalHapticFeedback.current
     val optionsLabel = stringResource(R.string.browse_folder_options)
-    var options by remember { mutableStateOf(false) }
-    val showOptions = {
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        options = true
-    }
-    MjAnchoredMenu(options, { options = false }, listOf(
-        MjOverflowItem(stringResource(R.string.browse_remove_shortcut)) { onRemove(entry.id) },
-    )) {
+    var options by remember(entry.id) { mutableStateOf(false) }
+    val items = if (options) menu(entry.id) else emptyList()
+    MjAnchoredMenu(options && items.isNotEmpty(), { options = false }, items) {
         CollectionRow(name, count, description, entry.cover, preview, onOpen = { onOpen(entry.id) },
-            path = context, folderBadge = true, position = position, inset = 16.dp, onLongClick = showOptions,
-            onLongClickLabel = optionsLabel)
-    }
-}
-
-@Composable
-internal fun PinnedFoldersSection(
-    folders: List<FolderEntry.Directory>,
-    preview: TimelinePreview,
-    onOpen: (FolderId) -> Unit,
-    menu: @Composable (FolderId) -> List<MjOverflowItem>,
-    title: String? = null,
-) {
-    Column(Modifier.fillMaxWidth()) {
-        if (title != null) PinSectionTitle(title)
-        folders.forEachIndexed { index, entry ->
-            PinnedFolderRow(entry, groupPosition(index, folders.size), preview, onOpen, menu)
-        }
-        Spacer(Modifier.height(8.dp))
-    }
-}
-
-@Composable
-private fun PinnedFolderRow(
-    entry: FolderEntry.Directory,
-    position: GroupPosition,
-    preview: TimelinePreview,
-    onOpen: (FolderId) -> Unit,
-    menu: @Composable (FolderId) -> List<MjOverflowItem>,
-) {
-    val locale = LocalConfiguration.current.locales[0]
-    val name = BidiFormatter.getInstance(locale).unicodeWrap(entry.id.name)
-    val count = pluralStringResource(R.plurals.browse_album_item_count, entry.itemCount,
-        NumberFormat.getIntegerInstance(locale).format(entry.itemCount))
-    val description = stringResource(R.string.browse_folder_description, name, count, folderContext(entry.id))
-    val haptics = LocalHapticFeedback.current
-    val optionsLabel = stringResource(R.string.browse_folder_options)
-    var options by remember { mutableStateOf(false) }
-    val showOptions = {
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        options = true
-    }
-    MjAnchoredMenu(options, { options = false }, if (options) menu(entry.id) else emptyList()) {
-        CollectionRow(name, count, description, entry.cover, preview, onOpen = { onOpen(entry.id) },
-            folderBadge = true, position = position, inset = 16.dp, onLongClick = showOptions,
-            onLongClickLabel = optionsLabel, marked = true)
+            path = context.takeIf { shortcut }, folderBadge = true, position = position, inset = 16.dp,
+            onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); options = true },
+            onLongClickLabel = optionsLabel, marked = !shortcut)
     }
 }

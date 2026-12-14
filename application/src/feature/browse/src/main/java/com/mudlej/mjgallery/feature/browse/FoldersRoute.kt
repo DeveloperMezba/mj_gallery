@@ -42,6 +42,8 @@ import com.mudlej.mjgallery.domain.media.FolderId
 import com.mudlej.mjgallery.library.FolderQuery
 import com.mudlej.mjgallery.library.MediaAccessKind
 import com.mudlej.mjgallery.library.permissionsForMediaAccessRequest
+import com.mudlej.mjgallery.media.PreviewPrefetchLifecycle
+import com.mudlej.mjgallery.library.MediaSelectionScope
 import com.mudlej.mjgallery.media.PreviewRenderer
 import com.mudlej.mjgallery.media.PreviewRequest
 import com.mudlej.mjgallery.preferences.AppPreferences
@@ -64,7 +66,7 @@ fun FoldersRoute(
     initialPreferences: AppPreferences,
     preferenceStore: PreferenceStore,
     previewRenderer: PreviewRenderer,
-    previewPrefetchLifecycle: com.mudlej.mjgallery.media.PreviewPrefetchLifecycle,
+    previewPrefetchLifecycle: PreviewPrefetchLifecycle,
     onOpenFolder: (FolderId) -> Unit,
     onOpenShortcut: (FolderId) -> Unit = onOpenFolder,
     onBack: () -> Unit,
@@ -76,10 +78,10 @@ fun FoldersRoute(
     onViewerReturnPlaced: (ViewerReturnReceipt) -> Unit = {},
     visible: Boolean = true,
     onSelectionChanged: (Boolean) -> Unit = {},
-    onShare: (List<com.mudlej.mjgallery.domain.media.MediaTile>) -> Unit = {},
-    onTrash: (List<com.mudlej.mjgallery.domain.media.MediaTile>) -> Unit = {},
+    onShare: (List<MediaTile>) -> Unit = {},
+    onTrash: (List<MediaTile>) -> Unit = {},
     onTransfer: MediaTransferAction? = null,
-    onDetails: ((com.mudlej.mjgallery.domain.media.MediaTile) -> Unit)? = null,
+    onDetails: ((MediaTile) -> Unit)? = null,
     onHide: MediaHideAction? = null,
     additionalActions: @Composable () -> Unit = {},
     retainEmpty: Boolean = false,
@@ -136,7 +138,7 @@ fun FoldersRoute(
     val selection = rememberMediaSelection(hiltViewModelFactory, visible, onSelectionChanged)
     val selectionState by selection.state.collectAsStateWithLifecycle()
     val preview = rememberSelectableMediaPreview(previewRenderer, selection,
-        com.mudlej.mjgallery.library.MediaSelectionScope.Folder(folder), onOpenMedia?.let { open ->
+        MediaSelectionScope.Folder(folder), onOpenMedia?.let { open ->
             { tile -> open(MediaViewingRequest(MediaCollection(MediaCollectionMembership.Folder(
                 FolderId(tile.key.volumeName, folder?.relativePath.orEmpty())), sort.direction, sort.field), tile)) }
         })
@@ -160,25 +162,26 @@ fun FoldersRoute(
         .collectAsStateWithLifecycle()
     val stripReturnKey = pinnedReturnKey(viewerReturn, stripScope)
     val stripPreview = rememberSelectableMediaPreview(previewRenderer, selection,
-        com.mudlej.mjgallery.library.MediaSelectionScope.Folder(folder), onOpenMedia?.let { open ->
+        MediaSelectionScope.Folder(folder), onOpenMedia?.let { open ->
             { tile -> stripScope?.let { open(MediaViewingRequest(MediaCollection(MediaCollectionMembership.Pinned(it)), tile)) } }
         })
     val selectionPins: SelectionPinViewModel = viewModel(factory = hiltViewModelFactory)
     val selectedKeys = selectionState.items.keys
-    val allPinned by remember(stripScope, selectedKeys) {
-        if (stripScope == null || selectedKeys.isEmpty()) flowOf(false) else selectionPins.allPinned(stripScope, selectedKeys.toSet())
-    }.collectAsStateWithLifecycle(false)
+    val pinLookup by remember(stripScope, selectedKeys) {
+        if (stripScope == null || selectedKeys.isEmpty()) flowOf(SelectionPinLookup.Pending)
+        else selectionPins.lookup(stripScope, selectedKeys.toSet())
+    }.collectAsStateWithLifecycle(SelectionPinLookup.Pending)
     val selectionPin = stripScope?.takeIf { selectedKeys.isNotEmpty() }?.let { scope ->
-        SelectionPin(allPinned) { selectionPins.setPinned(scope, selectedKeys.toList(), !allPinned); selection.clear() }
+        SelectionPin(pinLookup) { selectionPins.setPinned(scope, selectedKeys.toList(), pinLookup == SelectionPinLookup.Mixed); selection.clear() }
     }
     val folderMenu: @Composable (FolderId) -> List<MjOverflowItem> = { folderPinMenu(it, folderPins) }
     val headerBlock: (@Composable () -> Unit)? =
         if (shortcuts.isEmpty() && pinnedFolders.isEmpty() && pinnedItems.isEmpty()) null else {
             {
                 Column {
-                    if (folder == null && shortcuts.isNotEmpty()) ShortcutsSection(shortcuts, preview, onOpenShortcut) { folderPins.setShortcut(it, false) }
+                    if (folder == null && shortcuts.isNotEmpty()) ShortcutsSection(shortcuts, preview, onOpenShortcut, folderMenu)
                     if (pinnedFolders.isNotEmpty()) PinnedFoldersSection(pinnedFolders, preview, onOpenFolder, folderMenu,
-                        if (folder == null) stringResource(R.string.browse_pinned) else null)
+                        if (folder == null || pinnedItems.isEmpty()) stringResource(R.string.browse_pinned) else null)
                     if (pinnedItems.isNotEmpty()) PinnedStrip(pinnedItems, stripPreview, stripReturnKey ?: returnedKey)
                 }
             }

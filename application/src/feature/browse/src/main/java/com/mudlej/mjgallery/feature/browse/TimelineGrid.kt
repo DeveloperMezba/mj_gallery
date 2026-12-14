@@ -326,19 +326,19 @@ internal fun TimelineGrid(
         }
         LaunchedEffect(fullGeometry, localLayout, content.generationIdentity, content.contentOutdated) {
             if (fullGeometry == null || content.contentOutdated) return@LaunchedEffect
+            val loaded = localLayout.loadedOrdinals()
             snapshotFlow {
                 var lowest = Int.MAX_VALUE
-                var highest = Int.MIN_VALUE
-                var missing = false
+                var highestLine = -1
                 gridState.layoutInfo.visibleItemsInfo.forEach {
                     if (it.index < navigation.lineCount && !navigation.isHeader(it.index)) {
-                        val ordinal = navigation.ordinalAtLine(it.index)
-                        lowest = minOf(lowest, ordinal)
-                        highest = maxOf(highest, ordinal)
-                        if (!missing && localLayout.mediaSlot(ordinal) == null) missing = true
+                        lowest = minOf(lowest, navigation.ordinalAtLine(it.index))
+                        highestLine = maxOf(highestLine, it.index)
                     }
                 }
-                if (missing) lowest + (highest - lowest) / 2 else null
+                if (highestLine < 0) null else timelineViewportDemand(lowest, navigation.lastOrdinalAtLine(highestLine), loaded) {
+                    items.loadState.let { it.refresh is LoadState.Error || it.append is LoadState.Error || it.prepend is LoadState.Error }
+                }
             }.distinctUntilChanged().filterNotNull().collect { ordinal ->
                 currentCallbacks.onViewportDemand(ordinal, content.generationIdentity, content.presentationRevision)
             }

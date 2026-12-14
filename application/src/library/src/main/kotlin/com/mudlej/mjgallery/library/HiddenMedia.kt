@@ -5,6 +5,7 @@ import androidx.room.withTransaction
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
+import com.mudlej.mjgallery.diagnostics.DiagnosticSink
 import com.mudlej.mjgallery.domain.media.AlbumId
 import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaKind
@@ -56,15 +57,16 @@ interface HiddenMedia {
 class RoomHiddenMedia internal constructor(
     private val database: LibraryDatabase,
     private val bulkThreshold: Int? = null,
+    private val diagnostics: DiagnosticSink = IGNORED_DIAGNOSTICS,
     private val changed: suspend () -> Unit,
 ) : HiddenMedia {
-    @Inject constructor(database: LibraryDatabase, coordinator: dagger.Lazy<LibraryCoordinator>) :
-        this(database, changed = { coordinator.get().republish() })
+    @Inject constructor(database: LibraryDatabase, coordinator: dagger.Lazy<LibraryCoordinator>, diagnostics: DiagnosticSink = IGNORED_DIAGNOSTICS) :
+        this(database, diagnostics = diagnostics, changed = { coordinator.get().republish() })
 
     private val dao get() = database.hiddenDao()
 
     private suspend fun refresh() {
-        try { changed() } catch (_: SQLiteException) { }
+        try { changed() } catch (_: SQLiteException) { diagnostics.recordStorageFailure() }
     }
 
     override suspend fun hide(keys: Collection<MediaKey>): Int = hideKeys(keys, null)

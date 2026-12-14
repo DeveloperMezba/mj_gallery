@@ -181,9 +181,14 @@ class HiddenAlbumTest {
     @Test fun aHideStillReportsWhatItChangedWhenTheRefreshAfterItFails(): Unit = runBlocking {
         val library = Library(Int.MAX_VALUE)
         try {
-            val failing = RoomHiddenMedia(library.database, Int.MAX_VALUE) { throw android.database.sqlite.SQLiteException("busy") }
+            val recorded = mutableListOf<com.mudlej.mjgallery.diagnostics.DiagnosticEvent>()
+            val sink = object : com.mudlej.mjgallery.diagnostics.DiagnosticSink {
+                override fun record(event: com.mudlej.mjgallery.diagnostics.DiagnosticEvent) { recorded += event }
+            }
+            val failing = RoomHiddenMedia(library.database, Int.MAX_VALUE, sink) { throw android.database.sqlite.SQLiteException("busy") }
             assertEquals(listOf(key(primary, 2)), failing.hideChanged(listOf(key(primary, 2))))
             assertTrue(failing.hideAlbumChanged(album))
+            assertEquals(2, recorded.size)
         } finally { library.close() }
     }
 

@@ -121,6 +121,7 @@ internal data class ProcessExitDiagnosticEvent(
         ProcessExitCategory.ANR,
         ProcessExitCategory.SIGNAL,
         ProcessExitCategory.DEPENDENCY_DIED,
+        ProcessExitCategory.STARTUP_FAILURE,
         -> DiagnosticSeverity.ERROR
     }
     override val operationId: OperationId? = null
@@ -215,6 +216,7 @@ internal sealed interface SanitizedDiagnosticEvent {
             ProcessExitCategory.ANR,
             ProcessExitCategory.SIGNAL,
             ProcessExitCategory.DEPENDENCY_DIED,
+            ProcessExitCategory.STARTUP_FAILURE,
             -> DiagnosticSeverity.ERROR
         }
         override val operationId: OperationId? = null

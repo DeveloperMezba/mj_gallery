@@ -151,6 +151,30 @@ class DiagnosticShardStoreTest {
     }
 
     @Test
+    fun `new exit categories round trip through the shard store`() {
+        val root = directory.resolve("new-exit-categories").toFile().apply { mkdirs() }
+        val metadata = metadata()
+        val store = DiagnosticShardStore(root)
+        val categories = listOf(
+            ProcessExitCategory.DEPENDENCY_DIED,
+            ProcessExitCategory.STARTUP_FAILURE,
+            ProcessExitCategory.OTHER,
+        )
+        val records = categories.mapIndexed { index, category ->
+            processExitRecord(
+                ByteArray(DiagnosticMetadata.EXIT_FINGERPRINT_BYTES) { (index + 1).toByte() },
+                category,
+                (index + 1).toLong(),
+            )
+        }
+
+        assertEquals(3, store.append(metadata, records).persistedRecordCount)
+
+        val snapshot = store.snapshot(metadata)
+        assertEquals(categories.toSet(), snapshot.processExitRecords.map { it.category }.toSet())
+    }
+
+    @Test
     fun `clear deletion preserves every shard in replacement epoch`() {
         val root = directory.resolve("selective-clear").toFile().apply { mkdirs() }
         val oldMetadata = metadata()

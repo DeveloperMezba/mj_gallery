@@ -69,6 +69,7 @@
     <string name="settings_exit_app_update">App update</string>
     <string name="settings_exit_user_requested">Closed by you</string>
     <string name="settings_exit_dependency_died">A system service it used stopped</string>
+    <string name="settings_exit_startup_failure">Couldn\'t start</string>
     <string name="settings_exit_other">Closed by Android</string>
     <string name="settings_export_title">Review the report</string>
     <string name="settings_export_explanation">Check what the report contains. Nothing is shared until you create it and then tap Share.</string>

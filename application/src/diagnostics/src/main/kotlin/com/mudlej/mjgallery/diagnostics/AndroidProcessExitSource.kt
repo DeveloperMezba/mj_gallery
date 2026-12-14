@@ -230,6 +230,7 @@ internal class AndroidProcessExitSource internal constructor(
         ProcessExitCategory.USER_REQUESTED -> 9
         ProcessExitCategory.DEPENDENCY_DIED -> 10
         ProcessExitCategory.OTHER -> 11
+        ProcessExitCategory.STARTUP_FAILURE -> 12
     }
 
     private fun importanceWire(importance: ProcessImportance): Int = when (importance) {
@@ -277,6 +278,7 @@ internal class AndroidProcessExitSource internal constructor(
         ApplicationExitInfo.REASON_USER_STOPPED,
         -> ProcessExitCategory.USER_REQUESTED
         ApplicationExitInfo.REASON_DEPENDENCY_DIED -> ProcessExitCategory.DEPENDENCY_DIED
+        ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> ProcessExitCategory.STARTUP_FAILURE
         else -> ProcessExitCategory.OTHER
     }
 

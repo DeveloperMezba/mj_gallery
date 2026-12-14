@@ -219,14 +219,17 @@ class RoomPins @Inject constructor(
         val rows = dao.mediaPinsOf(key.volumeName, key.kind, key.mediaStoreId)
             .filter { it.dateAdded == source.dateAdded && (it.scopeKind == PinScopeKind.TIMELINE ||
                 (it.scopeVolume == key.volumeName && it.scopePath == source.relativePath)) }
+        val existing = if (rows.isEmpty()) emptySet() else dao.mediaPinsOf(target.volumeName, target.kind, target.mediaStoreId)
+            .filter { it.dateAdded == destination.dateAdded && it !in rows }.map { Triple(it.scopeKind, it.scopeVolume, it.scopePath) }.toSet()
         rows.forEach { row ->
             dao.deleteExactPin(row.scopeKind, row.scopeVolume, row.scopePath, row.volumeName, row.kind, row.mediaStoreId, row.dateAdded)
-            dao.upsertMediaPin(row.copy(
+            val carried = row.copy(
                 scopeVolume = if (row.scopeKind == PinScopeKind.DIRECTORY) target.volumeName else row.scopeVolume,
                 scopePath = if (row.scopeKind == PinScopeKind.DIRECTORY) destination.relativePath else row.scopePath,
                 volumeName = target.volumeName, kind = target.kind, mediaStoreId = target.mediaStoreId,
                 dateAdded = destination.dateAdded,
-            ))
+            )
+            if (Triple(carried.scopeKind, carried.scopeVolume, carried.scopePath) !in existing) dao.upsertMediaPin(carried)
         }
     }
 

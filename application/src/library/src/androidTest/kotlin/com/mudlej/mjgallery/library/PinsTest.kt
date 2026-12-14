@@ -215,6 +215,23 @@ class PinsTest {
         } finally { fixture.close() }
     }
 
+    @Test fun carryingOntoAnItemAlreadyPinnedKeepsItsNewerPinAndAMoveKeepsItsOwnTimelinePin() = runBlocking {
+        val fixture = TimelineReaderRoomFixture()
+        try {
+            fixture.publish((1L..3L).map { fixture.staged(volume, MediaKind.IMAGE, it, it * 1_000L, it).copy(relativePath = albumA) })
+            val pins = RoomPins(fixture.database)
+            pins.pin(PinScope.Timeline, listOf(key(1)))
+            pins.pin(PinScope.Timeline, listOf(key(3)))
+            pins.pin(PinScope.Timeline, listOf(key(2)))
+
+            pins.carryConvertPins(PinMediaIdentity(key(1), 1L, albumA), PinMediaIdentity(key(2), 2L, albumA))
+            assertEquals(listOf(key(3), key(2)), strip(pins, PinScope.Timeline))
+
+            pins.carryMovePins(PinMediaIdentity(key(3), 3L, albumA), PinMediaIdentity(key(3), 3L, albumB))
+            assertEquals(listOf(key(3), key(2)), strip(pins, PinScope.Timeline))
+        } finally { fixture.close() }
+    }
+
     @Test fun directoryPinnedTracksAlbumsFoldersAndShortcuts() = runBlocking {
         val fixture = TimelineReaderRoomFixture()
         try {

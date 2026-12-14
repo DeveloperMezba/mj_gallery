@@ -95,6 +95,31 @@ class PinnedViewerReaderTest {
         } finally { fixture.close() }
     }
 
+    @Test fun anAnchorHiddenAndUnpinnedIsReportedGoneInsteadOfUnpinned() = runBlocking {
+        val fixture = TimelineReaderRoomFixture()
+        try {
+            fixture.publish((1L..6L).map { fixture.staged(volume, MediaKind.IMAGE, it, it * 1_000L, it) })
+            val pins = RoomPins(fixture.database)
+            pins.pin(PinScope.Timeline, (1L..6L).map(::key))
+            RoomHiddenMedia(fixture.database) {}.hide(listOf(key(3)))
+            pins.unpin(PinScope.Timeline, listOf(key(3)))
+            val reader = RoomViewerReader(fixture.database)
+
+            val window = window(reader, pinned, 3, fallbacks = listOf(4L, 2L))
+
+            assertTrue(window.anchorMember)
+            assertNull(window.current)
+            assertEquals(listOf(key(1), key(2)), window.before.map { it.key })
+            assertEquals(listOf(key(4), key(5), key(6)), window.after.map { it.key })
+            assertEquals(2, window.ordinal)
+            assertEquals(5, window.count)
+
+            val bare = window(reader, pinned, 3)
+            assertTrue(bare.anchorMember)
+            assertNull(bare.current)
+        } finally { fixture.close() }
+    }
+
     @Test fun aDirectoryScopeReadsOnlyItsOwnPinsInItsOwnFolder() = runBlocking {
         val fixture = TimelineReaderRoomFixture()
         try {

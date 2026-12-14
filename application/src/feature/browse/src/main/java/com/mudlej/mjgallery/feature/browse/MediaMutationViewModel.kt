@@ -45,6 +45,8 @@ internal sealed interface MediaMutationState {
     data class Operation(val operation: MutationOperation) : MediaMutationState
 }
 
+data class MutationChangedItems(val operation: OperationId, val keys: List<MediaKey>)
+
 @HiltViewModel
 class MediaMutationViewModel @Inject constructor(
     private val coordinator: MutationCoordinator,
@@ -59,6 +61,9 @@ class MediaMutationViewModel @Inject constructor(
     internal val pending = coordinator.pending().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private val mutableConsent = MutableStateFlow<MutationConsent?>(null)
     internal val consent = mutableConsent.asStateFlow()
+    private val mutableUnpin = MutableStateFlow<MutationChangedItems?>(null)
+    val unpinRequest = mutableUnpin.asStateFlow()
+    private var unpinNext = false
     private var work: Job? = null
     private var observing: Job? = null
     private var sequence = 0L
@@ -74,9 +79,10 @@ class MediaMutationViewModel @Inject constructor(
         savedState.get<String>(OPERATION)?.let { OperationId.create(it).getOrNull() }?.let { observe(it, false) }
     }
 
-    fun review(action: MutationAction, items: List<MediaTile>) {
+    fun review(action: MutationAction, items: List<MediaTile>, unpinChanged: Boolean = false) {
         if (state.value != MediaMutationState.Idle || completion.value != null || items.isEmpty()) return
         knownNames = items.associate { it.key to it.displayName }
+        unpinNext = unpinChanged
         prepare(action, items.map { it.key }.distinct())
     }
 
@@ -115,12 +121,16 @@ class MediaMutationViewModel @Inject constructor(
         }
         mutableState.value = MediaMutationState.Checking(current.review.action)
         val request = sequence
+        val unpin = unpinNext
         viewModelScope.launch {
             when (val result = coordinator.accept(current.review)) {
                 is Either.Left -> if (sequence == request) mutableState.value = MediaMutationState.Failure(
                     current.review.action, current.review.items.map { it.key }, result.value,
                 )
-                is Either.Right -> if (sequence == request) observe(result.value, true) else coordinator.cancel(result.value)
+                is Either.Right -> if (sequence == request) {
+                    if (unpin) savedState[UNPIN_OPERATION] = result.value.value
+                    observe(result.value, true)
+                } else coordinator.cancel(result.value)
             }
         }
     }
@@ -132,6 +142,7 @@ class MediaMutationViewModel @Inject constructor(
         observing = viewModelScope.launch {
             coordinator.observe(id).collect { operation ->
                 if (operation != null) {
+                    offerUnpin(operation)
                     if (operation.terminal && operation.items.isNotEmpty() && operation.changed == operation.items.size) {
                         mutableCompletion.value = operation
                         mutableState.value = MediaMutationState.Idle
@@ -141,6 +152,20 @@ class MediaMutationViewModel @Inject constructor(
         }
     }
 
+    private fun offerUnpin(operation: MutationOperation) {
+        if (!operation.terminal || savedState.get<String>(UNPIN_OPERATION) != operation.id.value) return
+        if (mutableUnpin.value?.operation == operation.id) return
+        val changed = operation.items.filter { it.status == MutationItemStatus.CHANGED }.map { it.key }
+        if (changed.isEmpty()) savedState.remove<String>(UNPIN_OPERATION)
+        else mutableUnpin.value = MutationChangedItems(operation.id, changed)
+    }
+
+    fun unpinHandled(id: OperationId) {
+        if (mutableUnpin.value?.operation != id) return
+        savedState.remove<String>(UNPIN_OPERATION)
+        mutableUnpin.value = null
+    }
+
     internal fun completionHandled(id: OperationId) {
         if (completion.value?.id != id) return
         observing?.cancel()
@@ -148,6 +173,7 @@ class MediaMutationViewModel @Inject constructor(
         allowConsent = false
         savedState.remove<String>(OPERATION)
         mutableCompletion.value = null
+        unpinNext = false
         viewModelScope.launch { coordinator.acknowledge(id) }
     }
 
@@ -212,7 +238,10 @@ class MediaMutationViewModel @Inject constructor(
     internal fun retryObservation() = coordinator.retryObservation()
 
     internal fun showHistory() { if (state.value == MediaMutationState.Idle) mutableState.value = MediaMutationState.History }
-    internal fun showOperation(operation: MutationOperation) { observe(operation.id, false) }
+    internal fun showOperation(operation: MutationOperation) {
+        unpinNext = false
+        observe(operation.id, false)
+    }
 
     internal fun retry() {
         when (val current = state.value) {
@@ -242,6 +271,7 @@ class MediaMutationViewModel @Inject constructor(
         observing?.cancel()
         observing = null
         allowConsent = false
+        unpinNext = false
         mutableConsent.value = null
         dispatchReceipt?.complete(false)
         val operation = (state.value as? MediaMutationState.Operation)?.operation
@@ -249,6 +279,7 @@ class MediaMutationViewModel @Inject constructor(
             if (operation.terminal) coordinator.acknowledge(operation.id) else coordinator.cancel(operation.id)
         }
         savedState.remove<String>(OPERATION)
+        if (mutableUnpin.value == null) savedState.remove<String>(UNPIN_OPERATION)
         mutableState.value = MediaMutationState.Idle
     }
 
@@ -266,6 +297,7 @@ class MediaMutationViewModel @Inject constructor(
 
     private companion object {
         const val OPERATION = "mutation.operation"
+        const val UNPIN_OPERATION = "mutation.unpin.operation"
         const val LAUNCH_OPERATION = "mutation.launch.operation"
         const val LAUNCH_BATCH = "mutation.launch.batch"
         const val LAUNCH_TOKEN = "mutation.launch.token"

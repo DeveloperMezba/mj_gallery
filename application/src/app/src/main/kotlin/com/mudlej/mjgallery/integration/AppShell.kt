@@ -399,18 +399,22 @@ internal fun AppShell(
                 onShare = { items -> sharing.review(items, hiddenAccess.unlocked.takeIf { it.value }) },
                 onMutation = { action, items ->
                     if (action != com.mudlej.mjgallery.library.MutationAction.TRASH) mutations.review(action, items)
-                    else pinGuard.items(com.mudlej.mjgallery.domain.media.PinnedChange.TRASH, items.map { it.key }) { mutations.review(action, items) }
+                    else pinGuard.items(items.map { it.key }) { removal -> mutations.review(action, items, unpinChanged = removal != null) }
                 },
                 onTransfer = { kind, items, accepted -> transfers.model.begin(kind, items) { accepted() } },
-                onHide = { items, done -> pinGuard.items(com.mudlej.mjgallery.domain.media.PinnedChange.HIDE, items.map { it.key }) { hiding.hide(items, done) } },
-                onHideAlbum = { album -> pinGuard.directory(com.mudlej.mjgallery.domain.media.PinnedChange.HIDE, album) { hiding.hideAlbum(album) } },
+                onHide = { items, done -> pinGuard.items(items.map { it.key }) { removal ->
+                    hiding.hide(items) { done(); removal?.let(pinGuard::removePins) }
+                } },
+                onHideAlbum = { album -> pinGuard.album(album) { removal ->
+                    hiding.hideAlbum(album) { removal?.let(pinGuard::removePins) }
+                } },
                 onDetails = details::show,
-                onLock = shareLocking?.let { locking -> { lock -> pinGuard.lock(lock) {
+                onLock = shareLocking?.let { locking -> { lock ->
                     scope.launch {
                         val refused = locking.lock(lock)
                         if (refused == null) activity.openLocked() else snackbar.show(activity.getString(refused), MessageLength.MEDIUM)
                     }
-                } } },
+                } },
                 proposedFolder = transfers.operation?.browsing,
                 newFolderAction = { parent ->
                     if (transfers.operation?.phase == com.mudlej.mjgallery.library.TransferPhase.PICKING) {
@@ -492,7 +496,8 @@ internal fun AppShell(
         viewer.opening()
         com.mudlej.mjgallery.feature.browse.MediaShareDialogs(sharing)
         com.mudlej.mjgallery.feature.browse.MediaDetailsSheet(details)
-        com.mudlej.mjgallery.feature.browse.PinGuardDialog(pinGuard)
+        com.mudlej.mjgallery.feature.browse.PinGuardDialog(pinGuard, snackbar)
+        com.mudlej.mjgallery.feature.browse.UnpinAfterTrash(pinGuard, mutations)
         com.mudlej.mjgallery.feature.browse.MediaMutationDialogs(mutations, previewRenderer)
         com.mudlej.mjgallery.feature.browse.MediaTransferFeedback(transfers.model, snackbar = snackbar)
         com.mudlej.mjgallery.feature.browse.DateCorrectionsPrompt(dateCorrections, correctionsSnackbar)

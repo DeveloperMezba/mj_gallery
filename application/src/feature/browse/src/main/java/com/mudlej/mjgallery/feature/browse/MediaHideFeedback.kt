@@ -87,7 +87,7 @@ class MediaHideViewModel @Inject constructor(
         }
     }
 
-    fun hideAlbum(album: AlbumId) {
+    fun hideAlbum(album: AlbumId, onHidden: () -> Unit = {}) {
         viewModelScope.launch {
             mutableWorking.value = true
             try {
@@ -98,6 +98,7 @@ class MediaHideViewModel @Inject constructor(
             } finally {
                 mutableWorking.value = false
             }
+            onHidden()
             hiddenAlbums.trySend(Unit)
         }
     }

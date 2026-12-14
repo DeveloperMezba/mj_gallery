@@ -1,11 +1,13 @@
 package com.mudlej.mjgallery.feature.browse
 
-import kotlinx.coroutines.CancellationException
+import android.database.sqlite.SQLiteException
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -17,159 +19,199 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mudlej.mjgallery.design.MessageLength
+import com.mudlej.mjgallery.design.show
 import com.mudlej.mjgallery.domain.media.AlbumId
+import com.mudlej.mjgallery.domain.media.FolderId
 import com.mudlej.mjgallery.domain.media.MediaKey
-import com.mudlej.mjgallery.domain.media.PinnedChange
-import com.mudlej.mjgallery.domain.media.ShareLock
 import com.mudlej.mjgallery.library.Pins
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.NumberFormat
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-data class PinGuardAsk(val change: PinnedChange, val count: Int, val directory: Boolean)
+sealed interface PinRemoval {
+    data class Items(val keys: List<MediaKey>) : PinRemoval
+    data class Directory(val album: AlbumId) : PinRemoval
+    data class Shortcut(val folder: FolderId) : PinRemoval
+}
+
+enum class AlbumMarks { PIN, FOLDER_PIN, PIN_AND_SHORTCUT, SHORTCUT }
+
+sealed interface PinGuardAsk {
+    data class Items(val count: Int) : PinGuardAsk
+    data class Album(val marks: AlbumMarks) : PinGuardAsk
+}
+
+typealias PinGuardedAction = (removal: PinRemoval?) -> Unit
 
 @HiltViewModel
 class PinGuardViewModel @Inject constructor(private val pins: Pins) : ViewModel() {
     private val askingState = MutableStateFlow<PinGuardAsk?>(null)
     val asking: StateFlow<PinGuardAsk?> = askingState.asStateFlow()
+    private val failures = Channel<Unit>(Channel.CONFLATED)
+    internal val removalFailed: Flow<Unit> = failures.receiveAsFlow()
 
-    private var pendingItems: List<MediaKey>? = null
-    private var pendingAlbum: AlbumId? = null
-    private var pendingProceed: (() -> Unit)? = null
+    private class Pending(val removal: PinRemoval, val proceed: PinGuardedAction)
+    private var pending: Pending? = null
+    private var checking = false
 
-    fun items(change: PinnedChange, keys: List<MediaKey>, proceed: () -> Unit) {
-        viewModelScope.launch {
-            val pinned = try {
-                pins.pinnedAmong(keys)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                proceed()
-                return@launch
-            }
-            if (pinned.isEmpty()) {
-                proceed()
-                return@launch
-            }
-            pendingItems = keys
-            pendingAlbum = null
-            pendingProceed = proceed
-            askingState.value = PinGuardAsk(change, pinned.size, false)
-        }
+    fun items(keys: List<MediaKey>, proceed: PinGuardedAction) = guard(proceed) {
+        val pinned = pins.pinnedAmong(keys)
+        if (pinned.isEmpty()) null
+        else PinGuardAsk.Items(pinned.size) to PinRemoval.Items(keys.filter { it in pinned })
     }
 
-    fun directory(change: PinnedChange, album: AlbumId, proceed: () -> Unit) {
-        viewModelScope.launch {
-            val pinned = try {
-                pins.directoryPinned(album)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                proceed()
-                return@launch
-            }
-            if (!pinned) {
-                proceed()
-                return@launch
-            }
-            pendingItems = null
-            pendingAlbum = album
-            pendingProceed = proceed
-            askingState.value = PinGuardAsk(change, 1, true)
-        }
-    }
-
-    fun lock(lock: ShareLock, proceed: () -> Unit) {
-        when (lock) {
-            is ShareLock.Items -> items(PinnedChange.LOCK, lock.keys, proceed)
-            is ShareLock.Album -> directory(PinnedChange.LOCK, lock.album, proceed)
-            is ShareLock.Folder -> directory(PinnedChange.LOCK,
-                AlbumId(lock.folder.volumeName, lock.folder.relativePath), proceed)
+    fun album(album: AlbumId, proceed: PinGuardedAction) = guard(proceed) {
+        if (!pins.directoryPinned(album)) return@guard null
+        val folder = FolderId(album.volumeName, album.relativePath)
+        val shortcut = pins.hasShortcut(folder)
+        val folderPin = pins.folderPinned(folder)
+        val albumPin = if (!shortcut && !folderPin) true else pins.albumPinned(album)
+        when {
+            !albumPin && !folderPin -> PinGuardAsk.Album(AlbumMarks.SHORTCUT) to PinRemoval.Shortcut(folder)
+            shortcut -> PinGuardAsk.Album(AlbumMarks.PIN_AND_SHORTCUT) to PinRemoval.Directory(album)
+            albumPin -> PinGuardAsk.Album(AlbumMarks.PIN) to PinRemoval.Directory(album)
+            else -> PinGuardAsk.Album(AlbumMarks.FOLDER_PIN) to PinRemoval.Directory(album)
         }
     }
 
     fun keep() {
-        val proceed = pendingProceed
-        clearPending()
-        askingState.value = null
-        proceed?.invoke()
+        take()?.proceed?.invoke(null)
     }
 
     fun remove() {
-        val keys = pendingItems
-        val album = pendingAlbum
-        val proceed = pendingProceed
-        clearPending()
-        askingState.value = null
-        viewModelScope.launch {
-            try {
-                if (keys != null) pins.removeAllPins(keys) else if (album != null) pins.removeDirectoryPins(album)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-            }
-            proceed?.invoke()
-        }
+        val chosen = take() ?: return
+        chosen.proceed(chosen.removal)
     }
 
     fun dismiss() {
-        clearPending()
-        askingState.value = null
+        take()
     }
 
-    private fun clearPending() {
-        pendingItems = null
-        pendingAlbum = null
-        pendingProceed = null
+    fun removePins(removal: PinRemoval) {
+        viewModelScope.launch {
+            try {
+                withContext(NonCancellable) {
+                    when (removal) {
+                        is PinRemoval.Items -> pins.removeAllPins(removal.keys)
+                        is PinRemoval.Directory -> pins.removeDirectoryPins(removal.album)
+                        is PinRemoval.Shortcut -> pins.removeShortcut(removal.folder)
+                    }
+                }
+            } catch (_: SQLiteException) {
+                failures.trySend(Unit)
+            }
+        }
+    }
+
+    private fun guard(proceed: PinGuardedAction, lookup: suspend () -> Pair<PinGuardAsk, PinRemoval>?) {
+        if (checking || pending != null) return
+        checking = true
+        viewModelScope.launch {
+            val found = try {
+                lookup()
+            } catch (_: SQLiteException) {
+                null
+            } finally {
+                checking = false
+            }
+            if (found == null) {
+                proceed(null)
+                return@launch
+            }
+            pending = Pending(found.second, proceed)
+            askingState.value = found.first
+        }
+    }
+
+    private fun take(): Pending? {
+        val taken = pending
+        pending = null
+        askingState.value = null
+        return taken
     }
 }
 
 @Composable
-fun PinGuardDialog(model: PinGuardViewModel) {
+fun UnpinAfterTrash(model: PinGuardViewModel, mutations: MediaMutationViewModel) {
+    LaunchedEffect(model, mutations) {
+        mutations.unpinRequest.filterNotNull().collect { changed ->
+            model.removePins(PinRemoval.Items(changed.keys))
+            mutations.unpinHandled(changed.operation)
+        }
+    }
+}
+
+@Composable
+fun PinGuardDialog(model: PinGuardViewModel, snackbar: SnackbarHostState) {
+    val failed = stringResource(R.string.browse_pin_guard_remove_failed)
+    LaunchedEffect(model, snackbar, failed) { model.removalFailed.collect { snackbar.show(failed, MessageLength.MEDIUM) } }
     val ask by model.asking.collectAsState()
-    val current = ask ?: return
-    val number = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(current.count)
-    val title = when {
-        current.directory -> stringResource(R.string.browse_pin_guard_title_folder)
-        current.count > 1 -> stringResource(R.string.browse_pin_guard_title_items)
-        else -> stringResource(R.string.browse_pin_guard_title_item)
-    }
-    val message = when {
-        current.change == PinnedChange.LOCK && current.directory ->
-            stringResource(R.string.browse_pin_guard_lock_directory)
-        current.change == PinnedChange.LOCK ->
-            stringResource(R.string.browse_pin_guard_lock_items)
-        current.directory -> stringResource(R.string.browse_pin_guard_directory)
-        else -> pluralStringResource(R.plurals.browse_pin_guard_items, current.count, number)
-    }
-    val confirmLabel = if (current.change == PinnedChange.LOCK)
-        stringResource(R.string.browse_pin_guard_remove_lock)
-    else stringResource(R.string.browse_pin_guard_remove)
+    val text = pinGuardText(ask ?: return)
     AlertDialog(onDismissRequest = model::dismiss,
         modifier = Modifier.semantics { testTagsAsResourceId = true },
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = { TextButton(onClick = model::remove, modifier = Modifier.testTag("pin-guard-remove")) {
-            Text(confirmLabel)
+        title = { Text(text.title) },
+        text = { Text(text.message) },
+        confirmButton = { TextButton(onClick = model::keep, modifier = Modifier.testTag("pin-guard-keep")) {
+            Text(text.keep)
         } },
         dismissButton = {
-            if (current.change == PinnedChange.LOCK) {
+            Row {
                 TextButton(onClick = model::dismiss, modifier = Modifier.testTag("pin-guard-cancel")) {
                     Text(stringResource(R.string.browse_share_cancel))
                 }
-            } else {
-                Row {
-                    TextButton(onClick = model::dismiss, modifier = Modifier.testTag("pin-guard-cancel")) {
-                        Text(stringResource(R.string.browse_share_cancel))
-                    }
-                    TextButton(onClick = model::keep, modifier = Modifier.testTag("pin-guard-keep")) {
-                        Text(stringResource(R.string.browse_pin_guard_keep))
-                    }
+                TextButton(onClick = model::remove, modifier = Modifier.testTag("pin-guard-remove")) {
+                    Text(text.remove)
                 }
             }
         })
 }
+
+private data class PinGuardText(val title: String, val message: String, val keep: String, val remove: String)
+
+@Composable
+private fun pinGuardText(ask: PinGuardAsk): PinGuardText = when (ask) {
+    is PinGuardAsk.Items -> {
+        val number = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(ask.count)
+        PinGuardText(
+            stringResource(if (ask.count > 1) R.string.browse_pin_guard_title_items else R.string.browse_pin_guard_title_item),
+            pluralStringResource(R.plurals.browse_pin_guard_items, ask.count, number),
+            pluralStringResource(R.plurals.browse_pin_guard_keep, ask.count),
+            pluralStringResource(R.plurals.browse_pin_guard_remove, ask.count),
+        )
+    }
+    is PinGuardAsk.Album -> when (ask.marks) {
+        AlbumMarks.PIN -> albumPinText(R.string.browse_pin_guard_album)
+        AlbumMarks.FOLDER_PIN -> albumPinText(R.string.browse_pin_guard_album_folder)
+        AlbumMarks.PIN_AND_SHORTCUT -> PinGuardText(
+            stringResource(R.string.browse_pin_guard_title_album),
+            stringResource(R.string.browse_pin_guard_album_and_shortcut),
+            stringResource(R.string.browse_pin_guard_keep_both),
+            stringResource(R.string.browse_pin_guard_remove_both),
+        )
+        AlbumMarks.SHORTCUT -> PinGuardText(
+            stringResource(R.string.browse_pin_guard_title_album_shortcut),
+            stringResource(R.string.browse_pin_guard_album_shortcut),
+            stringResource(R.string.browse_pin_guard_keep_shortcut),
+            stringResource(R.string.browse_pin_guard_remove_shortcut),
+        )
+    }
+}
+
+@Composable
+private fun albumPinText(message: Int) = PinGuardText(
+    stringResource(R.string.browse_pin_guard_title_album),
+    stringResource(message),
+    pluralStringResource(R.plurals.browse_pin_guard_keep, 1),
+    pluralStringResource(R.plurals.browse_pin_guard_remove, 1),
+)

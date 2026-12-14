@@ -111,7 +111,7 @@ class ViewerActivity : AppCompatActivity() {
         lifecycleScope.launch { snackbar.show(message, if (kept) MessageLength.MEDIUM else MessageLength.SHORT) }
     }
 
-    private fun lock(item: MediaTile) = pinGuard.items(com.mudlej.mjgallery.domain.media.PinnedChange.LOCK, listOf(item.key)) {
+    private fun lock(item: MediaTile) {
         lifecycleScope.launch {
             val refused = shareLocking.lock(com.mudlej.mjgallery.domain.media.ShareLock.Items(listOf(item.key)))
             if (refused == null) openLocked() else snackbar.show(getString(refused), MessageLength.MEDIUM)
@@ -180,7 +180,7 @@ class ViewerActivity : AppCompatActivity() {
                                     onShare = { sharing.review(listOf(it), hiddenAccess.unlocked.takeIf { hidden }) },
                                     onMutation = { action, item ->
                                         if (action != com.mudlej.mjgallery.library.MutationAction.TRASH) mutations.review(action, listOf(item))
-                                        else pinGuard.items(com.mudlej.mjgallery.domain.media.PinnedChange.TRASH, listOf(item.key)) { mutations.review(action, listOf(item)) }
+                                        else pinGuard.items(listOf(item.key)) { removal -> mutations.review(action, listOf(item), unpinChanged = removal != null) }
                                     },
                                     onTransfer = { action, item -> transfers.begin(action, listOf(item)) },
                                     onDetails = details::show,
@@ -190,7 +190,9 @@ class ViewerActivity : AppCompatActivity() {
                                     animatedEditable = eligibility::canEdit,
                                     pinned = pinned,
                                     onTogglePin = togglePin,
-                                    guardPinned = { change, item, go -> pinGuard.items(change, listOf(item.key), go) })
+                                    guardHide = { item, hide -> pinGuard.items(listOf(item.key)) { removal ->
+                                        hide { removal?.let(pinGuard::removePins) }
+                                    } })
                                 MjSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                             }
                             com.mudlej.mjgallery.feature.browse.MediaTransferBar(transfers, destination = null)
@@ -199,7 +201,8 @@ class ViewerActivity : AppCompatActivity() {
                         MjGalleryTheme(themeMode = themeMode, palette = palette) {
                             com.mudlej.mjgallery.feature.browse.MediaDetailsSheet(details)
                         }
-                        com.mudlej.mjgallery.feature.browse.PinGuardDialog(pinGuard)
+                        com.mudlej.mjgallery.feature.browse.PinGuardDialog(pinGuard, snackbar)
+                        com.mudlej.mjgallery.feature.browse.UnpinAfterTrash(pinGuard, mutations)
                         com.mudlej.mjgallery.feature.browse.MediaMutationDialogs(mutations, previews,
                             onCompleted = model::mutationCompleted)
                         com.mudlej.mjgallery.feature.browse.MediaTransferFeedback(transfers, snackbar = snackbar)

@@ -1,16 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="browse_pin_guard_title_item">Pinned item</string>
+    <string name="browse_pin_guard_title_items">Pinned items</string>
     <plurals name="browse_pin_guard_items">
         <item quantity="one">%1$s of these is pinned. Keep the pin, or remove it?</item>
         <item quantity="other">%1$s of these are pinned. Keep the pins, or remove them?</item>
     </plurals>
-    <string name="browse_pin_guard_directory">This folder is pinned. Keep the pin, or remove it?</string>
-    <string name="browse_pin_guard_lock_items">Locked items leave the library, so their pins will be removed.</string>
-    <string name="browse_pin_guard_lock_directory">Locking removes this folder\'s pins.</string>
-    <string name="browse_pin_guard_keep">Keep pin</string>
-    <string name="browse_pin_guard_remove">Remove pin</string>
-    <string name="browse_pin_guard_remove_lock">Remove pin and lock</string>
-    <string name="browse_pin_guard_title_items">Pinned items</string>
-    <string name="browse_pin_guard_title_folder">Pinned folder</string>
+    <plurals name="browse_pin_guard_keep">
+        <item quantity="one">Keep pin</item>
+        <item quantity="other">Keep pins</item>
+    </plurals>
+    <plurals name="browse_pin_guard_remove">
+        <item quantity="one">Remove pin</item>
+        <item quantity="other">Remove pins</item>
+    </plurals>
+    <string name="browse_pin_guard_title_album">Pinned album</string>
+    <string name="browse_pin_guard_title_album_shortcut">Album with a shortcut</string>
+    <string name="browse_pin_guard_album">This album is pinned. Keep the pin, or remove it?</string>
+    <string name="browse_pin_guard_album_folder">This album\'s folder is pinned in Folders. Keep the pin, or remove it?</string>
+    <string name="browse_pin_guard_album_and_shortcut">This album is pinned, and its folder has a shortcut in Folders. Keep both, or remove both?</string>
+    <string name="browse_pin_guard_album_shortcut">This album\'s folder has a shortcut in Folders. Keep the shortcut, or remove it?</string>
+    <string name="browse_pin_guard_keep_both">Keep both</string>
+    <string name="browse_pin_guard_remove_both">Remove both</string>
+    <string name="browse_pin_guard_keep_shortcut">Keep shortcut</string>
+    <string name="browse_pin_guard_remove_shortcut">Remove shortcut</string>
+    <string name="browse_pin_guard_remove_failed">Couldn\'t remove the pin</string>
 </resources>

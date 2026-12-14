@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -15,7 +13,6 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Row
@@ -24,10 +21,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -45,17 +42,16 @@ import com.mudlej.mjgallery.library.FolderEntry
 import java.text.NumberFormat
 
 @Composable
-internal fun folderPinMenu(folder: FolderId, pins: FolderPinViewModel): List<MjOverflowItem> {
-    val state = remember(folder, pins) { pins.state(folder) }.collectAsState(null).value ?: return emptyList()
+internal fun folderPinMenu(folder: FolderId, pins: FolderPinViewModel, pinned: Boolean, shortcut: Boolean): List<MjOverflowItem> {
     return listOf(
         MjOverflowItem(
-            stringResource(if (state.pinned) R.string.browse_unpin_folder else R.string.browse_pin_folder),
-            icon = if (state.pinned) Icons.Outlined.PushPin else Icons.Rounded.PushPin,
-        ) { pins.setPinned(folder, !state.pinned) },
+            stringResource(if (pinned) R.string.browse_unpin_folder else R.string.browse_pin_folder),
+            icon = if (pinned) Icons.Outlined.PushPin else Icons.Rounded.PushPin,
+        ) { pins.setPinned(folder, !pinned) },
         MjOverflowItem(
-            stringResource(if (state.shortcut) R.string.browse_remove_shortcut else R.string.browse_add_shortcut),
-            icon = if (state.shortcut) Icons.Outlined.BookmarkBorder else Icons.Rounded.Bookmark,
-        ) { pins.setShortcut(folder, !state.shortcut) },
+            stringResource(if (shortcut) R.string.browse_remove_shortcut else R.string.browse_add_shortcut),
+            icon = if (shortcut) Icons.Outlined.BookmarkBorder else Icons.Rounded.Bookmark,
+        ) { pins.setShortcut(folder, !shortcut) },
     )
 }
 
@@ -91,35 +87,24 @@ private fun FolderSection(
     title: String?,
     shortcut: Boolean,
 ) {
-    var showAll by remember { mutableStateOf(false) }
+    var showAll by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         if (title != null) {
             if (shortcut) PinSectionTitle(title) else PinnedFolderTitle(title)
         }
-        val shown = folders.take(FOLDER_SECTION_LIMIT)
+        val shown = if (showAll) folders else folders.take(FOLDER_SECTION_LIMIT)
         shown.forEachIndexed { index, entry ->
             FolderPinRow(entry, groupPosition(index, shown.size), preview, onOpen, menu, shortcut)
         }
         if (folders.size > FOLDER_SECTION_LIMIT) {
-            TextButton(onClick = { showAll = true }, modifier = Modifier.padding(horizontal = 16.dp)) {
-                Text(stringResource(R.string.browse_folder_show_all))
+            TextButton(onClick = { showAll = !showAll }, modifier = Modifier.padding(horizontal = 16.dp)) {
+                Text(if (showAll) stringResource(R.string.browse_folder_show_less) else pluralStringResource(
+                    R.plurals.browse_folder_show_all, folders.size, NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(folders.size)))
             }
         }
         Spacer(Modifier.height(if (shortcut) 12.dp else 8.dp))
     }
-    if (showAll && folders.isNotEmpty()) {
-        AlertDialog(onDismissRequest = { showAll = false }, title = { if (title != null) Text(title) },
-            text = {
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
-                    itemsIndexed(folders, key = { _, entry -> entry.id.stableKey }) { index, entry ->
-                        FolderPinRow(entry, groupPosition(index, folders.size), preview,
-                            { showAll = false; onOpen(it) }, menu, shortcut)
-                    }
-                }
-            }, confirmButton = {
-                TextButton(onClick = { showAll = false }) { Text(stringResource(R.string.browse_folder_close)) }
-            })
-    }
+
 }
 
 @Composable

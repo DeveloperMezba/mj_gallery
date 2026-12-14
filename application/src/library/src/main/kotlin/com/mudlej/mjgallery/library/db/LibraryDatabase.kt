@@ -45,8 +45,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FolderPinEntity::class,
         FolderShortcutEntity::class,
         MediaPinEntity::class,
+        PinSequenceEntity::class,
     ],
-    version = 27,
+    version = 28,
     exportSchema = true,
 )
 @TypeConverters(LibraryTypeConverters::class)

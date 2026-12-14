@@ -55,6 +55,7 @@ import arrow.core.Either
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -98,10 +99,7 @@ fun FoldersRoute(
             membership != null && if (folder == null) membership.folder.isRoot else membership.folder == folder
         }
             ?.let(model::returnFromViewer)
-        viewerReturn?.takeIf { request ->
-            folder != null && (request.collection.membership as? MediaCollectionMembership.Pinned)?.scope ==
-                PinScope.Directory(folder.volumeName, folder.relativePath)
-        }?.let { if (model.viewerReturn.begin(it)) model.viewerReturn.fallback() }
+
     }
     var zone by remember { mutableStateOf(ZoneId.systemDefault().id) }
     TimelineTimeZoneEffect(LocalContext.current, LocalLifecycleOwner.current.lifecycle, onTimeZoneChanged = { zone = it })
@@ -158,9 +156,20 @@ fun FoldersRoute(
     val stripScope = folder?.let { PinScope.Directory(it.volumeName, it.relativePath) }
     val strip: PinnedStripViewModel? = stripScope?.let { viewModel(key = "mj.pinned.strip", factory = hiltViewModelFactory) }
     LaunchedEffect(strip, stripScope) { if (strip != null && stripScope != null) strip.bind(stripScope) }
-    val pinnedItems by (strip?.items ?: remember { MutableStateFlow(emptyList<MediaTile>()) })
-        .collectAsStateWithLifecycle()
+    val stripState by (strip?.state ?: remember { MutableStateFlow(PinnedStripState()) }).collectAsStateWithLifecycle()
+    val pinnedItems = stripState.items.takeIf { stripState.scope == stripScope }.orEmpty()
     val stripReturnKey = pinnedReturnKey(viewerReturn, stripScope)
+    val pendingStripKey = viewerReturn?.takeIf {
+        stripScope != null && (it.collection.membership as? MediaCollectionMembership.Pinned)?.scope == stripScope
+    }?.position?.key
+    LaunchedEffect(viewerReturn, stripState) {
+        val request = viewerReturn ?: return@LaunchedEffect
+        if (pendingStripKey != null && stripState.scope == stripScope && stripState.loaded && stripState.failure == null &&
+            pinnedItems.none { it.key == pendingStripKey }) model.returnFromViewer(request)
+    }
+    val pinnedTarget = remember(viewerReturn?.id, pendingStripKey) {
+        pendingStripKey?.let { PinnedReturnTarget(requireNotNull(viewerReturn).id, it) }
+    }
     val stripPreview = rememberSelectableMediaPreview(previewRenderer, selection,
         MediaSelectionScope.Folder(folder), onOpenMedia?.let { open ->
             { tile -> stripScope?.let { open(MediaViewingRequest(MediaCollection(MediaCollectionMembership.Pinned(it)), tile)) } }
@@ -174,25 +183,41 @@ fun FoldersRoute(
     val selectionPin = stripScope?.takeIf { selectedKeys.isNotEmpty() }?.let { scope ->
         SelectionPin(pinLookup) { selectionPins.setPinned(scope, selectedKeys.toList(), pinLookup == SelectionPinLookup.Mixed); selection.clear() }
     }
-    val folderMenu: @Composable (FolderId) -> List<MjOverflowItem> = { folderPinMenu(it, folderPins) }
+    val identityParents = remember(folder, shortcuts) {
+        (listOf(folder, folder?.parent) + shortcuts.map { it.id.parent }).distinct()
+    }
+    val folderIdentities by remember(folderPins, identityParents) {
+        combine(identityParents.map { folderPins.identities(it) }) { lists -> lists.flatMap { it }.toSet() }
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val shortcutIdentities by remember(folderPins) { folderPins.shortcutIdentities() }
+        .collectAsStateWithLifecycle(initialValue = null)
+    val folderMenu: @Composable (FolderId) -> List<MjOverflowItem> = { id ->
+        val identities = folderIdentities
+        val shortcutIds = shortcutIdentities
+        if (identities == null || shortcutIds == null) emptyList()
+        else folderPinMenu(id, folderPins, id in identities, id in shortcutIds)
+    }
+    val waitingForStrip = stripScope != null && (stripState.scope != stripScope || !stripState.loaded)
     val headerBlock: (@Composable () -> Unit)? =
-        if (shortcuts.isEmpty() && pinnedFolders.isEmpty() && pinnedItems.isEmpty()) null else {
+        if (waitingForStrip || shortcuts.isEmpty() && pinnedFolders.isEmpty() && pinnedItems.isEmpty()) null else {
             {
                 Column {
                     if (folder == null && shortcuts.isNotEmpty()) ShortcutsSection(shortcuts, preview, onOpenShortcut, folderMenu)
                     if (pinnedFolders.isNotEmpty()) PinnedFoldersSection(pinnedFolders, preview, onOpenFolder, folderMenu,
                         if (folder == null || pinnedItems.isEmpty()) stringResource(R.string.browse_pinned) else null)
-                    if (pinnedItems.isNotEmpty()) PinnedStrip(pinnedItems, stripPreview, stripReturnKey ?: returnedKey)
+                    if (pinnedItems.isNotEmpty()) PinnedStrip(pinnedItems, stripPreview, pendingStripKey ?: stripReturnKey ?: returnedKey, returnTarget = pinnedTarget)
                 }
             }
         }
-    val folderActions: List<MjOverflowItem> = folder?.let { folderPinMenu(it, folderPins) } ?: emptyList()
+    val folderActions: List<MjOverflowItem> = folder?.let { folderMenu(it) } ?: emptyList()
     CompositionLocalProvider(LocalPinnedMarker provides preferences.pinnedMarker) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val profile = resolveTimelineGridProfile(maxWidth.value)
             FoldersScreen(
                 folder = folder,
-                state = presentation.state,
+                state = if (waitingForStrip &&
+                    (presentation.state is FoldersState.Content || presentation.state is FoldersState.Empty)) FoldersState.Loading
+                    else presentation.state,
                 items = paging.items,
                 pagingIdentity = paging.identity,
                 preview = preview,
@@ -231,6 +256,15 @@ fun FoldersRoute(
                 folderMenu = folderMenu,
                 folderActions = folderActions,
                 headerBlock = headerBlock,
+                pinnedReturnTarget = pinnedTarget?.takeIf { target -> pinnedItems.any { it.key == target.key } },
+                onPinnedReturnPlaced = {
+                    viewerReturn?.let { request ->
+                        if (model.viewerReturn.begin(request)) {
+                            model.viewerReturn.resolved(0L, request.position.key)
+                            model.viewerReturn.placed(request.id, 0L, request.position.key)
+                        }
+                    }
+                },
             )
             MjSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }

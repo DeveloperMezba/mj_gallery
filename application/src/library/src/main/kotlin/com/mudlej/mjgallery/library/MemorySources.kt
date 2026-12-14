@@ -8,7 +8,9 @@ import arrow.core.right
 import com.mudlej.mjgallery.domain.media.AlbumId
 import com.mudlej.mjgallery.domain.media.MediaTile
 import com.mudlej.mjgallery.library.db.AccessPhase
+import com.mudlej.mjgallery.library.db.CAMERA_PIN_RANK
 import com.mudlej.mjgallery.library.db.LibraryDatabase
+import com.mudlej.mjgallery.library.db.defaultAlbumPinRank
 import com.mudlej.mjgallery.library.db.MemorySourceAlbumEntity
 import com.mudlej.mjgallery.library.db.MemorySourceStateEntity
 import javax.inject.Inject
@@ -57,7 +59,7 @@ class RoomMemorySources @Inject constructor(private val database: LibraryDatabas
                         itemCount = row.album.itemCount,
                         cover = row.album.toCatalogItem(0, snapshot.presentationRevision).summary.cover,
                         included = row.included,
-                        suggested = defaultAlbumPinRank(row.album.relativePath) == 0,
+                        suggested = defaultAlbumPinRank(row.album.relativePath) == CAMERA_PIN_RANK,
                     )
                 }.right()
             }

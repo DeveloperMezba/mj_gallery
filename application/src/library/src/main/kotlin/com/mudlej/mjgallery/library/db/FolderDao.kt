@@ -154,7 +154,16 @@ internal object FolderSql {
     private const val SHOWN_NODE = " AND ($NO_HIDDEN_ALBUM OR n.itemCount > $HIDDEN_BELOW) "
     private const val VISIBLE_DIRECT = """CASE WHEN $NO_HIDDEN_ALBUM OR NOT EXISTS (SELECT 1 FROM hidden_album AS ha
         WHERE ha.volumeName = n.volumeName AND ha.relativePath = n.relativePath) THEN n.directItemCount ELSE 0 END"""
-    private const val NOT_PINNED_NODE = " AND (NOT EXISTS (SELECT 1 FROM folder_pin) OR NOT EXISTS (SELECT 1 FROM folder_pin AS fp WHERE fp.volumeName = n.volumeName AND fp.relativePath = n.relativePath)) "
+    private const val PINNED_CHILD_OF = """SELECT 1 FROM folder_pin AS lp WHERE lp.volumeName = :volumeName
+        AND length(lp.relativePath) > length(:parent) AND substr(lp.relativePath, 1, length(:parent)) = :parent
+        AND instr(rtrim(substr(lp.relativePath, length(:parent) + 1), '/'), '/') = 0"""
+    private const val PINNED_CHILD_OF_ROOT = """SELECT 1 FROM folder_pin AS lp WHERE lp.volumeName = n.volumeName
+        AND instr(rtrim(lp.relativePath, '/'), '/') = 0 AND lp.relativePath != ''"""
+    private const val NOT_PINNED_NODE = " AND (NOT EXISTS ($PINNED_CHILD_OF) OR NOT EXISTS (SELECT 1 FROM folder_pin AS fp " +
+        "WHERE fp.volumeName = n.volumeName AND fp.relativePath = n.relativePath)) "
+    private const val ROOT_CHILDREN = """FROM folder_node AS child
+                WHERE child.volumeName = n.volumeName AND child.parentPath = ''
+                  AND ($NO_HIDDEN_ALBUM OR child.itemCount > $HIDDEN_BELOW_CHILD)"""
 
     private const val COVER_ROW = """CASE WHEN $NO_HIDDEN_ALBUM OR NOT EXISTS (SELECT 1 FROM hidden_album AS ha
             WHERE ha.volumeName = n.volumeName AND substr(ha.relativePath, 1, length(n.relativePath)) = n.relativePath)
@@ -268,11 +277,9 @@ internal object FolderSql {
 
     const val ROOT_SECTIONS = """
         SELECT n.volumeName,
-               (SELECT COUNT(*) FROM folder_node AS child
-                WHERE child.volumeName = n.volumeName AND child.parentPath = ''
-                  AND (NOT EXISTS (SELECT 1 FROM folder_pin) OR NOT EXISTS (SELECT 1 FROM folder_pin AS fp
-                    WHERE fp.volumeName = child.volumeName AND fp.relativePath = child.relativePath))
-                  AND ($NO_HIDDEN_ALBUM OR child.itemCount > $HIDDEN_BELOW_CHILD)) AS childCount,
+               CASE WHEN NOT EXISTS ($PINNED_CHILD_OF_ROOT) THEN (SELECT COUNT(*) $ROOT_CHILDREN)
+                    ELSE (SELECT COUNT(*) $ROOT_CHILDREN AND NOT EXISTS (SELECT 1 FROM folder_pin AS fp
+                    WHERE fp.volumeName = child.volumeName AND fp.relativePath = child.relativePath)) END AS childCount,
                $VISIBLE_DIRECT AS directItemCount
     """ + ACTIVE_NODES + """
         WHERE n.relativePath = '' $SHOWN_NODE

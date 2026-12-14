@@ -22,6 +22,7 @@ internal class ProjectionReconciliation(
     private val mediaStore: MediaStoreGateway,
     private val dao: LibraryProjectionDao,
     private val gates: VolumeGateRegistry,
+    private val pinCleanup: ReconciledPinCleanup? = null,
 ) {
     suspend fun replace(
         scope: MediaAccessScope,
@@ -110,7 +111,7 @@ internal class ProjectionReconciliation(
     ): ReconciliationOutcome {
         val validation = validate(scope, volumes, fence, wholeScope = true)
         if (validation != ReconciliationOutcome.COMPLETE) return validation
-        return if (dao.finishEvaluatingSnapshot(epoch, checkpoints)) {
+        return if (afterFullSweep(volumes) { dao.finishEvaluatingSnapshot(epoch, checkpoints) }) {
             ReconciliationOutcome.COMPLETE
         } else {
             ReconciliationOutcome.STALE
@@ -153,14 +154,16 @@ internal class ProjectionReconciliation(
                     projection.scope, setOf(volume), SnapshotFence(mapOf(volume to fence)),
                 )
                 if (validation != ReconciliationOutcome.COMPLETE) return@withVolume validation
-                if (dao.commitCanonicalDelta(
+                val commit: suspend () -> Boolean = {
+                    dao.commitCanonicalDelta(
                         runId = run.id,
                         expectedEpoch = projection.accessEpoch,
                         expectedScope = projection.scope,
                         volumeFence = checkpoint.copy(durableGeneration = fence.generation),
                         activeIds = run.activeIds(),
                     )
-                ) {
+                }
+                if (if (run.idSweepAfterGeneration == null) afterFullSweep(setOf(volume), commit) else commit()) {
                     ReconciliationOutcome.COMPLETE
                 } else {
                     ReconciliationOutcome.STALE
@@ -168,6 +171,9 @@ internal class ProjectionReconciliation(
             }
         }
     }
+
+    private suspend fun afterFullSweep(volumes: Set<String>, commit: suspend () -> Boolean): Boolean =
+        pinCleanup?.commit(volumes, commit) ?: commit()
 
     private suspend fun validate(
         scope: MediaAccessScope,

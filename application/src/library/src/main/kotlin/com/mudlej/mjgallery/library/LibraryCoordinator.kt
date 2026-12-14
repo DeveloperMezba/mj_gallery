@@ -39,6 +39,7 @@ class LibraryCoordinator @Inject internal constructor(
     private val invalidationSource: LibraryInvalidationSource,
     private val dao: LibraryProjectionDao,
     private val volumeGates: VolumeGateRegistry,
+    pinCleanup: ReconciledPinCleanup? = null,
 ) {
     private val mutableState = MutableStateFlow<LibraryState>(LibraryState.Bootstrapping)
     val state: StateFlow<LibraryState> = mutableState.asStateFlow()
@@ -60,7 +61,7 @@ class LibraryCoordinator @Inject internal constructor(
     private val canonicalPreemption = CanonicalPreemption()
     private var stagingCleaned = false
     private val reconciliation = ProjectionReconciliation(
-        permissionGateway, mountedVolumeGateway, mediaStoreGateway, dao, volumeGates,
+        permissionGateway, mountedVolumeGateway, mediaStoreGateway, dao, volumeGates, pinCleanup,
     )
     private lateinit var processScope: CoroutineScope
     fun start(scope: CoroutineScope) {

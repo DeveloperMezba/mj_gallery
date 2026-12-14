@@ -5,6 +5,13 @@
     <string name="browse_remove_shortcut">إزالة من اختصارات المجلدات</string>
     <string name="browse_shortcuts">الاختصارات</string>
     <string name="browse_folder_options">خيارات المجلد</string>
-    <string name="browse_folder_show_all">عرض الكل</string>
-    <string name="browse_folder_close">إغلاق</string>
+    <plurals name="browse_folder_show_all">
+        <item quantity="zero">عرض الكل (%1$s)</item>
+        <item quantity="one">عرض الكل (%1$s)</item>
+        <item quantity="two">عرض الكل (%1$s)</item>
+        <item quantity="few">عرض الكل (%1$s)</item>
+        <item quantity="many">عرض الكل (%1$s)</item>
+        <item quantity="other">عرض الكل (%1$s)</item>
+    </plurals>
+    <string name="browse_folder_show_less">عرض أقل</string>
 </resources>

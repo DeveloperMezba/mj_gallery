@@ -18,10 +18,9 @@ data class MemoryChoiceRow(@Embedded val album: AlbumSummaryRow, val included: B
 
 internal object MemorySourceSql {
     private const val CUSTOMIZED = "EXISTS (SELECT 1 FROM memory_source_state)"
-    const val CAMERA_ALBUM = "(lower(rtrim(g.relativePath, '/')) = 'camera' OR lower(rtrim(g.relativePath, '/')) LIKE '%/camera')"
+    const val CAMERA_ALBUM = AlbumPinRankSql.CAMERA_ALBUM
     const val CAMERA_ROW = """EXISTS (SELECT 1 FROM album_aggregate AS g WHERE g.volumeName = m.volumeName
-        AND g.relativePath = m.relativePath AND (g.pinRank = 0 OR (EXISTS (SELECT 1 FROM album_pin)
-        AND EXISTS (SELECT 1 FROM album_pin AS p WHERE p.volumeName = g.volumeName AND p.relativePath = g.relativePath)
+        AND g.relativePath = m.relativePath AND (g.pinRank = $CAMERA_PIN_RANK OR (EXISTS (SELECT 1 FROM album_pin)
         AND $CAMERA_ALBUM)))"""
 
     const val SOURCE_ROW = """

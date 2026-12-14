@@ -14,7 +14,10 @@ import com.mudlej.mjgallery.library.db.FolderShortcutEntity
 import com.mudlej.mjgallery.library.db.LibraryDatabase
 import com.mudlej.mjgallery.library.db.MediaPinEntity
 import com.mudlej.mjgallery.library.db.PinScopeKind
+import com.mudlej.mjgallery.library.db.PIN_RANK_BASE
 import com.mudlej.mjgallery.library.db.UNPINNED_RANK
+import com.mudlej.mjgallery.library.db.defaultAlbumPinRank
+import com.mudlej.mjgallery.library.db.manualAlbumPinRank
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -45,8 +48,10 @@ interface Pins {
     suspend fun removeDirectoryPins(album: AlbumId)
     suspend fun prune(): Int
     fun observeStrip(scope: PinScope): Flow<Either<TimelineReaderFailure, List<MediaTile>>>
-    fun observePinnedFolders(parent: FolderId?): Flow<List<FolderEntry.Directory>>
-    fun observeShortcuts(): Flow<List<FolderEntry.Directory>>
+    fun observePinnedFolders(parent: FolderId?): Flow<Either<TimelineReaderFailure, List<FolderEntry.Directory>>>
+    fun observeShortcuts(): Flow<Either<TimelineReaderFailure, List<FolderEntry.Directory>>>
+    fun observeFolderPinIdentities(parent: FolderId?): Flow<Either<TimelineReaderFailure, List<FolderId>>>
+    fun observeShortcutIdentities(): Flow<Either<TimelineReaderFailure, List<FolderId>>>
     fun albumPinChanges(): Flow<Unit>
     fun folderPinChanges(): Flow<Unit>
     fun folderTreePinChanges(): Flow<Unit>
@@ -59,21 +64,21 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
 
     override suspend fun pinAlbum(album: AlbumId): Unit = database.withTransaction {
         if (albumPinned(album)) return@withTransaction
-        val sequence = dao.maxSequence() + 1
+        val sequence = dao.reserveSequences(1)
         dao.upsertAlbumPin(AlbumPinEntity(album.volumeName, album.relativePath, true, sequence))
-        dao.setAlbumRank(album.volumeName, album.relativePath, (PIN_RANK_BASE + sequence).toInt())
+        dao.setAlbumRank(album.volumeName, album.relativePath, manualAlbumPinRank(sequence))
     }
 
     override suspend fun unpinAlbum(album: AlbumId): Unit = database.withTransaction {
         val sequence = dao.albumPin(album.volumeName, album.relativePath)?.sequence
-            ?: (dao.maxSequence() + 1)
+            ?: dao.reserveSequences(1)
         dao.upsertAlbumPin(AlbumPinEntity(album.volumeName, album.relativePath, false, sequence))
         dao.setAlbumRank(album.volumeName, album.relativePath, UNPINNED_RANK)
     }
 
     override suspend fun albumPinned(album: AlbumId): Boolean {
         val pin = dao.albumPin(album.volumeName, album.relativePath)
-        return pin?.pinned ?: (defaultAlbumPinRank(album.relativePath) < 2)
+        return pin?.pinned ?: (defaultAlbumPinRank(album.relativePath) < PIN_RANK_BASE)
     }
 
     override suspend fun directoryPinned(album: AlbumId): Boolean =
@@ -81,7 +86,7 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
 
     override suspend fun pinFolder(folder: FolderId): Unit = database.withTransaction {
         if (dao.folderPinned(folder.volumeName, folder.relativePath)) return@withTransaction
-        dao.upsertFolderPin(FolderPinEntity(folder.volumeName, folder.relativePath, dao.maxSequence() + 1))
+        dao.upsertFolderPin(FolderPinEntity(folder.volumeName, folder.relativePath, dao.reserveSequences(1)))
     }
 
     override suspend fun unpinFolder(folder: FolderId): Unit = database.withTransaction {
@@ -94,7 +99,7 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
 
     override suspend fun addShortcut(folder: FolderId): Unit = database.withTransaction {
         if (dao.hasShortcut(folder.volumeName, folder.relativePath)) return@withTransaction
-        dao.upsertShortcut(FolderShortcutEntity(folder.volumeName, folder.relativePath, dao.maxSequence() + 1))
+        dao.upsertShortcut(FolderShortcutEntity(folder.volumeName, folder.relativePath, dao.reserveSequences(1)))
     }
 
     override suspend fun removeShortcut(folder: FolderId): Unit = database.withTransaction {
@@ -115,14 +120,14 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
                 dateAdded[persistedMediaKey(volume, kind, it.mediaStoreId)] = it.dateAdded
             }
         }
-        var sequence = dao.maxSequence()
-        val rows = ArrayList<MediaPinEntity>()
-        distinct.forEach { key ->
-            val added = dateAdded[key] ?: return@forEach
+        val known = distinct.filter(dateAdded::containsKey)
+        if (known.isEmpty()) return@withTransaction 0
+        val first = dao.reserveSequences(known.size)
+        val rows = known.mapIndexed { index, key ->
+            val added = dateAdded.getValue(key)
             dao.deleteStalePin(scopeKind, scopeVolume, scopePath, key.volumeName, key.kind, key.mediaStoreId, added)
-            sequence++
-            rows += MediaPinEntity(scopeKind, scopeVolume, scopePath, key.volumeName, key.kind,
-                key.mediaStoreId, added, sequence)
+            MediaPinEntity(scopeKind, scopeVolume, scopePath, key.volumeName, key.kind,
+                key.mediaStoreId, added, first + index)
         }
         dao.insertMediaPins(rows).count { it != -1L }
     }
@@ -197,7 +202,7 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
         }
     }
 
-    override suspend fun prune(): Int = database.withTransaction { dao.pruneMissingMediaPins() }
+    override suspend fun prune(): Int = database.withTransaction { dao.deleteReconciledPins(true, emptyList()) }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     override fun observeStrip(scope: PinScope): Flow<Either<TimelineReaderFailure, List<MediaTile>>> {
@@ -224,31 +229,52 @@ class RoomPins @Inject constructor(private val database: LibraryDatabase) : Pins
     override fun albumPinChanges(): Flow<Unit> =
         database.invalidationTracker.createFlow("album_pin").map { }
 
-    override fun observePinnedFolders(parent: FolderId?): Flow<List<FolderEntry.Directory>> =
-        folderPinFlow {
-            val revision = presentationRevision() ?: return@folderPinFlow emptyList()
-            val rows = if (parent == null) {
-                database.folderDao().pinnedChildren(revision, null, "")
-            } else {
-                database.folderDao().pinnedChildren(revision, parent.volumeName, parent.relativePath)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    override fun observeFolderPinIdentities(parent: FolderId?): Flow<Either<TimelineReaderFailure, List<FolderId>>> =
+        database.invalidationTracker.createFlow("folder_pin").mapLatest {
+            hiddenRead {
+                dao.folderPins().map { FolderId(it.volumeName, it.relativePath) }.filter { folder ->
+                    val parentPath = folder.parent?.relativePath ?: ""
+                    if (parent == null) parentPath.isEmpty() && !folder.isRoot
+                    else folder.volumeName == parent.volumeName && parentPath == parent.relativePath && !folder.isRoot
+                }
             }
-            rows.map { it.directoryEntry() }
+        }.distinctUntilChanged()
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    override fun observeShortcutIdentities(): Flow<Either<TimelineReaderFailure, List<FolderId>>> =
+        database.invalidationTracker.createFlow("folder_shortcut").mapLatest {
+            hiddenRead { dao.shortcuts().map { FolderId(it.volumeName, it.relativePath) } }
+        }.distinctUntilChanged()
+
+    override fun observePinnedFolders(parent: FolderId?): Flow<Either<TimelineReaderFailure, List<FolderEntry.Directory>>> =
+        folderPinFlow(observeFolderPinIdentities(parent)) {
+            val revision = presentationRevision() ?: return@folderPinFlow Either.Left(TimelineReaderFailure.NOT_READY)
+            Either.Right(database.folderDao().pinnedChildren(revision, parent?.volumeName, parent?.relativePath ?: "")
+                .map { it.directoryEntry() })
         }
 
-    override fun observeShortcuts(): Flow<List<FolderEntry.Directory>> =
-        folderPinFlow {
-            val revision = presentationRevision() ?: return@folderPinFlow emptyList()
-            database.folderDao().shortcuts(revision).map { it.directoryEntry() }
+    override fun observeShortcuts(): Flow<Either<TimelineReaderFailure, List<FolderEntry.Directory>>> =
+        folderPinFlow(observeShortcutIdentities()) {
+            val revision = presentationRevision() ?: return@folderPinFlow Either.Left(TimelineReaderFailure.NOT_READY)
+            Either.Right(database.folderDao().shortcuts(revision).map { it.directoryEntry() })
         }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private fun folderPinFlow(
-        read: suspend () -> List<FolderEntry.Directory>,
-    ): Flow<List<FolderEntry.Directory>> = database.invalidationTracker
-        .createFlow("folder_pin", "folder_shortcut", "media_item", "hidden_album",
-            "access_state", "volume_checkpoint")
-        .mapLatest { read() }
-        .distinctUntilChanged()
+        identities: Flow<Either<TimelineReaderFailure, List<FolderId>>>,
+        read: suspend () -> Either<TimelineReaderFailure, List<FolderEntry.Directory>>,
+    ): Flow<Either<TimelineReaderFailure, List<FolderEntry.Directory>>> = identities.flatMapLatest { result ->
+        result.fold(
+            { failure -> flowOf(Either.Left(failure)) },
+            { folders ->
+                if (folders.isEmpty()) flowOf(Either.Right(emptyList()))
+                else database.invalidationTracker
+                    .createFlow("media_item", "hidden_album", "access_state", "volume_checkpoint")
+                    .mapLatest { hiddenRead { read() }.fold({ Either.Left(it) }, { it }) }
+            },
+        )
+    }.distinctUntilChanged()
 
     private suspend fun presentationRevision(): Long? =
         database.timelineDao().presentationSnapshot()?.presentationRevision
@@ -268,8 +294,6 @@ private fun FolderChildPageRow.directoryEntry() = FolderEntry.Directory(
     itemCount,
     coverMedia(),
 )
-
-private const val PIN_RANK_BASE = 2
 
 private fun PinScope.parts(): Triple<PinScopeKind, String, String> = when (this) {
     is PinScope.Timeline -> Triple(PinScopeKind.TIMELINE, "", "")

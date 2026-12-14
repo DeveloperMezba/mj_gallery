@@ -127,23 +127,13 @@ private fun mediaUpdateTrigger() = """
     END
 """.trimIndent()
 
-private fun pinRankSql(volume: String, path: String) = """
-    COALESCE((SELECT CASE WHEN pin.pinned = 1 THEN 2 + pin.sequence ELSE $UNPINNED_RANK END
-              FROM album_pin AS pin WHERE pin.volumeName = $volume AND pin.relativePath = $path),
-             CASE
-               WHEN lower(rtrim($path, '/')) = 'camera' OR lower(rtrim($path, '/')) LIKE '%/camera' THEN 0
-               WHEN lower(rtrim($path, '/')) = 'screenshots' OR lower(rtrim($path, '/')) LIKE '%/screenshots' THEN 1
-               ELSE $UNPINNED_RANK
-             END)
-""".trimIndent()
-
 private fun albumInsert(row: String) = """
     INSERT INTO `album_aggregate` (
         volumeName, relativePath, itemCount, pinRank, coverTimelineSortInstant,
         coverDateAddedSortValue, coverKind, coverMediaStoreId, coverMediaStoreIdSortValue
     )
     SELECT $row.volumeName, $row.relativePath, 1,
-        ${pinRankSql("$row.volumeName", "$row.relativePath")},
+        ${AlbumPinRankSql.rankOf(row)},
         $row.timelineSortInstant, $row.dateAddedSortValue, $row.kind,
         $row.mediaStoreId, $row.mediaStoreIdSortValue
     WHERE $row.relativePath IS NOT NULL AND ${activeRow(row)}

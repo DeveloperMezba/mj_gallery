@@ -5,8 +5,7 @@ import com.mudlej.mjgallery.domain.media.MediaSortField
 import com.mudlej.mjgallery.domain.media.MediaTile
 import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.domain.media.TimelinePosition
-import com.mudlej.mjgallery.library.db.NOT_HIDDEN_MEDIA
-import com.mudlej.mjgallery.library.db.NOT_IN_HIDDEN_ALBUM
+import com.mudlej.mjgallery.library.db.PINNED_VISIBLE_POSITIONAL
 import com.mudlej.mjgallery.library.db.OrderedMediaDao
 import com.mudlej.mjgallery.library.db.PinScopeKind
 
@@ -53,16 +52,6 @@ internal class PinnedViewerRows(private val dao: OrderedMediaDao, scope: PinScop
         const val COLUMNS = """
             SELECT m.volumeName, m.kind, m.mediaStoreId, m.displayName, m.mimeType, m.width, m.height, m.durationMillis,
                    m.timelineInstant, m.dateAdded, m.generationModified, m.size, '' AS nameSortKey"""
-        const val VISIBLE = """
-            FROM media_pin AS p INDEXED BY index_media_pin_scope_order
-            CROSS JOIN media_item AS m ON m.volumeName = p.volumeName AND m.kind = p.kind
-              AND m.mediaStoreId = p.mediaStoreId AND m.dateAdded = p.dateAdded
-            CROSS JOIN access_state AS a ON a.singletonId = 1 AND a.phase = 'READY' AND a.accessEpoch = m.accessEpoch
-            CROSS JOIN volume_checkpoint AS v ON v.volumeName = m.volumeName AND v.mounted = 1
-              AND v.reconcileState = 'READY' AND v.committedAccessEpoch = a.accessEpoch
-            WHERE p.scopeKind = ? AND p.scopeVolume = ? AND p.scopePath = ?
-              AND ((m.kind = 'IMAGE' AND a.imageGrant != 'DENIED') OR (m.kind = 'VIDEO' AND a.videoGrant != 'DENIED'))
-              AND (p.scopeKind = 'TIMELINE' OR (m.volumeName = p.scopeVolume AND COALESCE(m.relativePath, '') = p.scopePath))
-            """ + NOT_HIDDEN_MEDIA + NOT_IN_HIDDEN_ALBUM
+        const val VISIBLE = PINNED_VISIBLE_POSITIONAL
     }
 }

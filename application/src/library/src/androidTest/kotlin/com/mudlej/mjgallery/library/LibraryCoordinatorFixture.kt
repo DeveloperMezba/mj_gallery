@@ -43,6 +43,7 @@ internal class LibraryCoordinatorFixture(databaseName: String? = null, migrate: 
         invalidations,
         database.libraryDao(),
         gates,
+        ReconciledPinCleanup(database),
     )
 
     fun close() = database.close()

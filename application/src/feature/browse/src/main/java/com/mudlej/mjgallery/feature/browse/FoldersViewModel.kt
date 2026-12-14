@@ -17,8 +17,10 @@ import com.mudlej.mjgallery.library.LibraryState
 import com.mudlej.mjgallery.library.Pins
 import com.mudlej.mjgallery.library.RefreshTrigger
 import com.mudlej.mjgallery.domain.media.ViewerReturnRequest
+import com.mudlej.mjgallery.domain.media.FolderId
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +30,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -38,6 +43,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 internal class FoldersViewModel private constructor(
     private val libraryStates: StateFlow<LibraryState>,
@@ -46,13 +52,19 @@ internal class FoldersViewModel private constructor(
     private val retryLibrary: () -> Unit,
     private val permissionChanged: () -> Unit,
     private val pinChanges: Flow<Unit>,
+    private val scopedPinChanges: ((FolderId?) -> Flow<Unit>)?,
 ) : ViewModel() {
     @Inject constructor(coordinator: LibraryCoordinator, reader: FolderReader, savedState: SavedStateHandle, pins: Pins) :
         this(coordinator.state, reader, savedState, coordinator::retry, { coordinator.requestRefresh(RefreshTrigger.PERMISSION_RESULT) },
-            pins.folderTreePinChanges().drop(1))
+            emptyFlow(), { parent ->
+                val folders = pins.observeFolderPinIdentities(parent).mapNotNull { it.getOrNull() }
+                    .distinctUntilChanged().drop(1).map { Unit }
+                if (parent == null) merge(folders, pins.observeShortcutIdentities().mapNotNull { it.getOrNull() }
+                    .distinctUntilChanged().drop(1).map { Unit }) else folders
+            })
 
     internal constructor(library: StateFlow<LibraryState>, reader: FolderReader, savedState: SavedStateHandle,
-        pinChanges: Flow<Unit> = emptyFlow()) : this(library, reader, savedState, {}, {}, pinChanges)
+        pinChanges: Flow<Unit> = emptyFlow()) : this(library, reader, savedState, {}, {}, pinChanges, null)
 
     private data class Attachment(val query: FolderQuery, val active: Boolean)
     private val attachment = MutableStateFlow<Attachment?>(null)
@@ -69,6 +81,11 @@ internal class FoldersViewModel private constructor(
 
     init {
         viewModelScope.launch { pinChanges.collect { pinOrder.value++ } }
+        viewModelScope.launch {
+            attachment.map { it?.query?.folder to (it != null) }.distinctUntilChanged().flatMapLatest { (parent, attached) ->
+                if (attached) scopedPinChanges?.invoke(parent) ?: emptyFlow() else emptyFlow()
+            }.collect { pinOrder.value++ }
+        }
         viewModelScope.launch {
             combine(libraryStates, attachment, retries, pinOrder) { library, attached, retry, pins -> Triple(library, attached, retry to pins) }
                 .onEach { (library, _, _) ->

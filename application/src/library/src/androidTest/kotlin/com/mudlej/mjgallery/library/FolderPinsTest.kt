@@ -45,11 +45,11 @@ class FolderPinsTest {
             assertFalse(afterDirs.any { it.id == b })
             assertEquals(listOf("A"), afterDirs.map { it.id.name })
             assertEquals(before.itemCount - 1, after.itemCount)
-            assertEquals(beforeB.itemCount, requireNotNull(pins.observePinnedFolders(pictures).first()).single().itemCount)
+            assertEquals(beforeB.itemCount, requireNotNull(pins.observePinnedFolders(pictures).first().getOrNull()).single().itemCount)
 
-            val pinned = pins.observePinnedFolders(pictures).first()
+            val pinned = requireNotNull(pins.observePinnedFolders(pictures).first().getOrNull())
             assertEquals(listOf(b), pinned.map { it.id })
-            assertTrue(pins.observePinnedFolders(FolderId(volume, "Pictures/B/")).first().isEmpty())
+            assertTrue(requireNotNull(pins.observePinnedFolders(FolderId(volume, "Pictures/B/")).first().getOrNull()).isEmpty())
 
             pins.unpinFolder(b)
             assertTrue(reader.open(query("Pictures/")).getOrNull()!!.initialItems
@@ -67,15 +67,35 @@ class FolderPinsTest {
             val b = FolderId(volume, "Pictures/B/")
             val c = FolderId(volume, "Pictures/B/C/")
 
-            assertTrue(pins.observeShortcuts().first().isEmpty())
+            assertTrue(requireNotNull(pins.observeShortcuts().first().getOrNull()).isEmpty())
             pins.addShortcut(c)
             pins.addShortcut(b)
-            assertEquals(listOf(c, b), pins.observeShortcuts().first().map { it.id })
+            assertEquals(listOf(c, b), requireNotNull(pins.observeShortcuts().first().getOrNull()).map { it.id })
             assertTrue(pins.hasShortcut(c))
 
             pins.removeShortcut(c)
-            assertEquals(listOf(b), pins.observeShortcuts().first().map { it.id })
+            assertEquals(listOf(b), requireNotNull(pins.observeShortcuts().first().getOrNull()).map { it.id })
             assertFalse(pins.hasShortcut(c))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun identitiesAreScopedWithoutRequiringProjection() = runBlocking {
+        val db = database()
+        try {
+            val pins = RoomPins(db)
+            val a = FolderId(volume, "Pictures/A/")
+            val nested = FolderId(volume, "Pictures/A/Nested/")
+            val root = FolderId(volume, "Pictures/")
+            pins.pinFolder(a)
+            pins.pinFolder(nested)
+            pins.pinFolder(root)
+            pins.addShortcut(nested)
+            assertEquals(listOf(root), pins.observeFolderPinIdentities(null).first().getOrNull())
+            assertEquals(listOf(a), pins.observeFolderPinIdentities(root).first().getOrNull())
+            assertEquals(listOf(nested), pins.observeFolderPinIdentities(a).first().getOrNull())
+            assertEquals(listOf(nested), pins.observeShortcutIdentities().first().getOrNull())
         } finally {
             db.close()
         }

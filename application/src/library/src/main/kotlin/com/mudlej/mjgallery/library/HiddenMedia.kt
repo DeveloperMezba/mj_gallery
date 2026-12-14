@@ -13,7 +13,9 @@ import com.mudlej.mjgallery.library.db.HiddenAlbumEntity
 import com.mudlej.mjgallery.library.db.HiddenItemEntity
 import com.mudlej.mjgallery.library.db.HiddenMediaRow
 import com.mudlej.mjgallery.library.db.LibraryDatabase
+import com.mudlej.mjgallery.library.db.defaultAlbumPinRank
 import com.mudlej.mjgallery.library.db.TimelineDayAdvance
+import com.mudlej.mjgallery.library.db.UNPINNED_RANK
 import com.mudlej.mjgallery.library.db.advancePresentationRevisionTransaction
 import com.mudlej.mjgallery.library.db.descendingTimelineComponent
 import com.mudlej.mjgallery.library.db.beginBulkCollectionProjection
@@ -245,20 +247,11 @@ internal inline fun <T> hiddenRead(read: () -> T): Either<TimelineReaderFailure,
 }
 
 private val hiddenOrder = compareBy<HiddenMediaItem>(
-    { it.album?.relativePath?.let(::defaultAlbumPinRank) ?: 3 },
+    { it.album?.relativePath?.let(::defaultAlbumPinRank) ?: (UNPINNED_RANK + 1) },
     { it.album?.relativePath?.lowercase() ?: "" },
     { it.album?.relativePath ?: "" },
     { it.album?.volumeName ?: it.media.key.volumeName },
 )
-
-internal fun defaultAlbumPinRank(path: String): Int {
-    val folder = path.trimEnd('/').lowercase()
-    return when {
-        folder == "camera" || folder.endsWith("/camera") -> 0
-        folder == "screenshots" || folder.endsWith("/screenshots") -> 1
-        else -> 2
-    }
-}
 
 internal fun HiddenMediaRow.item() = HiddenMediaItem(
     media = MediaTile(

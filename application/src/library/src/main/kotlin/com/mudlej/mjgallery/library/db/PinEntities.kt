@@ -2,9 +2,8 @@ package com.mudlej.mjgallery.library.db
 
 import androidx.room.Entity
 import androidx.room.Index
+import androidx.room.PrimaryKey
 import com.mudlej.mjgallery.domain.media.MediaKind
-
-internal const val UNPINNED_RANK = 1_000_000_000
 
 enum class PinScopeKind { TIMELINE, DIRECTORY }
 
@@ -28,6 +27,12 @@ data class FolderShortcutEntity(
     val volumeName: String,
     val relativePath: String,
     val sequence: Long,
+)
+
+@Entity(tableName = "pin_sequence")
+data class PinSequenceEntity(
+    @PrimaryKey val singletonId: Int = 1,
+    val lastSequence: Long,
 )
 
 @Entity(

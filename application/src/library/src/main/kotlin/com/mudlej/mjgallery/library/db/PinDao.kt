@@ -4,35 +4,75 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import com.mudlej.mjgallery.domain.media.MediaKind
 
-internal const val PINNED_ROWS = """
-    SELECT m.volumeName, m.kind, m.mediaStoreId, m.relativePath, m.displayName, m.mimeType, m.width,
-           m.height, m.durationMillis, m.timelineInstant, m.dateAdded, m.generationModified, m.size
+internal const val PINNED_JOINS = """
     FROM media_pin AS p INDEXED BY index_media_pin_scope_order
     CROSS JOIN media_item AS m ON m.volumeName = p.volumeName AND m.kind = p.kind
       AND m.mediaStoreId = p.mediaStoreId AND m.dateAdded = p.dateAdded
     CROSS JOIN access_state AS a ON a.singletonId = 1 AND a.phase = 'READY' AND a.accessEpoch = m.accessEpoch
     CROSS JOIN volume_checkpoint AS v ON v.volumeName = m.volumeName AND v.mounted = 1
       AND v.reconcileState = 'READY' AND v.committedAccessEpoch = a.accessEpoch
-    WHERE p.scopeKind = :scopeKind AND p.scopeVolume = :scopeVolume AND p.scopePath = :scopePath
+"""
+internal const val PINNED_VISIBILITY = """
       AND ((m.kind = 'IMAGE' AND a.imageGrant != 'DENIED') OR (m.kind = 'VIDEO' AND a.videoGrant != 'DENIED'))
       AND (p.scopeKind = 'TIMELINE' OR (m.volumeName = p.scopeVolume AND COALESCE(m.relativePath, '') = p.scopePath))
       $NOT_HIDDEN_MEDIA $NOT_IN_HIDDEN_ALBUM
+"""
+internal const val PINNED_VISIBLE_NAMED = PINNED_JOINS + " WHERE p.scopeKind = :scopeKind AND p.scopeVolume = :scopeVolume AND p.scopePath = :scopePath " + PINNED_VISIBILITY
+internal const val PINNED_VISIBLE_POSITIONAL = PINNED_JOINS + " WHERE p.scopeKind = ? AND p.scopeVolume = ? AND p.scopePath = ? " + PINNED_VISIBILITY
+
+internal const val PINNED_ROWS = """
+    SELECT m.volumeName, m.kind, m.mediaStoreId, m.relativePath, m.displayName, m.mimeType, m.width,
+           m.height, m.durationMillis, m.timelineInstant, m.dateAdded, m.generationModified, m.size
+    $PINNED_VISIBLE_NAMED
     ORDER BY p.sequence
+"""
+
+private const val SAME_ITEM = """m.volumeName = media_pin.volumeName AND m.kind = media_pin.kind
+    AND m.mediaStoreId = media_pin.mediaStoreId AND m.dateAdded = media_pin.dateAdded"""
+
+internal const val RECONCILED_PIN_CLEANUP = """
+    DELETE FROM media_pin WHERE (:allVolumes OR media_pin.volumeName IN (:volumes)) AND media_pin.volumeName IN (
+        SELECT v.volumeName FROM volume_checkpoint AS v
+        JOIN access_state AS a ON a.singletonId = 1 AND a.phase = 'READY'
+          AND a.imageGrant = 'FULL' AND a.videoGrant = 'FULL' AND v.committedAccessEpoch = a.accessEpoch
+        WHERE v.mounted = 1 AND v.reconcileState = 'READY')
+      AND (NOT EXISTS (SELECT 1 FROM media_item AS m WHERE $SAME_ITEM)
+        OR (media_pin.scopeKind = 'DIRECTORY' AND EXISTS (SELECT 1 FROM media_item AS m WHERE $SAME_ITEM
+          AND (m.volumeName != media_pin.scopeVolume OR COALESCE(m.relativePath, '') != media_pin.scopePath))))
+      AND NOT EXISTS (SELECT 1 FROM trash_item AS m WHERE $SAME_ITEM)
+      AND NOT EXISTS (SELECT 1 FROM mutation_key_claim AS c WHERE c.volumeName = media_pin.volumeName
+        AND c.kind = media_pin.kind AND c.mediaStoreId = media_pin.mediaStoreId)
+      AND NOT EXISTS (SELECT 1 FROM transfer_item AS ti LEFT JOIN transfer_operation AS op ON op.id = ti.operationId
+        WHERE ti.phase NOT IN ('DONE', 'SKIPPED') AND ti.kind = media_pin.kind
+          AND ((ti.sourceVolume = media_pin.volumeName AND ti.sourceId = media_pin.mediaStoreId)
+            OR (op.destinationVolume = media_pin.volumeName AND ti.outputId = media_pin.mediaStoreId)))
+      AND NOT EXISTS (SELECT 1 FROM edit_commit AS e WHERE e.phase NOT IN ('DONE', 'FAILED')
+        AND ((e.sourceVolume = media_pin.volumeName AND e.kind = media_pin.kind AND e.sourceId = media_pin.mediaStoreId)
+          OR (COALESCE(e.targetVolume, e.sourceVolume) = media_pin.volumeName
+            AND COALESCE(e.outputKind, e.kind) = media_pin.kind AND e.outputId = media_pin.mediaStoreId)))
 """
 
 @Dao
 abstract class PinDao {
-    @Query("""
-        SELECT COALESCE(MAX(s), 0) FROM (
-            SELECT MAX(sequence) AS s FROM album_pin
-            UNION ALL SELECT MAX(sequence) FROM folder_pin
-            UNION ALL SELECT MAX(sequence) FROM folder_shortcut
-            UNION ALL SELECT MAX(sequence) FROM media_pin)
-    """)
-    abstract suspend fun maxSequence(): Long
+    @Query("INSERT OR IGNORE INTO pin_sequence (singletonId, lastSequence) VALUES (1, 0)")
+    protected abstract suspend fun seedSequence()
+
+    @Query("UPDATE pin_sequence SET lastSequence = lastSequence + :count WHERE singletonId = 1")
+    protected abstract suspend fun advanceSequence(count: Int)
+
+    @Query("SELECT lastSequence FROM pin_sequence WHERE singletonId = 1")
+    abstract suspend fun lastSequence(): Long
+
+    @Transaction
+    open suspend fun reserveSequences(count: Int): Long {
+        seedSequence()
+        advanceSequence(count)
+        return lastSequence() - count + 1
+    }
 
     @Query("SELECT * FROM album_pin WHERE volumeName = :volume AND relativePath = :path")
     abstract suspend fun albumPin(volume: String, path: String): AlbumPinEntity?
@@ -44,6 +84,12 @@ abstract class PinDao {
 
     @Query("UPDATE album_aggregate SET pinRank = :rank WHERE volumeName = :volume AND relativePath = :path")
     abstract suspend fun setAlbumRank(volume: String, path: String, rank: Int)
+
+    @Query("SELECT * FROM folder_pin ORDER BY sequence")
+    abstract suspend fun folderPins(): List<FolderPinEntity>
+
+    @Query("SELECT * FROM folder_shortcut ORDER BY sequence")
+    abstract suspend fun shortcuts(): List<FolderShortcutEntity>
 
     @Query("SELECT EXISTS (SELECT 1 FROM folder_pin WHERE volumeName = :volume AND relativePath = :path)")
     abstract suspend fun folderPinned(volume: String, path: String): Boolean
@@ -107,21 +153,6 @@ abstract class PinDao {
     @Query("SELECT EXISTS (SELECT 1 FROM media_pin)")
     abstract suspend fun hasMediaPins(): Boolean
 
-    @Query("""
-        UPDATE OR REPLACE media_pin SET scopeVolume = :toVolume, scopePath = :toPath
-        WHERE scopeKind = 'DIRECTORY' AND scopeVolume = :fromVolume AND scopePath = :fromPath
-          AND volumeName = :volume AND kind = :kind AND mediaStoreId = :id
-    """)
-    abstract suspend fun moveDirectoryPins(
-        fromVolume: String,
-        fromPath: String,
-        toVolume: String,
-        toPath: String,
-        volume: String,
-        kind: MediaKind,
-        id: Long,
-    ): Int
-
     @Query("SELECT * FROM media_pin WHERE volumeName = :volume AND kind = :kind AND mediaStoreId = :id")
     abstract suspend fun mediaPinsOf(volume: String, kind: MediaKind, id: Long): List<MediaPinEntity>
 
@@ -135,18 +166,8 @@ abstract class PinDao {
     @Query(PINNED_ROWS)
     abstract suspend fun pinnedRows(scopeKind: PinScopeKind, scopeVolume: String, scopePath: String): List<HiddenMediaRow>
 
-    @Query("""
-        DELETE FROM media_pin WHERE scopeKind = 'DIRECTORY' AND volumeName IN (
-            SELECT v.volumeName FROM volume_checkpoint AS v
-            JOIN access_state AS a ON a.singletonId = 1 AND a.phase = 'READY'
-              AND a.imageGrant = 'FULL' AND a.videoGrant = 'FULL' AND v.committedAccessEpoch = a.accessEpoch
-            WHERE v.mounted = 1 AND v.reconcileState = 'READY') AND EXISTS (
-            SELECT 1 FROM media_item AS m WHERE m.volumeName = media_pin.volumeName
-              AND m.kind = media_pin.kind AND m.mediaStoreId = media_pin.mediaStoreId
-              AND m.dateAdded = media_pin.dateAdded
-              AND (m.volumeName != media_pin.scopeVolume OR COALESCE(m.relativePath, '') != media_pin.scopePath))
-    """)
-    abstract suspend fun pruneMissingMediaPins(): Int
+    @Query(RECONCILED_PIN_CLEANUP)
+    abstract suspend fun deleteReconciledPins(allVolumes: Boolean, volumes: List<String>): Int
 
     @Query("DELETE FROM media_pin WHERE scopeKind = :scopeKind AND scopeVolume = :scopeVolume AND scopePath = :scopePath AND volumeName = :volume AND kind = :kind AND mediaStoreId = :id AND dateAdded != :dateAdded")
     abstract suspend fun deleteStalePin(scopeKind: PinScopeKind, scopeVolume: String, scopePath: String, volume: String, kind: MediaKind, id: Long, dateAdded: Long): Int

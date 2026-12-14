@@ -92,8 +92,10 @@ class SelectionPinViewModelTest {
         override suspend fun removeDirectoryPins(album: AlbumId) = Unit
         override suspend fun prune() = 0
         override fun observeStrip(scope: PinScope): Flow<Either<TimelineReaderFailure, List<MediaTile>>> = emptyFlow()
-        override fun observePinnedFolders(parent: FolderId?): Flow<List<FolderEntry.Directory>> = emptyFlow()
-        override fun observeShortcuts(): Flow<List<FolderEntry.Directory>> = emptyFlow()
+        override fun observePinnedFolders(parent: FolderId?): Flow<Either<TimelineReaderFailure, List<FolderEntry.Directory>>> = emptyFlow()
+        override fun observeShortcuts(): Flow<Either<TimelineReaderFailure, List<FolderEntry.Directory>>> = emptyFlow()
+        override fun observeFolderPinIdentities(parent: FolderId?): Flow<Either<TimelineReaderFailure, List<FolderId>>> = emptyFlow()
+        override fun observeShortcutIdentities(): Flow<Either<TimelineReaderFailure, List<FolderId>>> = emptyFlow()
         override fun albumPinChanges(): Flow<Unit> = emptyFlow()
         override fun folderPinChanges(): Flow<Unit> = emptyFlow()
         override fun folderTreePinChanges(): Flow<Unit> = emptyFlow()

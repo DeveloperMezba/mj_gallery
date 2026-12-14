@@ -5,6 +5,9 @@
     <string name="browse_remove_shortcut">Remove from Folders shortcuts</string>
     <string name="browse_shortcuts">Shortcuts</string>
     <string name="browse_folder_options">Folder options</string>
-    <string name="browse_folder_show_all">Show all</string>
-    <string name="browse_folder_close">Close</string>
+    <plurals name="browse_folder_show_all">
+        <item quantity="one">Show all (%1$s)</item>
+        <item quantity="other">Show all (%1$s)</item>
+    </plurals>
+    <string name="browse_folder_show_less">Show less</string>
 </resources>

@@ -74,6 +74,47 @@ class PinScaleTest {
         } finally { database.close() }
     }
 
+    @Test fun pickupOfTenThousandRowsWithAndWithoutAlbumPins(): Unit = runBlocking {
+        context.deleteDatabase(name)
+        val database = buildLibraryDatabase(context, name)
+        try {
+            publish(database)
+            val epoch = requireNotNull(database.timelineDao().presentationSnapshot()).accessEpoch
+            val sql = database.openHelper.writableDatabase
+            fun count(query: String) = sql.query(query).use { it.moveToFirst(); it.getLong(0) }
+            assertEquals(0L, count("SELECT COUNT(*) FROM album_pin"))
+            val unpinnedMillis = timedNanos { pickup(database, epoch, COUNT + 1) } / 1e6
+            assertEquals((COUNT + PICKUP).toLong(), count("SELECT SUM(itemCount) FROM album_aggregate"))
+            val pins = RoomPins(database)
+            repeat(ALBUM_PINS) { pins.pinAlbum(AlbumId(volume, "Pictures/A$it/")) }
+            val pinnedMillis = timedNanos { pickup(database, epoch, COUNT + PICKUP + 1) } / 1e6
+            assertEquals((COUNT + 2 * PICKUP).toLong(), count("SELECT SUM(itemCount) FROM album_aggregate"))
+            Log.i(TAG, "items=$COUNT pickup=$PICKUP albumPins=0 pickup=${unpinnedMillis}ms " +
+                "albumPins=$ALBUM_PINS pickup=${pinnedMillis}ms")
+        } finally { database.close() }
+    }
+
+    private fun pickup(database: LibraryDatabase, epoch: Long, first: Int) {
+        val sql = database.openHelper.writableDatabase
+        sql.beginTransaction()
+        try {
+            sql.execSQL("""
+                WITH RECURSIVE n(value) AS (SELECT $first UNION ALL SELECT value + 1 FROM n WHERE value < ${first + PICKUP - 1})
+                INSERT INTO media_item (volumeName, kind, mediaStoreId, relativePath, displayName, mimeType, width, height,
+                    durationMillis, timelineInstant, dateAdded, generationModified, size, accessEpoch,
+                    timelineSortInstant, dateAddedSortValue, mediaStoreIdSortValue)
+                SELECT '$volume', 'IMAGE', value,
+                    CASE WHEN value % 10 = 0 THEN 'DCIM/Camera/' ELSE 'Pictures/A' || (value % $FOLDERS) || '/' END,
+                    'IMG_' || value || '.jpg', 'image/jpeg', 1, 1, 0, 1600000000000 + value * 60000,
+                    value, 1, value, $epoch, 1600000000000 + value * 60000, value, value
+                FROM n
+            """.trimIndent())
+            sql.setTransactionSuccessful()
+        } finally {
+            sql.endTransaction()
+        }
+    }
+
     private suspend fun median(block: suspend () -> Unit): Double {
         repeat(2) { block() }
         val samples = (1..RUNS).map { timedNanos { block() } / 1e6 }
@@ -110,6 +151,7 @@ class PinScaleTest {
         const val PINNED = 200
         const val ALBUM_PINS = 50
         const val SELECTION = 10_000
+        const val PICKUP = 10_000
         const val RUNS = 9
         const val STRIP_LIMIT_MILLIS = 50.0
         const val LOOKUP_LIMIT_MILLIS = 150.0

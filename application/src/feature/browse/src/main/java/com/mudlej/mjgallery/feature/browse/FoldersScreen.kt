@@ -4,6 +4,7 @@ import android.text.BidiFormatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
@@ -121,6 +123,8 @@ internal fun FoldersScreen(
     folderMenu: (@Composable (FolderId) -> List<MjOverflowItem>)? = null,
     folderActions: List<MjOverflowItem> = emptyList(),
     headerBlock: (@Composable () -> Unit)? = null,
+    pinnedReturnTarget: PinnedReturnTarget? = null,
+    onPinnedReturnPlaced: () -> Unit = {},
 ) {
     val content = state as? FoldersState.Content
     val pageRefreshFailed = content != null && !content.outdated && pagingIdentity == content.identity &&
@@ -131,6 +135,15 @@ internal fun FoldersScreen(
     val headerScroll = scrollingHeader.takeIf { folder == null || headerBlock != null }
     val headerHeight = if (folder == null) mjLargeHeaderHeight() else 0.dp
     val rootTitle = stringResource(R.string.browse_title_folders)
+    LaunchedEffect(pinnedReturnTarget, state) {
+        val target = pinnedReturnTarget ?: return@LaunchedEffect
+        if (state is FoldersState.Empty) {
+            headerScroll?.onPostScroll(androidx.compose.ui.geometry.Offset.Zero,
+                androidx.compose.ui.geometry.Offset(0f, Float.MAX_VALUE), androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput)
+            placePinnedFolderTarget(target, headerScroll)
+            onPinnedReturnPlaced()
+        }
+    }
     MjRegionAwareRootLayout(layoutRegions, ready = false, header = {
         if (selectionBar != null) selectionBar() else Column {
             MjTopAppBar(title = folder?.let { bidi.unicodeWrap(it.name) } ?: rootTitle,
@@ -163,14 +176,15 @@ internal fun FoldersScreen(
             }
         }
     }) { _, _, bottom, regionModifier ->
-        BrowseRefreshOverlay(content?.refreshing == true, regionModifier) { modifier ->
+        BrowseRefreshOverlay(content?.refreshing == true, regionModifier.onGloballyPositioned { pinnedReturnTarget?.body = it }) { modifier ->
             if (headerScroll != null) {
                 if (headerBlock == null) {
                     SideEffect { headerScroll.resize(0f) }
                     MjLargeHeader(rootTitle, stringResource(R.string.browse_folders_supporting), headerScroll)
                 } else {
                     val block = headerBlock
-                    Column(Modifier.onSizeChanged { headerScroll.resize(it.height.toFloat()) }
+                    Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true)
+                        .onSizeChanged { headerScroll.resize(it.height.toFloat()) }
                         .graphicsLayer { translationY = -headerScroll.collapsedPx }) {
                         if (folder == null) MjLargeHeader(rootTitle,
                             stringResource(R.string.browse_folders_supporting), headerScroll, travels = false)
@@ -195,7 +209,7 @@ internal fun FoldersScreen(
                     FolderGrid(state, items, pagingIdentity, preview, onOpenFolder, onAnchorChanged,
                         bottom, pageRefreshFailed, modifier, mediaGridConfiguration,
                         onMediaGridDensityChanged, onPlacement, coverPreview, prefetch, returning, returnedKey,
-                        headerScroll, folderMenu)
+                        headerScroll, folderMenu, pinnedReturnTarget, onPinnedReturnPlaced)
                 }
             }
         }
@@ -234,6 +248,8 @@ private fun FolderGrid(
     returnedKey: MediaKey?,
     headerScroll: MjHeaderScroll?,
     folderMenu: (@Composable (FolderId) -> List<MjOverflowItem>)?,
+    pinnedReturnTarget: PinnedReturnTarget?,
+    onPinnedReturnPlaced: () -> Unit,
 ) {
     val lastViewed = LocalLastViewedMedia.current.value
     val usingSeed = pagingIdentity != content.identity || items.itemSnapshotList.items.isEmpty()
@@ -262,6 +278,15 @@ private fun FolderGrid(
     MjHeaderSettle(headerScroll, grid)
     fun headerOffsetPx(): Int = headerScroll?.let { (it.heightPx - it.collapsedPx).roundToInt() } ?: 0
     var placed by remember(content.identity) { mutableStateOf(false) }
+    LaunchedEffect(pinnedReturnTarget, placed) {
+        if (pinnedReturnTarget != null && placed) {
+            grid.scrollToItem(0)
+            headerScroll?.onPostScroll(androidx.compose.ui.geometry.Offset.Zero,
+                androidx.compose.ui.geometry.Offset(0f, Float.MAX_VALUE), androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput)
+            placePinnedFolderTarget(pinnedReturnTarget, headerScroll)
+            onPinnedReturnPlaced()
+        }
+    }
     LaunchedEffect(content.identity, pagingIdentity, slots) {
         if (placed) return@LaunchedEffect
         val index = slots.indexOfFirst { it.key == targetKey }
@@ -484,3 +509,18 @@ internal fun folderContext(folder: FolderId): String {
 }
 
 private fun Int.folderScrollOffset() = if (this == Int.MIN_VALUE) Int.MAX_VALUE else -this
+
+private suspend fun placePinnedFolderTarget(target: PinnedReturnTarget, header: MjHeaderScroll?) {
+    val (body, tile) = snapshotFlow {
+        val body = target.body?.takeIf { it.isAttached }
+        val tile = target.tile?.takeIf { it.isAttached }
+        if (body == null || tile == null) null else body to tile
+    }.filterNotNull().first()
+    androidx.compose.runtime.withFrameNanos { }
+    val below = body.localBoundingBoxOf(tile, clipBounds = false).bottom - body.size.height
+    if (below > 0f && header != null) {
+        header.onPreScroll(androidx.compose.ui.geometry.Offset(0f, -below),
+            androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput)
+    }
+    target.place()
+}

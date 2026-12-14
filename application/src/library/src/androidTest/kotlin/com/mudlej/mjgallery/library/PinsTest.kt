@@ -121,7 +121,9 @@ class PinsTest {
             assertEquals(listOf(key(5)), strip(pins, PinScope.Timeline))
             assertEquals(emptySet<MediaKey>(), pins.pinnedAmong(listOf(key(3))))
             assertEquals(emptySet<MediaKey>(), pins.pinnedIn(directory, listOf(key(5))))
-            assertEquals(1, pins.prune())
+            assertEquals(2, pins.prune())
+            assertEquals(listOf(key(5)), strip(pins, PinScope.Timeline))
+            assertEquals(listOf(key(2)), strip(pins, directory))
         } finally { fixture.close() }
     }
 
@@ -205,8 +207,7 @@ class PinsTest {
             assertEquals(1, pins.pin(from, listOf(key(1))))
             assertEquals(listOf(key(1)), strip(pins, from))
 
-            assertEquals(1, fixture.database.pinDao()
-                .moveDirectoryPins(volume, albumA, volume, albumB, volume, MediaKind.IMAGE, 1L))
+            pins.carryMovePins(PinMediaIdentity(key(1), 1L, albumA), PinMediaIdentity(key(1), 1L, albumB))
 
             fixture.publish(listOf(fixture.staged(volume, MediaKind.IMAGE, 1, 1_000L, 1L).copy(relativePath = albumB)))
             assertEquals(emptySet<MediaKey>(), pins.pinnedIn(from, listOf(key(1))))

@@ -3,23 +3,26 @@ package com.mudlej.mjgallery.feature.browse
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mudlej.mjgallery.domain.media.FolderId
+import arrow.core.Either
 import com.mudlej.mjgallery.library.FolderEntry
 import com.mudlej.mjgallery.library.Pins
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.launch
 
 @HiltViewModel
 internal class FolderPinViewModel @Inject constructor(private val pins: Pins) : ViewModel() {
-    fun pinnedFolders(parent: FolderId?): Flow<List<FolderEntry.Directory>> = pins.observePinnedFolders(parent)
+    fun pinnedFolders(parent: FolderId?): Flow<List<FolderEntry.Directory>> =
+        pins.observePinnedFolders(parent).lastGood()
 
-    fun shortcuts(): Flow<List<FolderEntry.Directory>> = pins.observeShortcuts()
+    fun shortcuts(): Flow<List<FolderEntry.Directory>> = pins.observeShortcuts().lastGood()
 
-    fun state(folder: FolderId): Flow<FolderPinState> = pins.folderPinChanges().map {
-        FolderPinState(pins.folderPinned(folder), pins.hasShortcut(folder))
-    }
+    fun identities(parent: FolderId?): Flow<List<FolderId>> = pins.observeFolderPinIdentities(parent).lastGood()
+
+    fun shortcutIdentities(): Flow<List<FolderId>> = pins.observeShortcutIdentities().lastGood()
 
     fun setPinned(folder: FolderId, pinned: Boolean) {
         viewModelScope.launch { if (pinned) pins.pinFolder(folder) else pins.unpinFolder(folder) }
@@ -30,4 +33,5 @@ internal class FolderPinViewModel @Inject constructor(private val pins: Pins) : 
     }
 }
 
-internal data class FolderPinState(val pinned: Boolean, val shortcut: Boolean)
+internal fun <E, T> Flow<Either<E, List<T>>>.lastGood(): Flow<List<T>> =
+    runningFold(null as List<T>?) { previous, result -> result.getOrNull() ?: previous }.mapNotNull { it }

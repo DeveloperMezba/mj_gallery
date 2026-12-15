@@ -105,6 +105,19 @@ class TimelineScreenTest {
     }
 
     @Test
+    fun theFirstLibraryScanShowsTheLoadingIndicatorInsteadOfBlankTiles() = with(fixture) {
+        compose.mainClock.autoAdvance = false
+        setTimeline(TimelineScreenState.Loading)
+        compose.mainClock.advanceTimeBy(1_000)
+
+        compose.onNodeWithTag("timeline-skeleton-grid").assertDoesNotExist()
+        compose.onNodeWithText("Loading photos.").assertIsDisplayed()
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo,
+            androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        compose.mainClock.autoAdvance = true
+    }
+
+    @Test
     fun revisionMismatchShowsLoadingInsteadOfStalePageValuesOrPlaceholders() = with(fixture) {
         val stale = listOf(item(id = 7, ordinal = 50_000, revision = 7, startsDay = true))
         setTimeline(content(itemCount = 100_000, revision = 8).copy(navigationIndex = null), stale)

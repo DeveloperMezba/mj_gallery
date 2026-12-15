@@ -227,6 +227,7 @@ private fun fitTimelineColumns(
 
 sealed interface TimelineScreenState {
     data object Bootstrapping : TimelineScreenState
+    data object Loading : TimelineScreenState
     data object Opening : TimelineScreenState
     data class PermissionRequired(val scope: MediaAccessScope) : TimelineScreenState
     data class Content(

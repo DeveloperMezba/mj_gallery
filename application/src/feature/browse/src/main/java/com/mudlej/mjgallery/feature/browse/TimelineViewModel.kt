@@ -85,7 +85,7 @@ internal class TimelineViewModel private constructor(
     private val query = MutableStateFlow(anchor?.generationIdentity?.query
         ?: TimelineQuery(savedStateHandle.timelineSortDirection(), ZoneId.systemDefault().id, savedStateHandle.timelineSortField()))
     private val mutablePresentation = MutableStateFlow(EMPTY_TIMELINE_PRESENTATION.copy(
-        state = if (libraryStates.value is LibraryState.Ready) TimelineScreenState.Opening else TimelineScreenState.Bootstrapping,
+        state = if (libraryStates.value is LibraryState.Ready) TimelineScreenState.Opening else libraryStates.value.toScreenState(),
     ))
     val presentation = mutablePresentation.asStateFlow()
     val state = presentation.map { it.state }.stateIn(viewModelScope, SharingStarted.Eagerly, TimelineScreenState.Bootstrapping)

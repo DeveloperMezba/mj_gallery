@@ -30,7 +30,7 @@ class TimelineViewModelTest {
 
     @Test
     fun `library phases reduce without inferring empty from paging`() {
-        assertEquals(TimelineScreenState.Bootstrapping, LibraryState.Bootstrapping.toScreenState())
+        assertEquals(TimelineScreenState.Loading, LibraryState.Bootstrapping.toScreenState())
         assertInstanceOf(
             TimelineScreenState.PermissionRequired::class.java,
             LibraryState.Denied(DENIED).toScreenState(),

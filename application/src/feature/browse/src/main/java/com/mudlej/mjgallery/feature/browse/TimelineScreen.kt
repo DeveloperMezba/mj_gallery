@@ -53,6 +53,7 @@ import com.mudlej.mjgallery.design.MjCorners
 import com.mudlej.mjgallery.design.MjHeaderScroll
 import com.mudlej.mjgallery.design.MjIconGlyph
 import com.mudlej.mjgallery.design.MjLargeHeader
+import com.mudlej.mjgallery.design.MjLoadingState
 import com.mudlej.mjgallery.design.MjOverflowItem
 import com.mudlej.mjgallery.design.MjOverflowMenu
 import com.mudlej.mjgallery.design.MjPermissionScope
@@ -217,6 +218,7 @@ private fun TimelineBody(
     if (state !is TimelineScreenState.Content) largeHeader?.invoke()
     when (state) {
         TimelineScreenState.Opening -> Box(modifier.fillMaxSize())
+        TimelineScreenState.Loading -> MjLoadingState(stringResource(R.string.browse_timeline_loading), modifier = below)
         TimelineScreenState.Bootstrapping -> TimelineSkeletonGrid(
             gridConfiguration,
             bottomOverlayClearanceDp,

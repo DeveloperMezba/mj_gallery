@@ -155,7 +155,10 @@ class ViewerSwipeCloseInstalledTest {
                 val back = fitted
 
                 doubleTap()
-                val zoomed = awaitZoom(back)
+                val filled = awaitZoom(back)
+                SystemClock.sleep(500)
+                doubleTap()
+                val zoomed = awaitZoom(filled)
                 assertNotEquals(back, zoomed)
                 SystemClock.sleep(500)
                 val fitHeight = minOf(device.displayWidth * 2160 / 1440, device.displayHeight)

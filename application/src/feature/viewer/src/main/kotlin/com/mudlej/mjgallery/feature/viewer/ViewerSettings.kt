@@ -13,6 +13,7 @@ data class ViewerSettings(
     val seekStepSeconds: Int = 5,
     val keepScreenOn: Boolean = true,
     val doubleTapZoom: Float = 2f,
+    val doubleTapSteps: Boolean = true,
     val animatedAutoplay: Boolean = true,
     val keepSystemBars: Boolean = false,
 ) {
@@ -32,6 +33,7 @@ fun AppPreferences.viewerSettings() = ViewerSettings(
     seekStepSeconds = seekStep.seconds,
     keepScreenOn = isOn(AppToggle.VIDEO_KEEP_SCREEN_ON),
     doubleTapZoom = doubleTapZoom.scale,
+    doubleTapSteps = isOn(AppToggle.DOUBLE_TAP_STEPS),
     animatedAutoplay = isOn(AppToggle.ANIMATED_AUTOPLAY),
     keepSystemBars = isOn(AppToggle.VIEWER_SYSTEM_BARS),
 )

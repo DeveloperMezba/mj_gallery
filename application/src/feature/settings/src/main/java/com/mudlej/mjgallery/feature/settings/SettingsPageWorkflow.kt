@@ -24,6 +24,7 @@ import com.mudlej.mjgallery.preferences.AppPreferences
 import com.mudlej.mjgallery.preferences.AppTheme
 import com.mudlej.mjgallery.preferences.AppToggle
 import com.mudlej.mjgallery.preferences.CollectionLayout
+import com.mudlej.mjgallery.preferences.DoubleTapZoom
 import com.mudlej.mjgallery.preferences.PreferenceLoadState
 import com.mudlej.mjgallery.preferences.PreferenceReadFailure
 import com.mudlej.mjgallery.preferences.PreferenceStore
@@ -63,6 +64,7 @@ internal sealed interface SettingsPageAction {
     data class AlbumsLayout(val value: CollectionLayout) : SettingsPageAction
     data class Toggle(val toggle: AppToggle, val enabled: Boolean) : SettingsPageAction
     data class Choice(val choice: AppChoice, val value: Enum<*>) : SettingsPageAction
+    data class DoubleTap(val steps: Boolean, val zoom: DoubleTapZoom) : SettingsPageAction
 }
 
 internal data class SettingsPageWorkflowState(
@@ -139,6 +141,8 @@ internal class SettingsPageViewModel @Inject constructor(
 
     fun selectChoice(choice: AppChoice, value: Enum<*>) = admit(SettingsPageAction.Choice(choice, value))
 
+    fun setDoubleTap(steps: Boolean, zoom: DoubleTapZoom) = admit(SettingsPageAction.DoubleTap(steps, zoom))
+
     fun setAskHowToShare(enabled: Boolean) {
         if (enabled && mutableState.value.preferences?.shareChoice != null) admit(SettingsPageAction.AskHowToShare)
     }
@@ -174,6 +178,9 @@ internal class SettingsPageViewModel @Inject constructor(
                 is SettingsPageAction.AlbumsLayout -> store.updateAlbumsLayout(action.value)
                 is SettingsPageAction.Toggle -> store.updateToggle(action.toggle, action.enabled)
                 is SettingsPageAction.Choice -> store.updateChoice(action.choice, action.value)
+                is SettingsPageAction.DoubleTap -> store.updateToggle(AppToggle.DOUBLE_TAP_STEPS, action.steps).let {
+                    if (it is Either.Left) it else store.updateChoice(AppChoice.DOUBLE_TAP_ZOOM, action.zoom)
+                }
             }
             mutableState.update {
                 it.copy(
@@ -270,6 +277,7 @@ fun SettingsPageRoute(
             onSelectAlbumsLayout = model::selectAlbumsLayout,
             onSetToggle = model::setToggle,
             onSelectChoice = model::selectChoice,
+            onSetDoubleTap = model::setDoubleTap,
             onRetry = model::retry,
         ),
     )

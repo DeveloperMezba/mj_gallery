@@ -123,6 +123,6 @@ class ViewerGifEditTest {
         override fun discardOpening(id: String?) = Unit
         @Composable override fun Fit(frame: ViewerFrame, modifier: Modifier) = Unit
         @Composable override fun Still(frame: ViewerFrame, modifier: Modifier, onClickLabel: String,
-            description: String, doubleTapZoom: Float, onFitted: (Boolean) -> Unit, onClick: () -> Unit) = Unit
+            description: String, doubleTapZoom: Float, doubleTapSteps: Boolean, onFitted: (Boolean) -> Unit, onClick: () -> Unit) = Unit
     }
 }

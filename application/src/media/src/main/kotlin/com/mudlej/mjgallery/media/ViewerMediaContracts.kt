@@ -27,6 +27,7 @@ interface StillZoomRenderer {
         onClickLabel: String,
         description: String = frame.source.displayName,
         doubleTapZoom: Float = DOUBLE_TAP_ZOOM,
+        doubleTapSteps: Boolean = true,
         onFitted: (Boolean) -> Unit = {},
         onClick: () -> Unit,
     )

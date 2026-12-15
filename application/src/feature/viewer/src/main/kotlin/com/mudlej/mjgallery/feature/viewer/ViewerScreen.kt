@@ -276,7 +276,7 @@ fun ViewerScreen(
                                 }))
                             if (selected && playback.animated == false) {
                                 stills.Still(checkNotNull(ready), Modifier.fillMaxSize(), toggleLabel, description,
-                                    settings.doubleTapZoom, onFitted = { fitted = it }) { chrome = !chrome }
+                                    settings.doubleTapZoom, settings.doubleTapSteps, onFitted = { fitted = it }) { chrome = !chrome }
                             } else {
                                 val animating = selected && state.confirmed && gif != null && playback.key == page.media.key &&
                                     playback.frameReady && playback.failure == null
@@ -298,7 +298,7 @@ fun ViewerScreen(
                                 BidiFormatter.getInstance().unicodeWrap(page.media.displayName),
                                 shown.firstOrdinal + index + 1, shown.count)
                             if (selected) stills.Still(checkNotNull(ready), Modifier.fillMaxSize(), toggleLabel, description,
-                                settings.doubleTapZoom, onFitted = { fitted = it }) { chrome = !chrome }
+                                settings.doubleTapZoom, settings.doubleTapSteps, onFitted = { fitted = it }) { chrome = !chrome }
                             else images.Fit(checkNotNull(ready), Modifier.fillMaxSize())
                         }
                         else -> {

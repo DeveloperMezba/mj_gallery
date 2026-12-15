@@ -47,7 +47,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import me.saket.telephoto.zoomable.DoubleClickToZoomListener
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.rememberZoomableState
 import me.saket.telephoto.zoomable.zoomable
@@ -336,10 +335,7 @@ internal class ViewerGif(
                 Box(Modifier.fillMaxSize().zoomable(
                     state = zoom,
                     onClick = { onClick() },
-                    onDoubleClick = DoubleClickToZoomListener { state, centroid ->
-                        DoubleClickToZoomListener.cycle(maxZoomFactor = doubleTapTarget(doubleTapZoom))
-                            .onDoubleClick(state, centroid)
-                    },
+                    onDoubleClick = steppedDoubleTapZoom({ doubleTapZoom }),
                 ))
             }
         }

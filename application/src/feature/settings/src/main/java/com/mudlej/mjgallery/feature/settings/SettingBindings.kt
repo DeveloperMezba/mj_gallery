@@ -22,6 +22,7 @@ internal val SettingTarget.toggle: AppToggle?
         SettingTarget.ANIMATED_AUTOPLAY -> AppToggle.ANIMATED_AUTOPLAY
         SettingTarget.VIEWER_SYSTEM_BARS -> AppToggle.VIEWER_SYSTEM_BARS
         SettingTarget.MEMORY_VIDEOS_MUTED -> AppToggle.MEMORY_VIDEOS_MUTED
+        SettingTarget.DOUBLE_TAP_ZOOM -> AppToggle.DOUBLE_TAP_STEPS
         else -> null
     }
 
@@ -45,6 +46,7 @@ internal fun choiceLabel(value: Enum<*>): Int = when (value) {
     VideoResume.UNTIL_EXIT -> R.string.settings_video_resume_until_exit
     VideoResume.RESTART -> R.string.settings_video_resume_restart
     VideoResume.REMEMBER -> R.string.settings_video_resume_remember
+    DoubleTapZoom.FILL -> R.string.settings_zoom_fill
     DoubleTapZoom.X2 -> R.string.settings_zoom_2
     DoubleTapZoom.X3 -> R.string.settings_zoom_3
     DoubleTapZoom.X4 -> R.string.settings_zoom_4

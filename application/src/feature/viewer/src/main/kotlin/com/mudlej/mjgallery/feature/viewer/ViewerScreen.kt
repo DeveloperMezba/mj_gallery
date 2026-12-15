@@ -188,12 +188,12 @@ fun ViewerScreen(
     ViewerMessages(model, messages)
     ViewerUnhideConfirmation(model)
     BackHandler { close() }
-    val move: (Int) -> Unit = { delta ->
-        scope.launch { pager.animateScrollToPage((pager.currentPage + delta).coerceIn(0, shown.pages.lastIndex)) }
-    }
-    val toggleLabel = stringResource(if (chrome) R.string.viewer_hide_controls else R.string.viewer_show_controls)
     val swipe = remember { ViewerSwipeState() }
     var fitted by remember { mutableStateOf(false) }
+    val move: (Int) -> Unit = { delta ->
+        if (!swipe.closing) scope.launch { pager.animateScrollToPage((pager.currentPage + delta).coerceIn(0, shown.pages.lastIndex)) }
+    }
+    val toggleLabel = stringResource(if (chrome) R.string.viewer_hide_controls else R.string.viewer_show_controls)
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).testTag("media-viewer")
         .semantics { testTagsAsResourceId = true }
         .onPreviewKeyEvent {
@@ -214,7 +214,7 @@ fun ViewerScreen(
         val chromeInsets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
         SideEffect { swipe.extent = height.toFloat() }
         HorizontalPager(pager, key = { shown.pages[it].media.key.toString() }, beyondViewportPageCount = 1,
-            modifier = Modifier.fillMaxSize()) { index ->
+            userScrollEnabled = !swipe.closing, modifier = Modifier.fillMaxSize()) { index ->
             val shownPage = shown.pages[index]
             val page = if (shownPage.media.key == request.item.key)
                 state.pages.firstOrNull { it.media.key == request.item.key } ?: shownPage else shownPage

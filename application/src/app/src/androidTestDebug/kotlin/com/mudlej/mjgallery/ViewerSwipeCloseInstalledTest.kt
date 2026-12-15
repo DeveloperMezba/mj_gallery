@@ -43,7 +43,7 @@ class ViewerSwipeCloseInstalledTest {
         instrumentation.uiAutomation.grantRuntimePermission(context.packageName,
             if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE)
         fun zoom(): String? {
-            instrumentation.uiAutomation.clearCache()
+            instrumentation.uiAutomation.dropCachedTree()
             fun find(node: android.view.accessibility.AccessibilityNodeInfo?): String? {
                 if (node == null) return null
                 if (node.contentDescription?.contains(prefix) == true && node.stateDescription != null) {
@@ -53,6 +53,20 @@ class ViewerSwipeCloseInstalledTest {
             }
             return instrumentation.uiAutomation.windows.firstNotNullOfOrNull { find(it.root) }
                 ?: find(instrumentation.uiAutomation.rootInActiveWindow)
+        }
+        fun imageBounds(): android.graphics.Rect {
+            instrumentation.uiAutomation.dropCachedTree()
+            fun find(node: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+                if (node == null) return null
+                if (node.contentDescription?.contains(prefix) == true && node.stateDescription != null) return node
+                return (0 until node.childCount).firstNotNullOfOrNull { find(node.getChild(it)) }
+            }
+            val node = checkNotNull(instrumentation.uiAutomation.windows.firstNotNullOfOrNull { find(it.root) })
+            return android.graphics.Rect().also(node::getBoundsInScreen)
+        }
+        fun pixel(x: Int, y: Int): Int {
+            val shot = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+            try { return shot.getPixel(x, y) } finally { shot.recycle() }
         }
         fun awaitZoom(changedFrom: String?): String {
             val deadline = SystemClock.uptimeMillis() + 3000
@@ -79,7 +93,7 @@ class ViewerSwipeCloseInstalledTest {
         }
         fun resetZoom() {
             val label = context.getString(com.mudlej.mjgallery.media.R.string.media_zoom_reset)
-            instrumentation.uiAutomation.clearCache()
+            instrumentation.uiAutomation.dropCachedTree()
             fun find(node: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
                 if (node == null) return null
                 if (node.contentDescription?.contains(prefix) == true && node.stateDescription != null) return node
@@ -92,7 +106,8 @@ class ViewerSwipeCloseInstalledTest {
         fun awaitFitted(fitted: String) {
             val deadline = SystemClock.uptimeMillis() + 3000
             while (zoom() != fitted && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(16)
-            assertEquals("Double-tap returns to the fitted photo", fitted, zoom())
+            assertEquals("The photo is back at fit size", fitted, zoom())
+            SystemClock.sleep(500)
         }
         fun stillOpen(): Boolean {
             SystemClock.sleep(600)
@@ -111,7 +126,9 @@ class ViewerSwipeCloseInstalledTest {
                 }))
                 uris += uri
                 val bitmap = Bitmap.createBitmap(1440, if (index == 1) 2160 else 960, Bitmap.Config.ARGB_8888)
-                bitmap.eraseColor(0xff2979cc.toInt())
+                bitmap.eraseColor(BLUE)
+                android.graphics.Canvas(bitmap).drawRect(0f, bitmap.height / 2f, bitmap.width.toFloat(), bitmap.height.toFloat(),
+                    android.graphics.Paint().apply { color = ORANGE })
                 resolver.openOutputStream(uri, "w").use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, requireNotNull(it))) }
                 bitmap.recycle()
                 assertEquals(1, resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null))
@@ -124,22 +141,28 @@ class ViewerSwipeCloseInstalledTest {
                 val fitted = awaitZoom(null)
                 assertTrue(fitted.contains("$prefix-1.png"))
 
+                val resting = imageBounds()
                 device.swipe(x, y, x, y + 40, 20)
-                assertTrue("A short slow drag springs back", stillOpen())
+                assertTrue("A short slow drag keeps the viewer open", stillOpen())
+                assertEquals("A short slow drag springs back to where the photo was", resting, imageBounds())
 
                 device.swipe(device.displayWidth * 3 / 4, y, device.displayWidth / 4, y + device.displayHeight / 20, 12)
                 assertTrue("A mostly sideways swipe pages", stillOpen())
                 val paged = awaitZoom(fitted)
                 assertFalse(paged.contains("$prefix-1.png"))
                 device.swipe(device.displayWidth / 4, y, device.displayWidth * 3 / 4, y, 12)
-                val back = awaitZoom(paged)
-                assertTrue(back.contains("$prefix-1.png"))
+                awaitFitted(fitted)
+                val back = fitted
 
                 doubleTap()
                 val zoomed = awaitZoom(back)
                 assertNotEquals(back, zoomed)
+                SystemClock.sleep(500)
+                val probeY = device.displayHeight / 2 + device.displayHeight / 6
+                assertEquals("The zoomed photo shows its lower half below the middle", ORANGE, pixel(x, probeY))
                 device.swipe(x, y, x, y + device.displayHeight / 3, 30)
                 assertTrue("A zoomed photo pans instead of closing", stillOpen())
+                assertEquals("Dragging a zoomed photo down pans it to its upper half", BLUE, pixel(x, probeY))
                 resetZoom()
                 awaitFitted(back)
 
@@ -148,7 +171,6 @@ class ViewerSwipeCloseInstalledTest {
                 assertNotEquals(back, zoom())
                 resetZoom()
                 awaitFitted(back)
-                SystemClock.sleep(400)
 
                 device.swipe(x, y, x, y + device.displayHeight / 3, 30)
                 assertTrue("A long drag down closes the viewer", device.wait(Until.gone(By.res("media-viewer")), 3_000))
@@ -160,5 +182,10 @@ class ViewerSwipeCloseInstalledTest {
             uris.forEach { resolver.delete(it, null, null) }
             Configurator.getInstance().waitForIdleTimeout = timeout
         }
+    }
+
+    private companion object {
+        const val BLUE = 0xff2979cc.toInt()
+        const val ORANGE = 0xffcf6535.toInt()
     }
 }

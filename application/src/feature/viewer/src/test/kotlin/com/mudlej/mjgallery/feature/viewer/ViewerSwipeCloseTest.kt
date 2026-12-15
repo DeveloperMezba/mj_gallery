@@ -7,10 +7,22 @@ import org.junit.jupiter.api.Test
 
 class ViewerSwipeCloseTest {
     @Test fun onlyAMostlyDownwardDragStartsASwipe() {
-        assertTrue(swipeStartsDown(dx = 5f, dy = 20f))
-        assertFalse(swipeStartsDown(dx = 0f, dy = -20f))
-        assertFalse(swipeStartsDown(dx = 20f, dy = 20f))
-        assertFalse(swipeStartsDown(dx = -30f, dy = 10f))
+        assertTrue(swipeStarts(dx = 5f, dy = 20f, held = false))
+        assertFalse(swipeStarts(dx = 0f, dy = -20f, held = false))
+        assertFalse(swipeStarts(dx = 20f, dy = 20f, held = false))
+        assertFalse(swipeStarts(dx = -30f, dy = 10f, held = false))
+    }
+
+    @Test fun aPhotoCaughtWhileSpringingBackCanAlsoBePushedUp() {
+        assertTrue(swipeStarts(dx = 5f, dy = -20f, held = true))
+        assertFalse(swipeStarts(dx = 30f, dy = -10f, held = true))
+    }
+
+    @Test fun grabbingAPhotoKeepsWhereItIs() {
+        val state = ViewerSwipeState().apply { extent = 1000f }
+        state.dragTo(200f)
+        assertEquals(200f, state.grab())
+        assertEquals(200f, state.offset)
     }
 
     @Test fun aLongDragOrADownwardFlingCloses() {

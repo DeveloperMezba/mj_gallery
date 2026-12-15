@@ -31,7 +31,7 @@ private const val MIN_SCALE = 0.85f
 internal fun swipeCloses(offset: Float, velocity: Float, distance: Float, minimumVelocity: Float): Boolean =
     offset > distance || velocity > minimumVelocity && offset > 0f
 
-internal fun swipeStartsDown(dx: Float, dy: Float): Boolean = dy > 0f && dy > abs(dx)
+internal fun swipeStarts(dx: Float, dy: Float, held: Boolean): Boolean = (held || dy > 0f) && abs(dy) > abs(dx)
 
 @Stable
 internal class ViewerSwipeState {
@@ -44,6 +44,11 @@ internal class ViewerSwipeState {
 
     val fraction: Float get() = (offset / (extent * 0.5f).coerceAtLeast(1f)).coerceIn(0f, 1f)
     val scale: Float get() = 1f - (1f - MIN_SCALE) * fraction
+
+    fun grab(): Float {
+        settle?.cancel()
+        return offset
+    }
 
     fun dragTo(value: Float) {
         settle?.cancel()
@@ -74,30 +79,32 @@ internal fun Modifier.swipeToClose(
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         if (state.closing || !enabled()) return@awaitEachGesture
+        val base = state.grab()
         val slop = viewConfiguration.touchSlop
-        var start: PointerInputChange? = null
-        while (start == null) {
-            val event = awaitPointerEvent()
-            val change = event.single(down.id)?.takeIf { it.pressed && !it.isConsumed } ?: return@awaitEachGesture
-            val delta = change.position - down.position
-            if (delta.getDistance() > slop) {
-                if (!swipeStartsDown(delta.x, delta.y) || !enabled()) return@awaitEachGesture
-                start = change
-            }
-        }
-        start.consume()
-        state.dragTo(start.position.y - down.position.y)
-        val velocity = VelocityTracker()
-        velocity.addPosition(start.uptimeMillis, start.position)
         var released = false
         try {
+            val velocity = VelocityTracker()
+            velocity.addPosition(down.uptimeMillis, down.position)
+            var start: PointerInputChange? = null
+            while (start == null) {
+                val event = awaitPointerEvent()
+                val change = event.single(down.id)?.takeIf { it.pressed && !it.isConsumed } ?: return@awaitEachGesture
+                velocity.addPosition(change.uptimeMillis, change.position)
+                val delta = change.position - down.position
+                if (delta.getDistance() > slop) {
+                    if (!swipeStarts(delta.x, delta.y, held = base > 0f) || !enabled()) return@awaitEachGesture
+                    start = change
+                }
+            }
+            start.consume()
+            state.dragTo(base + start.position.y - down.position.y)
             while (!released) {
                 val change = awaitPointerEvent().single(down.id) ?: break
                 if (change.pressed && change.isConsumed) break
                 velocity.addPosition(change.uptimeMillis, change.position)
                 if (change.pressed) {
                     change.consume()
-                    state.dragTo(change.position.y - down.position.y)
+                    state.dragTo(base + change.position.y - down.position.y)
                 } else {
                     released = true
                     state.release(scope, swipeCloses(state.offset, velocity.calculateVelocity().y, distance, minimumVelocity),
@@ -105,7 +112,7 @@ internal fun Modifier.swipeToClose(
                 }
             }
         } finally {
-            if (!released) state.release(scope, close = false)
+            if (!released && state.offset > 0f) state.release(scope, close = false)
         }
     }
 }

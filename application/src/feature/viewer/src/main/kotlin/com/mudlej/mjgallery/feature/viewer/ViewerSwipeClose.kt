@@ -40,15 +40,22 @@ internal class ViewerSwipeState {
     var extent by mutableFloatStateOf(1f)
     var closing by mutableStateOf(false)
         private set
+    var held = false
+        private set
     private var settle: Job? = null
 
-    val active: Boolean get() = closing || offset > 0f
+    val active: Boolean get() = closing || held || offset > 0f
     val fraction: Float get() = (offset / (extent * 0.5f).coerceAtLeast(1f)).coerceIn(0f, 1f)
     val scale: Float get() = 1f - (1f - MIN_SCALE) * fraction
 
     fun grab(): Float {
         settle?.cancel()
+        held = true
         return offset
+    }
+
+    fun letGo() {
+        held = false
     }
 
     fun dragTo(value: Float) {
@@ -113,6 +120,7 @@ internal fun Modifier.swipeToClose(
                 }
             }
         } finally {
+            state.letGo()
             if (!released && state.offset > 0f) state.release(scope, close = false)
         }
     }

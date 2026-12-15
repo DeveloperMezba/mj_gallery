@@ -27,6 +27,15 @@ class ViewerSwipeCloseTest {
         assertEquals(200f, state.offset)
     }
 
+    @Test fun aHeldPhotoStaysActiveEvenBackAtItsStart() {
+        val state = ViewerSwipeState().apply { extent = 1000f }
+        state.grab()
+        state.dragTo(0f)
+        assertTrue(state.active)
+        state.letGo()
+        assertFalse(state.active)
+    }
+
     @Test fun aLongDragOrADownwardFlingCloses() {
         assertTrue(swipeCloses(offset = 130f, velocity = 0f, distance = 120f, minimumVelocity = 900f))
         assertTrue(swipeCloses(offset = 30f, velocity = 1200f, distance = 120f, minimumVelocity = 900f))

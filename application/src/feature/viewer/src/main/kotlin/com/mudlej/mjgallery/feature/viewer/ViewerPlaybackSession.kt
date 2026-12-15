@@ -51,7 +51,7 @@ internal class ViewerPlaybackSession(
         if (animatedSource != null && animated == null) {
             animated = animatedFactory.create().also {
                 it.setAutoplay(settings().animatedAutoplay)
-                it.setDoubleTapZoom(settings().doubleTapZoom)
+                it.setDoubleTapZoom(settings().doubleTapZoom, settings().doubleTapSteps)
                 it.setForeground(foreground)
             }
         }

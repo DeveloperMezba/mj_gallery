@@ -306,6 +306,11 @@ interface PreferenceStore {
 
     suspend fun updateChoice(choice: AppChoice, value: Enum<*>): Either<PreferenceUpdateFailure, Unit>
 
+    suspend fun updateDoubleTapZoom(steps: Boolean, zoom: DoubleTapZoom): Either<PreferenceUpdateFailure, Unit> =
+        updateToggle(AppToggle.DOUBLE_TAP_STEPS, steps).let {
+            if (it is Either.Left) it else updateChoice(AppChoice.DOUBLE_TAP_ZOOM, zoom)
+        }
+
     suspend fun recordHideTipShown(): Either<PreferenceUpdateFailure, Unit>
 
     suspend fun disableHideTip(): Either<PreferenceUpdateFailure, Unit>

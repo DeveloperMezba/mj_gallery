@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material3.AlertDialog
@@ -96,7 +98,7 @@ private fun DoubleTapZoomDialog(
         onDismissRequest = { onClose(steps, zoom) },
         title = { Text(title, style = MaterialTheme.typography.headlineSmallEmphasized) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(MjSpacing.md)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(MjSpacing.md)) {
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(MjSpacing.sm)) {
                     ZoomStyleCard(stringResource(R.string.settings_double_tap_steps),

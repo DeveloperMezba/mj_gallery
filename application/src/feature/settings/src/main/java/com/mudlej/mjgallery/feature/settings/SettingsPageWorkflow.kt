@@ -178,9 +178,7 @@ internal class SettingsPageViewModel @Inject constructor(
                 is SettingsPageAction.AlbumsLayout -> store.updateAlbumsLayout(action.value)
                 is SettingsPageAction.Toggle -> store.updateToggle(action.toggle, action.enabled)
                 is SettingsPageAction.Choice -> store.updateChoice(action.choice, action.value)
-                is SettingsPageAction.DoubleTap -> store.updateToggle(AppToggle.DOUBLE_TAP_STEPS, action.steps).let {
-                    if (it is Either.Left) it else store.updateChoice(AppChoice.DOUBLE_TAP_ZOOM, action.zoom)
-                }
+                is SettingsPageAction.DoubleTap -> store.updateDoubleTapZoom(action.steps, action.zoom)
             }
             mutableState.update {
                 it.copy(

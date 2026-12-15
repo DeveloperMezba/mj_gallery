@@ -1,6 +1,7 @@
 package com.mudlej.mjgallery.media
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntSize
 import me.saket.telephoto.zoomable.DoubleClickToZoomListener
 import me.saket.telephoto.zoomable.ZoomableState
@@ -30,12 +31,17 @@ internal fun doubleTapSteps(fill: Float, target: Float, steps: Boolean = true): 
 internal fun nextDoubleTapZoom(current: Float, fill: Float, target: Float, steps: Boolean = true): Float? =
     doubleTapSteps(fill, target, steps).firstOrNull { it > current + STEP_TOLERANCE }
 
-internal fun steppedDoubleTapZoom(target: () -> Float, steps: () -> Boolean = { true }, viewport: () -> IntSize? = { null }) =
+internal fun steppedDoubleTapZoom(
+    target: () -> Float,
+    steps: () -> Boolean = { true },
+    content: () -> IntSize? = { null },
+    viewport: () -> IntSize? = { null },
+) =
     DoubleClickToZoomListener { state: ZoomableState, centroid: Offset ->
         val transformation = state.contentTransformation
         if (!transformation.isSpecified) return@DoubleClickToZoomListener
         val base = transformation.scaleMetadata.initialScale.scaleX
-        val content = transformation.contentSize
+        val content = content()?.let { Size(it.width.toFloat(), it.height.toFloat()) } ?: transformation.contentSize
         val fill = viewport()?.let { fillZoom(content.width, content.height, it.width.toFloat(), it.height.toFloat()) } ?: 1f
         val next = nextDoubleTapZoom(transformation.scaleMetadata.userZoom, fill, target(), steps())
         if (next == null || base <= 0f) state.resetZoom() else state.zoomTo(next * base, centroid)

@@ -42,8 +42,7 @@ class ViewerZoomStepsInstalledTest {
     private val context = instrumentation.targetContext
     private val device = UiDevice.getInstance(instrumentation)
     private val prefix = "mj-zoom-${System.nanoTime()}"
-    private val seedHeight = (SEED_WIDTH * SEED_FILL * maxOf(device.displayHeight, device.displayWidth) /
-        minOf(device.displayHeight, device.displayWidth)).toInt()
+    private val seedHeight = (SEED_WIDTH * SEED_FILL * device.displayHeight / device.displayWidth).toInt()
 
     @Test fun doubleTapFillsTheScreenThenZoomsFurtherThenFitsAgainEvenAfterPanning() = withPhoto(SEED_WIDTH, seedHeight) {
         val fill = fillZoom(SEED_WIDTH, seedHeight)

@@ -7,6 +7,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -189,9 +192,14 @@ internal class ViewerImages @Inject constructor(
 
     @Composable
     override fun Still(frame: ViewerFrame, modifier: Modifier, onClickLabel: String,
-        description: String, doubleTapZoom: Float, onClick: () -> Unit) {
+        description: String, doubleTapZoom: Float, onFitted: (Boolean) -> Unit, onClick: () -> Unit) {
         if (!authorized(frame as CoilViewerFrame)) return
         val zoom = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = MAXIMUM_ZOOM))
+        val currentOnFitted by rememberUpdatedState(onFitted)
+        LaunchedEffect(zoom) {
+            snapshotFlow { (zoom.zoomFraction ?: 0f) <= 0.001f }.collect { currentOnFitted(it) }
+        }
+        DisposableEffect(zoom) { onDispose { currentOnFitted(false) } }
         val imageState = rememberZoomableImageState(zoom)
         val scope = rememberCoroutineScope()
         val zoomIn = stringResource(R.string.media_zoom_in)

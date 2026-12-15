@@ -53,6 +53,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -191,6 +192,8 @@ fun ViewerScreen(
         scope.launch { pager.animateScrollToPage((pager.currentPage + delta).coerceIn(0, shown.pages.lastIndex)) }
     }
     val toggleLabel = stringResource(if (chrome) R.string.viewer_hide_controls else R.string.viewer_show_controls)
+    val swipe = remember { ViewerSwipeState() }
+    var fitted by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).testTag("media-viewer")
         .semantics { testTagsAsResourceId = true }
         .onPreviewKeyEvent {
@@ -209,6 +212,7 @@ fun ViewerScreen(
         val width = with(density) { maxWidth.roundToPx() }.coerceAtLeast(1)
         val height = with(density) { maxHeight.roundToPx() }.coerceAtLeast(1)
         val chromeInsets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
+        SideEffect { swipe.extent = height.toFloat() }
         HorizontalPager(pager, key = { shown.pages[it].media.key.toString() }, beyondViewportPageCount = 1,
             modifier = Modifier.fillMaxSize()) { index ->
             val shownPage = shown.pages[index]
@@ -236,7 +240,10 @@ fun ViewerScreen(
                     if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) start()
                     onDispose { lifecycle.removeObserver(observer); preview.cancel() }
                 }
-                Box(Modifier.fillMaxSize().clipToBounds().testTag("viewer-page:${page.media.key.mediaStoreId}")) {
+                val swipeable = if (!selected) Modifier else Modifier
+                    .swipeToClose(swipe, scope, enabled = { fitted && !exiting && !pager.isScrollInProgress }, onClose = close)
+                    .graphicsLayer { translationY = swipe.offset; scaleX = swipe.scale; scaleY = swipe.scale }
+                Box(Modifier.fillMaxSize().clipToBounds().then(swipeable).testTag("viewer-page:${page.media.key.mediaStoreId}")) {
                     val ready = if (retainedStill) stillState.frame?.takeIf { (state.confirmed || stillState.ready) && it.matches(page.media) }
                         else previewState.frame ?: initial
                     LaunchedEffect(pager.isScrollInProgress, pager.settledPage, ready) {
@@ -268,7 +275,7 @@ fun ViewerScreen(
                                 }))
                             if (selected && playback.animated == false) {
                                 stills.Still(checkNotNull(ready), Modifier.fillMaxSize(), toggleLabel, description,
-                                    settings.doubleTapZoom) { chrome = !chrome }
+                                    settings.doubleTapZoom, onFitted = { fitted = it }) { chrome = !chrome }
                             } else {
                                 val animating = selected && state.confirmed && gif != null && playback.key == page.media.key &&
                                     playback.frameReady && playback.failure == null
@@ -290,7 +297,7 @@ fun ViewerScreen(
                                 BidiFormatter.getInstance().unicodeWrap(page.media.displayName),
                                 shown.firstOrdinal + index + 1, shown.count)
                             if (selected) stills.Still(checkNotNull(ready), Modifier.fillMaxSize(), toggleLabel, description,
-                                settings.doubleTapZoom) { chrome = !chrome }
+                                settings.doubleTapZoom, onFitted = { fitted = it }) { chrome = !chrome }
                             else images.Fit(checkNotNull(ready), Modifier.fillMaxSize())
                         }
                         else -> {
@@ -353,25 +360,27 @@ fun ViewerScreen(
         if (chrome) {
             val position = stringResource(R.string.viewer_position,
                 (shown.firstOrdinal + pager.currentPage + 1).coerceAtLeast(1), shown.count)
-            ViewerChrome(request.item.displayName, position,
-                viewerCommands(request.collection.membership, onDetails != null, onTransfer != null, playing,
-                    edit = onEdit != null && (if (request.item.mayAnimate()) trimmable else editable(request.item)),
-                    lock = onLock != null, pinned = pinned.takeIf { onTogglePin != null }),
-                actionable, chromeInsets, onClose = close) { command ->
-                val item = request.item
-                when (command) {
-                    ViewerCommand.SHARE -> onShare(item)
-                    ViewerCommand.EDIT -> onEdit?.invoke(item)
-                    ViewerCommand.DETAILS -> onDetails?.invoke(item)
-                    ViewerCommand.TRASH -> onMutation(com.mudlej.mjgallery.library.MutationAction.TRASH, item)
-                    ViewerCommand.RESTORE -> onMutation(com.mudlej.mjgallery.library.MutationAction.RESTORE, item)
-                    ViewerCommand.DELETE_FOREVER -> onMutation(com.mudlej.mjgallery.library.MutationAction.PERMANENT_DELETE, item)
-                    ViewerCommand.UNHIDE -> model.requestUnhide()
-                    ViewerCommand.COPY -> onTransfer?.invoke(com.mudlej.mjgallery.library.TransferKind.COPY, item)
-                    ViewerCommand.MOVE -> onTransfer?.invoke(com.mudlej.mjgallery.library.TransferKind.MOVE, item)
-                    ViewerCommand.HIDE -> guardHide(item) { onHidden -> model.hide(onHidden, item.key) }
-                    ViewerCommand.LOCK -> onLock?.invoke(item)
-                    ViewerCommand.PIN, ViewerCommand.UNPIN -> onTogglePin?.invoke()
+            Box(Modifier.matchParentSize().graphicsLayer { alpha = 1f - swipe.fraction }) {
+                ViewerChrome(request.item.displayName, position,
+                    viewerCommands(request.collection.membership, onDetails != null, onTransfer != null, playing,
+                        edit = onEdit != null && (if (request.item.mayAnimate()) trimmable else editable(request.item)),
+                        lock = onLock != null, pinned = pinned.takeIf { onTogglePin != null }),
+                    actionable, chromeInsets, onClose = close) { command ->
+                    val item = request.item
+                    when (command) {
+                        ViewerCommand.SHARE -> onShare(item)
+                        ViewerCommand.EDIT -> onEdit?.invoke(item)
+                        ViewerCommand.DETAILS -> onDetails?.invoke(item)
+                        ViewerCommand.TRASH -> onMutation(com.mudlej.mjgallery.library.MutationAction.TRASH, item)
+                        ViewerCommand.RESTORE -> onMutation(com.mudlej.mjgallery.library.MutationAction.RESTORE, item)
+                        ViewerCommand.DELETE_FOREVER -> onMutation(com.mudlej.mjgallery.library.MutationAction.PERMANENT_DELETE, item)
+                        ViewerCommand.UNHIDE -> model.requestUnhide()
+                        ViewerCommand.COPY -> onTransfer?.invoke(com.mudlej.mjgallery.library.TransferKind.COPY, item)
+                        ViewerCommand.MOVE -> onTransfer?.invoke(com.mudlej.mjgallery.library.TransferKind.MOVE, item)
+                        ViewerCommand.HIDE -> guardHide(item) { onHidden -> model.hide(onHidden, item.key) }
+                        ViewerCommand.LOCK -> onLock?.invoke(item)
+                        ViewerCommand.PIN, ViewerCommand.UNPIN -> onTogglePin?.invoke()
+                    }
                 }
             }
         }

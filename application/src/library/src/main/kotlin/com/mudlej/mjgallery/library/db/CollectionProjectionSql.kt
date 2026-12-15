@@ -36,15 +36,9 @@ internal object CollectionProjectionSql {
             coverDateAddedSortValue, coverKind, coverMediaStoreId, coverMediaStoreIdSortValue
         )
         SELECT volumeName, relativePath, albumItemCount,
-               CASE
-                 WHEN lower(rtrim(relativePath, '/')) = 'camera'
-                   OR lower(rtrim(relativePath, '/')) LIKE '%/camera' THEN 0
-                 WHEN lower(rtrim(relativePath, '/')) = 'screenshots'
-                   OR lower(rtrim(relativePath, '/')) LIKE '%/screenshots' THEN 1
-                 ELSE 2
-               END,
+               ${AlbumPinRankSql.RANK},
                timelineSortInstant, dateAddedSortValue, kind, mediaStoreId, mediaStoreIdSortValue
-        FROM ranked WHERE coverRank = 1
+        FROM ranked AS g WHERE coverRank = 1
     """
 
     const val REBUILD_MEMBERSHIPS = """

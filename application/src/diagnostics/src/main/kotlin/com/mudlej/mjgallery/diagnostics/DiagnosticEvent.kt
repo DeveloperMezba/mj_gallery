@@ -114,11 +114,14 @@ internal data class ProcessExitDiagnosticEvent(
         ProcessExitCategory.PERMISSION_CHANGE,
         ProcessExitCategory.APP_UPDATE,
         ProcessExitCategory.USER_REQUESTED,
+        ProcessExitCategory.OTHER,
         -> DiagnosticSeverity.WARNING
         ProcessExitCategory.CRASH,
         ProcessExitCategory.NATIVE_CRASH,
         ProcessExitCategory.ANR,
         ProcessExitCategory.SIGNAL,
+        ProcessExitCategory.DEPENDENCY_DIED,
+        ProcessExitCategory.STARTUP_FAILURE,
         -> DiagnosticSeverity.ERROR
     }
     override val operationId: OperationId? = null
@@ -206,11 +209,14 @@ internal sealed interface SanitizedDiagnosticEvent {
             ProcessExitCategory.PERMISSION_CHANGE,
             ProcessExitCategory.APP_UPDATE,
             ProcessExitCategory.USER_REQUESTED,
+            ProcessExitCategory.OTHER,
             -> DiagnosticSeverity.WARNING
             ProcessExitCategory.CRASH,
             ProcessExitCategory.NATIVE_CRASH,
             ProcessExitCategory.ANR,
             ProcessExitCategory.SIGNAL,
+            ProcessExitCategory.DEPENDENCY_DIED,
+            ProcessExitCategory.STARTUP_FAILURE,
             -> DiagnosticSeverity.ERROR
         }
         override val operationId: OperationId? = null

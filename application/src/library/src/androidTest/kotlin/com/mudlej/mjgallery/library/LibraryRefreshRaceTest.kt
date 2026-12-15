@@ -1,12 +1,16 @@
 package com.mudlej.mjgallery.library
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.mudlej.mjgallery.domain.media.MediaAccessScope
+import com.mudlej.mjgallery.domain.media.MediaGrant
 import com.mudlej.mjgallery.domain.media.MediaKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -219,6 +223,73 @@ class LibraryRefreshRaceTest {
         }
     }
 
+    @Test
+    fun accessResetAfterRefreshTookItsTriggerStillEndsInRefresh() = runTest {
+        startSelected()
+        store.rows = listOf(row("card", MediaKind.VIDEO, 2))
+        coordinator.requestAccessCheck(RefreshTrigger.RESUME)
+        awaitReady(itemCount = 1)
+        settle()
+        assertEquals(2, store.snapshotCalls)
+    }
+
+    @Test
+    fun accessResetCancelsInFlightRefreshAndRestartsIt() = runTest {
+        fixture.permission.scope = SELECTED
+        store.rows = listOf(row("external_primary", MediaKind.IMAGE, 1), row("card", MediaKind.VIDEO, 2))
+        val started = CompletableDeferred<Unit>()
+        val cancelled = CompletableDeferred<Unit>()
+        store.beforeSnapshot = { call ->
+            if (call == 1) {
+                started.complete(Unit)
+                try {
+                    CompletableDeferred<Unit>().await()
+                } catch (cancellation: CancellationException) {
+                    cancelled.complete(Unit)
+                    throw cancellation
+                }
+            }
+        }
+        coordinator.start(backgroundScope)
+        started.await()
+        coordinator.requestAccessCheck(RefreshTrigger.RESUME)
+        awaitReady(itemCount = 2)
+        assertTrue(cancelled.isCompleted)
+        settle()
+        assertEquals(2, store.snapshotCalls)
+    }
+
+    @Test
+    fun selectedResumeResetRefreshesExactlyOnce() = runTest {
+        startSelected()
+        coordinator.requestRefresh(RefreshTrigger.RESUME)
+        awaitCondition { store.snapshotCalls == 2 }
+        awaitReady(itemCount = 2)
+        settle()
+        assertEquals(2, store.snapshotCalls)
+    }
+
+    private suspend fun TestScope.startSelected() {
+        fixture.permission.scope = SELECTED
+        store.rows = listOf(row("external_primary", MediaKind.IMAGE, 1), row("card", MediaKind.VIDEO, 2))
+        coordinator.start(backgroundScope)
+        awaitReady(itemCount = 2)
+        settle()
+        assertEquals(1, store.snapshotCalls)
+    }
+
+    private suspend fun TestScope.settle() {
+        while (true) {
+            val running = backgroundScope.coroutineContext.job.children.toList()
+            if (running.isEmpty()) return
+            running.joinAll()
+        }
+    }
+
+    private suspend fun awaitReady(itemCount: Int) = awaitCondition {
+        (coordinator.state.value as? LibraryState.Ready)?.let { !it.refreshing && it.itemCount == itemCount } == true
+    }
+
     private fun blockedSibling(
         remainingCount: Int = 0,
         failedQuery: Boolean = false,
@@ -290,3 +361,5 @@ class LibraryRefreshRaceTest {
         }
     }
 }
+
+private val SELECTED = MediaAccessScope(MediaGrant.SELECTED, MediaGrant.SELECTED)

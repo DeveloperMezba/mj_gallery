@@ -39,6 +39,7 @@ class LibraryCoordinator @Inject internal constructor(
     private val invalidationSource: LibraryInvalidationSource,
     private val dao: LibraryProjectionDao,
     private val volumeGates: VolumeGateRegistry,
+    pinCleanup: ReconciledPinCleanup? = null,
 ) {
     private val mutableState = MutableStateFlow<LibraryState>(LibraryState.Bootstrapping)
     val state: StateFlow<LibraryState> = mutableState.asStateFlow()
@@ -60,7 +61,7 @@ class LibraryCoordinator @Inject internal constructor(
     private val canonicalPreemption = CanonicalPreemption()
     private var stagingCleaned = false
     private val reconciliation = ProjectionReconciliation(
-        permissionGateway, mountedVolumeGateway, mediaStoreGateway, dao, volumeGates,
+        permissionGateway, mountedVolumeGateway, mediaStoreGateway, dao, volumeGates, pinCleanup,
     )
     private lateinit var processScope: CoroutineScope
     fun start(scope: CoroutineScope) {
@@ -72,6 +73,9 @@ class LibraryCoordinator @Inject internal constructor(
     fun requestRefresh(trigger: RefreshTrigger) {
         check(started.get()) { "LibraryCoordinator must be started by the application owner" }
         rememberRefresh(trigger)
+        requestAccessCheck(trigger)
+    }
+    internal fun requestAccessCheck(trigger: RefreshTrigger) {
         pendingAccessCheck.updateAndGet { previous -> previous.merge(trigger) }
         scheduleAccessCheck()
     }
@@ -86,6 +90,8 @@ class LibraryCoordinator @Inject internal constructor(
                     if (dao.gateAccess(scope, reselected)) {
                         mutableState.value = if (scope.bothDenied) LibraryState.Denied(scope)
                         else LibraryState.Bootstrapping
+                        rememberRefresh(trigger)
+                        activeRefreshTrigger.get()?.let(::rememberRefresh)
                         activeRefreshJob.get()?.cancel()
                     }
                 }

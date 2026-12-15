@@ -27,10 +27,13 @@ data class ViewerWindow(
     val ordinal: Int,
     val count: Int,
     val revision: Long,
+    val anchorMember: Boolean = true,
 )
 
 interface ViewerReader {
     fun observe(collection: MediaCollection, anchor: TimelinePosition): Flow<Either<TimelineReaderFailure, ViewerWindow>>
+    fun observePinned(collection: MediaCollection, anchor: TimelinePosition, fallbacks: List<TimelinePosition>):
+        Flow<Either<TimelineReaderFailure, ViewerWindow>> = observe(collection, anchor)
     fun observeTrash(collection: MediaCollection, anchor: com.mudlej.mjgallery.domain.media.TrashPosition):
         Flow<Either<TimelineReaderFailure, ViewerWindow>> = kotlinx.coroutines.flow.flowOf(TimelineReaderFailure.NOT_READY.left())
 }
@@ -52,13 +55,33 @@ class RoomViewerReader internal constructor(
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     override fun observe(collection: MediaCollection, anchor: TimelinePosition) =
-        database.invalidationTracker.createFlow("media_item", "hidden_item", "hidden_album", "access_state", "volume_checkpoint")
+        if (collection.membership is MediaCollectionMembership.Pinned) observePinned(collection, anchor, emptyList())
+        else database.invalidationTracker.createFlow("media_item", "hidden_item", "hidden_album", "access_state", "volume_checkpoint")
             .mapLatest {
                 when (val membership = collection.membership) {
                     is MediaCollectionMembership.Hidden -> hidden(anchor, membership)
                     MediaCollectionMembership.Locked -> readLocked(database, lock()).map { listWindow(it, anchor, revision()) }
                     is MediaCollectionMembership.Search -> RoomSearchReader(database).window(membership.query, anchor)
                     else -> read(collection, anchor)
+                }
+            }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    override fun observePinned(collection: MediaCollection, anchor: TimelinePosition, fallbacks: List<TimelinePosition>) =
+        database.invalidationTracker.createFlow("media_item", "hidden_item", "hidden_album", "media_pin", "access_state", "volume_checkpoint")
+            .mapLatest {
+                val membership = collection.membership as MediaCollectionMembership.Pinned
+                val timeline = database.timelineDao()
+                val read = hiddenRead {
+                    timeline.presentationSnapshot()?.takeIf { it.phase == AccessPhase.READY }?.let { snapshot ->
+                        val window = PinnedViewerRows(database.orderedMediaDao(), membership.scope)
+                            .window(anchor, fallbacks, snapshot.presentationRevision)
+                        if (timeline.presentationSnapshot() != snapshot) TimelineReaderFailure.STALE_GENERATION.left() else window.right()
+                    }
+                }
+                when (read) {
+                    is Either.Left -> read.value.left()
+                    is Either.Right -> read.value ?: TimelineReaderFailure.NOT_READY.left()
                 }
             }
 
@@ -83,7 +106,7 @@ class RoomViewerReader internal constructor(
             val revision = snapshot.presentationRevision
             val window = when (val membership = collection.membership) {
                 is MediaCollectionMembership.Trash, is MediaCollectionMembership.Hidden, is MediaCollectionMembership.Search,
-                MediaCollectionMembership.Locked -> error("Trash, Hidden, Search and Locked use their own readers")
+                is MediaCollectionMembership.Pinned, MediaCollectionMembership.Locked -> error("Trash, Hidden, Search, Pinned and Locked use their own readers")
                 MediaCollectionMembership.Timeline -> if (collection.field == MediaSortField.DATE_TAKEN) {
                     timelineWindow(collection.direction, revision, snapshot.itemCount, anchor)
                 } else OrderedMediaRows(database.orderedMediaDao(), MediaScope.TIMELINE, collection.field, collection.direction,

@@ -15,6 +15,8 @@ import com.mudlej.mjgallery.domain.media.FolderId
 import com.mudlej.mjgallery.domain.media.MediaGrant
 import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaKind
+import com.mudlej.mjgallery.diagnostics.DiagnosticSink
+import com.mudlej.mjgallery.library.db.CaptureDateDao
 import com.mudlej.mjgallery.library.db.CaptureDateEntity
 import com.mudlej.mjgallery.library.db.EditCommitEntity
 import com.mudlej.mjgallery.library.db.HiddenItemEntity
@@ -44,6 +46,7 @@ internal class AndroidEditStorage @Inject constructor(
     private val gates: VolumeGateRegistry,
     private val database: LibraryDatabase,
     @LibraryIo private val io: CoroutineDispatcher,
+    private val diagnostics: DiagnosticSink = IGNORED_DIAGNOSTICS,
 ) : EditStorage {
     private val resolver get() = context.contentResolver
     private val exact = ExactMediaAccess(authority, media, mounts, permissions, gates, database)
@@ -139,6 +142,7 @@ internal class AndroidEditStorage @Inject constructor(
             val after = exact.stable(key, version).getOrNull() ?: return@withVolume Either.Left(EditCommitFailure.VERIFY_FAILED)
             if (!publishedAsExpected(after, row)) return@withVolume Either.Left(EditCommitFailure.VERIFY_FAILED)
             if (after.dateAdded != before.dateAdded) carryHidden(row, after.dateAdded)
+            carryPins(row, after)
             carryCopyDate(row, uri)
             Either.Right(key)
         }
@@ -155,6 +159,7 @@ internal class AndroidEditStorage @Inject constructor(
         if (!publishedAsExpected(before, row) || providerBytes(uri) != row.staged) return@call Either.Right(null)
         gates.withVolume(volume) {
             carryHidden(row, before.dateAdded)
+            carryPins(row, before)
             carryCopyDate(row, uri)
         }
         exact.projectEventually(key, version) { it != null && publishedAsExpected(it, row) }
@@ -169,6 +174,7 @@ internal class AndroidEditStorage @Inject constructor(
             if (current is Either.Left) return@withVolume Either.Left(EditCommitFailure.PROVIDER_FAILED)
             if ((current as Either.Right).value == null) return@withVolume Either.Right(Unit)
             if (!owned(uri, row, pending = false)) return@withVolume Either.Left(EditCommitFailure.VERIFY_FAILED)
+            carryPins(row, checkNotNull(current.value), back = true)
             resolver.delete(uri, Bundle().apply {
                 putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
                 putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
@@ -343,7 +349,29 @@ internal class AndroidEditStorage @Inject constructor(
         hidden.upsert(HiddenItemEntity(row.target.volumeName, row.outputMediaKind, row.outputId!!, dateAdded, System.currentTimeMillis()))
     }
 
-    private suspend fun <T> dates(block: suspend com.mudlej.mjgallery.library.db.CaptureDateDao.() -> T): T? = try {
+    private suspend fun carryPins(row: EditCommitEntity, output: StagedMedia, back: Boolean = false) {
+        if (row.mode != EditCommitMode.CONVERT.name) return
+        try {
+            val read = exact.stable(row.key, row.originalVersion)
+            if (read is Either.Left) {
+                diagnostics.recordStorageFailure()
+                return
+            }
+            val source = (read as Either.Right).value ?: return
+            if (source.generationModified != row.sourceGeneration || source.relativePath != row.target.relativePath) return
+            val original = PinMediaIdentity(row.key, source.dateAdded, checkNotNull(source.relativePath))
+            val converted = PinMediaIdentity(outputKey(row), output.dateAdded, row.target.relativePath)
+            if (back) RoomPins(database).carryConvertPins(converted, original) else RoomPins(database).carryConvertPins(original, converted)
+        } catch (_: SecurityException) {
+            diagnostics.recordStorageFailure()
+        } catch (_: IllegalArgumentException) {
+            diagnostics.recordStorageFailure()
+        } catch (_: SQLiteException) {
+            diagnostics.recordStorageFailure()
+        }
+    }
+
+    private suspend fun <T> dates(block: suspend CaptureDateDao.() -> T): T? = try {
         database.captureDateDao().block()
     } catch (_: SecurityException) { null } catch (_: IllegalArgumentException) { null } catch (_: SQLiteException) { null }
 

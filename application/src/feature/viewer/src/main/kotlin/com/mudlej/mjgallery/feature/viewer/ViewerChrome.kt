@@ -21,6 +21,8 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
@@ -52,7 +54,7 @@ import com.mudlej.mjgallery.design.MjToolbarAction
 import com.mudlej.mjgallery.design.MjTooltip
 import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
 
-internal enum class ViewerCommand { SHARE, EDIT, DETAILS, TRASH, RESTORE, DELETE_FOREVER, UNHIDE, COPY, MOVE, HIDE, LOCK }
+internal enum class ViewerCommand { SHARE, EDIT, DETAILS, TRASH, RESTORE, DELETE_FOREVER, UNHIDE, COPY, MOVE, HIDE, LOCK, PIN, UNPIN }
 
 internal data class ViewerCommands(val island: List<ViewerCommand>, val menu: List<ViewerCommand>)
 
@@ -63,6 +65,7 @@ internal fun viewerCommands(
     playing: Boolean,
     edit: Boolean = false,
     lock: Boolean = false,
+    pinned: Boolean? = null,
 ): ViewerCommands {
     if (membership == MediaCollectionMembership.Locked) return ViewerCommands(emptyList(), emptyList())
     val info = ViewerCommand.DETAILS.takeIf { details }
@@ -74,7 +77,8 @@ internal fun viewerCommands(
     }
     val secondary = when (membership) {
         is MediaCollectionMembership.Trash, is MediaCollectionMembership.Hidden -> emptyList()
-        else -> listOfNotNull(ViewerCommand.COPY.takeIf { transfers }, ViewerCommand.MOVE.takeIf { transfers },
+        else -> listOfNotNull(when (pinned) { true -> ViewerCommand.UNPIN; false -> ViewerCommand.PIN; null -> null },
+            ViewerCommand.COPY.takeIf { transfers }, ViewerCommand.MOVE.takeIf { transfers },
             ViewerCommand.HIDE, ViewerCommand.LOCK.takeIf { lock })
     }
     return if (playing) ViewerCommands(emptyList(), primary + secondary) else ViewerCommands(primary, secondary)
@@ -144,6 +148,8 @@ private fun ViewerCommand.label(): String = stringResource(when (this) {
     ViewerCommand.MOVE -> R.string.viewer_move
     ViewerCommand.HIDE -> R.string.viewer_hide
     ViewerCommand.LOCK -> R.string.viewer_lock
+    ViewerCommand.PIN -> R.string.viewer_pin
+    ViewerCommand.UNPIN -> R.string.viewer_unpin
 })
 
 private fun ViewerCommand.icon(): ImageVector? = when (this) {
@@ -158,6 +164,8 @@ private fun ViewerCommand.icon(): ImageVector? = when (this) {
     ViewerCommand.MOVE -> Icons.AutoMirrored.Rounded.DriveFileMove
     ViewerCommand.HIDE -> Icons.Rounded.VisibilityOff
     ViewerCommand.LOCK -> Icons.Rounded.Lock
+    ViewerCommand.PIN -> Icons.Rounded.PushPin
+    ViewerCommand.UNPIN -> Icons.Outlined.PushPin
 }
 
 @Composable

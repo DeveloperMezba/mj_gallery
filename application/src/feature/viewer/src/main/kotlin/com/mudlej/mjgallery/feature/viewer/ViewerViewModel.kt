@@ -100,6 +100,9 @@ class ViewerViewModel internal constructor(
     private var unavailable = saved.get<Boolean>("viewer.unavailable") ?: false
     private var leftByChange: com.mudlej.mjgallery.domain.media.MediaKey? = null
     private var advanceAfterRemoval = saved.get<Boolean>("viewer.advanceAfterRemoval") ?: false
+    private val retention = PinnedViewerRetention()
+    private var anchors = emptyList<ViewerPage>()
+    private var anchorsFirst = 0
 
     fun attach(width: Int, height: Int, handoff: ViewerFrame? = null) {
         if (closed) return
@@ -164,6 +167,7 @@ class ViewerViewModel internal constructor(
                     it.media.trashPosition ?: com.mudlej.mjgallery.domain.media.TrashPosition(null, it.media.key)
                 })
             } else if (request.collection.membership is com.mudlej.mjgallery.domain.media.MediaCollectionMembership.Hidden ||
+                request.collection.membership is com.mudlej.mjgallery.domain.media.MediaCollectionMembership.Pinned ||
                 request.collection.membership == com.mudlej.mjgallery.domain.media.MediaCollectionMembership.Locked) {
                 candidates
             } else candidates.sortedWith(compareBy(mediaPositionComparator(request.collection.field, request.collection.direction)) {
@@ -182,6 +186,7 @@ class ViewerViewModel internal constructor(
         }) return
         advanceAfterRemoval = true
         saved["viewer.advanceAfterRemoval"] = true
+        retention.forget(request.item.key)
         still.invalidateAuthority()
         playback.select(null)
         mutableState.value = state.value.copy(resolvingRemoval = true, confirmed = false, failed = false)
@@ -193,6 +198,7 @@ class ViewerViewModel internal constructor(
         val request = current.request ?: return
         if (closed || current.exitRequested || request.item.key != original) return
         val item = request.item.copy(key = replacement)
+        retention.forget(original)
         leftByChange = original
         advanceAfterRemoval = false
         saved["viewer.advanceAfterRemoval"] = false
@@ -207,7 +213,8 @@ class ViewerViewModel internal constructor(
         observe(request.copy(item = item))
     }
 
-    fun hide() = changeHidden(ViewerMessage.HIDE_FAILED) { hidden.hide(it) }
+    fun hide(onHidden: () -> Unit = {}, guarded: com.mudlej.mjgallery.domain.media.MediaKey? = null) =
+        changeHidden(ViewerMessage.HIDE_FAILED, onHidden, guarded) { hidden.hide(it) }
 
     fun requestUnhide() {
         if (closed || state.value.request?.collection?.membership?.unhidesItems() != true) return
@@ -235,10 +242,15 @@ class ViewerViewModel internal constructor(
         saved["viewer.confirmUnhide"] = asking
     }
 
-    private fun changeHidden(failure: ViewerMessage, change: suspend (List<com.mudlej.mjgallery.domain.media.MediaKey>) -> Int) {
+    private fun changeHidden(
+        failure: ViewerMessage,
+        onChanged: () -> Unit = {},
+        guarded: com.mudlej.mjgallery.domain.media.MediaKey? = null,
+        change: suspend (List<com.mudlej.mjgallery.domain.media.MediaKey>) -> Int,
+    ) {
         val current = state.value
         val request = current.request ?: return
-        if (closed || current.exitRequested) return
+        if (closed || current.exitRequested || guarded != null && guarded != request.item.key) return
         val index = current.pages.indexOfFirst { it.media.key == request.item.key }
         val next = current.pages.getOrNull(index + 1)?.media ?: current.pages.getOrNull(index - 1)?.media
         viewModelScope.launch {
@@ -246,7 +258,10 @@ class ViewerViewModel internal constructor(
                 mutableMessages.trySend(failure)
                 0
             }
-            if (changed == 0 || closed) return@launch
+            if (changed == 0) return@launch
+            onChanged()
+            if (closed) return@launch
+            retention.forget(request.item.key)
             val hiding = failure == ViewerMessage.HIDE_FAILED
             val onItem = state.value.request?.item?.key == request.item.key
             if (onItem && next == null) {
@@ -279,10 +294,14 @@ class ViewerViewModel internal constructor(
         val epoch = ++observationEpoch
         saved["viewer.request"] = encode(request)
         observation = viewModelScope.launch(start = CoroutineStart.LAZY) {
-            val windows = if (request.collection.membership is com.mudlej.mjgallery.domain.media.MediaCollectionMembership.Trash) {
-                reader.observeTrash(request.collection, request.item.trashPosition
+            val field = request.collection.field
+            val windows = when (request.collection.membership) {
+                is MediaCollectionMembership.Trash -> reader.observeTrash(request.collection, request.item.trashPosition
                     ?: com.mudlej.mjgallery.domain.media.TrashPosition(null, request.item.key))
-            } else reader.observe(request.collection, request.item.position(request.collection.field))
+                is MediaCollectionMembership.Pinned -> reader.observePinned(request.collection, request.item.position(field),
+                    retention.fallbacks(request.item.key, if (state.value.failed) anchors else state.value.pages).map { it.position(field) })
+                else -> reader.observe(request.collection, request.item.position(field))
+            }
             windows.collect { result ->
                 settingsLoaded?.join()
                 val selected = state.value.request?.item
@@ -290,13 +309,24 @@ class ViewerViewModel internal constructor(
                     selected.generationModified != request.item.generationModified || selected.size != request.item.size) return@collect
                 when (result) {
                     is Either.Left -> {
+                        if (!state.value.failed) {
+                            anchors = state.value.pages
+                            anchorsFirst = state.value.firstOrdinal
+                        }
                         still.invalidateAuthority()
                         playback.select(null)
                         mutableState.value = state.value.copy(failed = true,
                             pages = listOf(ViewerPage(request.item, false)), confirmed = false, resolvingRemoval = false)
                     }
                     is Either.Right -> {
-                        val window = result.value
+                        val failed = state.value.failed
+                        val window = if (request.collection.membership !is MediaCollectionMembership.Pinned) result.value
+                        else retention.adjust(result.value, request.item, if (failed) anchors else state.value.pages,
+                            if (failed) anchorsFirst else state.value.firstOrdinal, keep = !advanceAfterRemoval) ?: run {
+                            playback.select(null)
+                            mutableState.value = state.value.copy(exitRequested = true, resolvingRemoval = false)
+                            return@collect
+                        }
                         if (advanceAfterRemoval) {
                             val next = window.after.firstOrNull() ?: window.before.lastOrNull()
                             if (next == null) {
@@ -313,6 +343,7 @@ class ViewerViewModel internal constructor(
                         }
                         if (leftByChange != null && (window.before + window.after).any { it.key == leftByChange }) leftByChange = null
                         if (window.current == null) unavailable = true
+                        else if (request.collection.membership is MediaCollectionMembership.Pinned) unavailable = false
                         saved["viewer.unavailable"] = unavailable
                         val current = if (unavailable) request.item else checkNotNull(window.current)
                         val updated = request.copy(item = current)

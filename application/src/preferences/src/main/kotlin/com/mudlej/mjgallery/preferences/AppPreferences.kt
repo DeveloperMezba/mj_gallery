@@ -150,6 +150,9 @@ enum class StartPage(val root: RootDestination?) {
 }
 
 @Serializable
+enum class PinnedMarker { PIN, GLOW }
+
+@Serializable
 enum class AppChoice(val key: String, val default: Enum<*>) {
     VIDEO_START("video_start", VideoStart.TAP),
     VIDEO_RESUME("video_resume", VideoResume.UNTIL_EXIT),
@@ -157,6 +160,7 @@ enum class AppChoice(val key: String, val default: Enum<*>) {
     SEEK_STEP("seek_step", SeekStep.S5),
     MEMORY_PHOTO_TIME("memory_photo_time", MemoryPhotoTime.S5),
     START_PAGE("start_page", StartPage.LAST_USED),
+    PINNED_MARKER("pinned_marker", PinnedMarker.PIN),
     ;
 
     val options: List<Enum<*>> get() = default.javaClass.enumConstants!!.toList()
@@ -206,6 +210,7 @@ data class AppPreferences(
     val seekStep: SeekStep get() = choice(AppChoice.SEEK_STEP) as SeekStep
     val memoryPhotoTime: MemoryPhotoTime get() = choice(AppChoice.MEMORY_PHOTO_TIME) as MemoryPhotoTime
     val startPage: StartPage get() = choice(AppChoice.START_PAGE) as StartPage
+    val pinnedMarker: PinnedMarker get() = choice(AppChoice.PINNED_MARKER) as PinnedMarker
 
     fun timelineGridColumns(profile: TimelineGridProfile): TimelineGridColumnChoice = when (profile) {
         TimelineGridProfile.COMPACT -> compactTimelineGridColumns

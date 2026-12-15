@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import androidx.room.withTransaction
 import arrow.core.Either
 import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.library.db.LibraryDatabase
@@ -18,6 +19,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class ExactFailure { UNAVAILABLE, CHANGED, MISMATCH }
+
+internal class ProjectionCompanion(val apply: suspend () -> Unit)
 
 internal class ExactMediaAccess(
     private val authority: MutationAuthority,
@@ -67,7 +70,8 @@ internal class ExactMediaAccess(
         } == true
     }
 
-    suspend fun projectEventually(key: MediaKey, version: String, matches: (StagedMedia?) -> Boolean): Either<ExactFailure, StagedMedia?> {
+    suspend fun projectEventually(key: MediaKey, version: String, companion: ProjectionCompanion? = null,
+        matches: (StagedMedia?) -> Boolean): Either<ExactFailure, StagedMedia?> {
         repeat(3) {
             if (!waitForAuthority(key)) return Either.Left(ExactFailure.UNAVAILABLE)
             val result = gates.withVolume(key.volumeName) {
@@ -75,7 +79,7 @@ internal class ExactMediaAccess(
                 if (read is Either.Left) return@withVolume read
                 val row = (read as Either.Right).value
                 if (!matches(row)) return@withVolume Either.Left(ExactFailure.MISMATCH)
-                Either.Right(project(row, key) to row)
+                Either.Right(project(row, key, companion) to row)
             }
             if (result is Either.Left) return result
             val (published, row) = (result as Either.Right).value
@@ -84,14 +88,17 @@ internal class ExactMediaAccess(
         return Either.Left(ExactFailure.UNAVAILABLE)
     }
 
-    private suspend fun project(row: StagedMedia?, key: MediaKey): Boolean {
+    private suspend fun project(row: StagedMedia?, key: MediaKey, companion: ProjectionCompanion?): Boolean {
         val scope = permissions.currentScope()
         val projection = database.libraryDao().readPublishedProjection() ?: return false
         val fence = fence(key.volumeName) ?: return false
         val checkpoint = projection.checkpoints.firstOrNull { it.volumeName == key.volumeName } ?: return false
         if (projection.scope != scope || checkpoint.opaqueVersion != fence.opaqueVersion) return false
-        return database.libraryDao().commitExact(projection.accessEpoch, scope, checkpoint.copy(durableGeneration = fence.generation),
-            row?.toMediaItem(projection.accessEpoch), key.kind, key.mediaStoreId, fileDated = row?.fileDated == true)
+        suspend fun commit() = database.libraryDao().commitExact(projection.accessEpoch, scope,
+            checkpoint.copy(durableGeneration = fence.generation), row?.toMediaItem(projection.accessEpoch), key.kind,
+            key.mediaStoreId, fileDated = row?.fileDated == true)
+        if (companion == null) return commit()
+        return database.withTransaction { commit().also { if (it) companion.apply() } }
     }
 }
 

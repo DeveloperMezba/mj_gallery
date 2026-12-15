@@ -14,6 +14,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -21,6 +23,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -37,6 +41,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mudlej.mjgallery.design.MjGalleryTheme
+import com.mudlej.mjgallery.design.MjOverflowItem
 import com.mudlej.mjgallery.domain.media.FolderId
 import com.mudlej.mjgallery.domain.media.MediaAccessScope
 import com.mudlej.mjgallery.domain.media.MediaGrant
@@ -278,6 +283,110 @@ class FoldersScreenTest {
             assertEquals(bounds, compose.onNodeWithContentDescription("Folder Folder90,", substring = true).fetchSemanticsNode().boundsInRoot)
             compose.runOnIdle { assertEquals(1, opens) }
         } finally { compose.runOnUiThread { store.clear() } }
+    }
+
+    @Test fun pinnedFoldersReplaceEmptyMessage() {
+        val folder = FolderId("external_primary", "Pictures/")
+        val directory = directoryItem(1).entry as FolderEntry.Directory
+        compose.setContent {
+            val items = flowOf(PagingData.empty<FolderPagingItem>()).collectAsLazyPagingItems()
+            MjGalleryTheme {
+                FoldersScreen(folder, FoldersState.Empty(MediaAccessScope(MediaGrant.FULL, MediaGrant.FULL)),
+                    items, null, TimelinePreview { _, _, _, _, _ -> }, {}, {}, {}, {}, {}, { _, _ -> }, emptyList(),
+                    headerBlock = { PinnedFoldersSection(listOf(directory), TimelinePreview { _, _, _, _, _ -> },
+                        {}, { emptyList() }, "Pinned") })
+            }
+        }
+        compose.onNodeWithText("Pinned").assertIsDisplayed()
+        compose.onNodeWithText("No accessible folders").assertDoesNotExist()
+    }
+
+    @Test fun expandedPinnedFoldersScrollByDragWhenTheFolderHasNoOtherItems() {
+        val first = directoryItem(1).entry as FolderEntry.Directory
+        val pinned = (0 until 60).map { first.copy(id = FolderId("external_primary", "Pictures/Folder$it/")) }
+        compose.setContent {
+            val items = flowOf(PagingData.empty<FolderPagingItem>()).collectAsLazyPagingItems()
+            MjGalleryTheme {
+                FoldersScreen(FolderId("external_primary", "Pictures/"),
+                    FoldersState.Empty(MediaAccessScope(MediaGrant.FULL, MediaGrant.FULL)),
+                    items, null, TimelinePreview { _, _, _, _, _ -> }, {}, {}, {}, {}, {}, { _, _ -> }, emptyList(),
+                    headerBlock = { PinnedFoldersSection(pinned, TimelinePreview { _, _, _, _, _ -> },
+                        {}, { emptyList() }, "Pinned") })
+            }
+        }
+        compose.onNodeWithText("Show all (60)").performClick()
+        compose.onNodeWithText("Show less").assertIsNotDisplayed()
+        repeat(40) { compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.3f) } }
+        compose.onNodeWithContentDescription("Folder Folder59,", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Show less").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Show all (60)").assertIsDisplayed()
+    }
+
+    @Test fun shortcutMenuOffersPinAndRemovalAndLargeSectionIsBounded() {
+        val first = directoryItem(1).entry as FolderEntry.Directory
+        val shortcuts = (0 until 6).map { first.copy(id = FolderId("external_primary", "Pictures/Folder$it/")) }
+        var removed: FolderId? = null
+        compose.setContent {
+            MjGalleryTheme {
+                ShortcutsSection(shortcuts, TimelinePreview { _, _, _, _, _ -> }, {}, { id ->
+                    listOf(MjOverflowItem("Pin folder") {}, MjOverflowItem("Remove from Folders shortcuts") { removed = id })
+                })
+            }
+        }
+        compose.onNodeWithContentDescription("Folder Folder0,", substring = true).performTouchInput { longClick() }
+        compose.onNodeWithText("Pin folder").assertIsDisplayed()
+        compose.onNodeWithText("Remove from Folders shortcuts").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(shortcuts.first().id, removed) }
+        compose.onNodeWithContentDescription("Folder Folder5,", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Show all (6)").assertExists().performClick()
+        compose.onNodeWithContentDescription("Folder Folder5,", substring = true).assertExists()
+        compose.onNodeWithText("Show less").assertExists().performClick()
+        compose.onNodeWithContentDescription("Folder Folder5,", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun shortcutBackReturnsToRootAndRemovingLastShortcutRestoresHeaderHeight() {
+        val shortcut = directoryItem(1).entry as FolderEntry.Directory
+        var current by mutableStateOf<FolderId?>(null)
+        var showShortcut by mutableStateOf(false)
+        compose.setContent {
+            val items = flowOf(PagingData.empty<FolderPagingItem>()).collectAsLazyPagingItems()
+            MjGalleryTheme {
+                FoldersScreen(current, FoldersState.Empty(MediaAccessScope(MediaGrant.FULL, MediaGrant.FULL)),
+                    items, null, TimelinePreview { _, _, _, _, _ -> }, { current = it }, { current = null },
+                    {}, {}, {}, { _, _ -> }, emptyList(),
+                    headerBlock = if (current == null && showShortcut) {
+                        { ShortcutsSection(listOf(shortcut), TimelinePreview { _, _, _, _, _ -> },
+                            { current = it }, { emptyList() }) }
+                    } else null)
+            }
+        }
+        val baseline = compose.onNodeWithText("No accessible folders").fetchSemanticsNode().boundsInRoot.top
+        compose.runOnIdle { showShortcut = true }
+        compose.onNodeWithContentDescription("Folder Trips,", substring = true).performClick()
+        compose.onNodeWithContentDescription("Back to parent folder").performClick()
+        compose.onNodeWithText("Shortcuts").assertIsDisplayed()
+        compose.runOnIdle { showShortcut = false }
+        val restored = compose.onNodeWithText("No accessible folders").fetchSemanticsNode().boundsInRoot.top
+        assertEquals(baseline, restored, 1f)
+    }
+
+    @Test fun identityBasedMenuOpensCompleteWithoutLookup() {
+        val entry = directoryItem(1).entry as FolderEntry.Directory
+        val unused = java.lang.reflect.Proxy.newProxyInstance(
+            com.mudlej.mjgallery.library.Pins::class.java.classLoader,
+            arrayOf(com.mudlej.mjgallery.library.Pins::class.java),
+        ) { _, method, _ -> error("Unexpected lookup: ${method.name}") } as com.mudlej.mjgallery.library.Pins
+        val model = FolderPinViewModel(unused)
+        compose.setContent {
+            MjGalleryTheme {
+                ShortcutsSection(listOf(entry), TimelinePreview { _, _, _, _, _ -> }, {}, { id ->
+                    folderPinMenu(id, model, pinned = true, shortcut = true)
+                })
+            }
+        }
+        compose.onNodeWithContentDescription("Folder Trips,", substring = true).performTouchInput { longClick() }
+        compose.onNodeWithText("Unpin folder").assertIsDisplayed()
+        compose.onNodeWithText("Remove from Folders shortcuts").assertIsDisplayed()
     }
 
     private fun show(language: String, fontScale: Float) {

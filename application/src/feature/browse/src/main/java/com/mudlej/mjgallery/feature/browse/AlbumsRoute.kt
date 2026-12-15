@@ -3,6 +3,7 @@ package com.mudlej.mjgallery.feature.browse
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ fun AlbumsRoute(
     val model: AlbumsViewModel = viewModel(factory = hiltViewModelFactory)
     val covers: CollectionCoverViewModel = viewModel(factory = hiltViewModelFactory)
     val details: AlbumDetailsViewModel = viewModel(factory = hiltViewModelFactory)
+    val albumPins: AlbumPinViewModel = viewModel(factory = hiltViewModelFactory)
     val coverPreview = rememberCollectionCoverPreview(covers, previewRenderer)
     val presentation by model.presentation.collectAsStateWithLifecycle()
     val state = presentation.state
@@ -88,56 +90,60 @@ fun AlbumsRoute(
     val scope = rememberCoroutineScope()
     val writeFailed = stringResource(R.string.browse_preference_update_failed)
     var hideRequest by rememberAlbumChangeRequest()
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val profile = resolveTimelineGridProfile(maxWidth.value)
-        AlbumsScreen(
-            state = state,
-            items = paging.items,
-            pagingIdentity = paging.identity,
-            preview = preview,
-            coverPreview = coverPreview,
-            prefetch = previewPrefetchLifecycle,
-            onWarmupAlbumPage = { album, revision -> model.warmupPage(album, revision,
-                preferences.albumContentSortDirection, preferences.albumContentSortField) },
-            onAlbumDetails = details::show,
-            onHideAlbum = onHideAlbum?.let { { album, name, count -> hideRequest = AlbumChangeRequest(album, name, count) } },
-            onLockAlbum = onLock?.let { lock -> { album -> lock(album.lock()) } },
-            onOpenAlbum = onOpenAlbum,
-            onOpenSettings = onOpenSettings,
-            onOpenSearch = onOpenSearch,
-            pick = pick,
-            onRequestAccess = requestAccess,
-            onRetry = model::retry,
-            onAnchorChanged = model::updateAnchor,
-            layoutRegions = layoutRegions,
-            layout = preferences.albumsLayout,
-            gridConfiguration = preferences.collectionGridConfiguration(MediaGridSurface.ALBUMS, maxWidth.value),
-            onGridDensityChanged = { density ->
-                preferenceWriteMutex.withLock {
-                    when (preferenceStore.updateMediaGridDensity(MediaGridSurface.ALBUMS, profile, density)) {
-                        is Either.Right -> TimelineGridPreferenceWriteResult.SAVED
-                        is Either.Left -> {
-                            scope.launch { snackbar.show(writeFailed, MessageLength.MEDIUM) }
-                            TimelineGridPreferenceWriteResult.FAILED
-                        }
-                    }
-                }
-            },
-            onLayoutChanged = {
-                scope.launch {
+    PinWriteFeedback(albumPins.writeFailed, snackbar)
+    CompositionLocalProvider(LocalPinnedMarker provides preferences.pinnedMarker) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val profile = resolveTimelineGridProfile(maxWidth.value)
+            AlbumsScreen(
+                state = state,
+                items = paging.items,
+                pagingIdentity = paging.identity,
+                preview = preview,
+                coverPreview = coverPreview,
+                prefetch = previewPrefetchLifecycle,
+                onWarmupAlbumPage = { album, revision -> model.warmupPage(album, revision,
+                    preferences.albumContentSortDirection, preferences.albumContentSortField) },
+                onAlbumDetails = details::show,
+                onHideAlbum = onHideAlbum?.let { { album, name, count -> hideRequest = AlbumChangeRequest(album, name, count) } },
+                onTogglePin = if (pick == null) albumPins::setPinned else null,
+                onLockAlbum = onLock?.let { lock -> { album -> lock(album.lock()) } },
+                onOpenAlbum = onOpenAlbum,
+                onOpenSettings = onOpenSettings,
+                onOpenSearch = onOpenSearch,
+                pick = pick,
+                onRequestAccess = requestAccess,
+                onRetry = model::retry,
+                onAnchorChanged = model::updateAnchor,
+                layoutRegions = layoutRegions,
+                layout = preferences.albumsLayout,
+                gridConfiguration = preferences.collectionGridConfiguration(MediaGridSurface.ALBUMS, maxWidth.value),
+                onGridDensityChanged = { density ->
                     preferenceWriteMutex.withLock {
-                        val next = when (preferences.albumsLayout) {
-                            CollectionLayout.GRID -> CollectionLayout.LIST
-                            CollectionLayout.LIST -> CollectionLayout.GRID
-                        }
-                        if (preferenceStore.updateAlbumsLayout(next) is Either.Left) {
-                            snackbar.show(writeFailed, MessageLength.MEDIUM)
+                        when (preferenceStore.updateMediaGridDensity(MediaGridSurface.ALBUMS, profile, density)) {
+                            is Either.Right -> TimelineGridPreferenceWriteResult.SAVED
+                            is Either.Left -> {
+                                scope.launch { snackbar.show(writeFailed, MessageLength.MEDIUM) }
+                                TimelineGridPreferenceWriteResult.FAILED
+                            }
                         }
                     }
-                }
-            },
-        )
-        MjSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+                },
+                onLayoutChanged = {
+                    scope.launch {
+                        preferenceWriteMutex.withLock {
+                            val next = when (preferences.albumsLayout) {
+                                CollectionLayout.GRID -> CollectionLayout.LIST
+                                CollectionLayout.LIST -> CollectionLayout.GRID
+                            }
+                            if (preferenceStore.updateAlbumsLayout(next) is Either.Left) {
+                                snackbar.show(writeFailed, MessageLength.MEDIUM)
+                            }
+                        }
+                    }
+                },
+            )
+            MjSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        }
     }
     AlbumDetailsSheet(details)
     val hiding = hideRequest

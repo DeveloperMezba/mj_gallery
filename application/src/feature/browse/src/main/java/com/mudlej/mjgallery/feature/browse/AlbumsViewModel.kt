@@ -15,6 +15,7 @@ import com.mudlej.mjgallery.library.AlbumReader
 import com.mudlej.mjgallery.library.AlbumReaderFailure
 import com.mudlej.mjgallery.library.LibraryCoordinator
 import com.mudlej.mjgallery.library.LibraryState
+import com.mudlej.mjgallery.library.Pins
 import com.mudlej.mjgallery.library.RefreshTrigger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -24,6 +25,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -42,6 +46,7 @@ internal class AlbumsViewModel private constructor(
     private val savedStateHandle: SavedStateHandle,
     private val retryLibrary: () -> Unit,
     private val requestRefresh: (RefreshTrigger) -> Unit,
+    private val pinChanges: Flow<Unit>,
 ) : ViewModel() {
     @Inject
     constructor(
@@ -49,6 +54,7 @@ internal class AlbumsViewModel private constructor(
         reader: AlbumReader,
         warmupReader: com.mudlej.mjgallery.library.AlbumWarmupReader,
         savedStateHandle: SavedStateHandle,
+        pins: Pins,
     ) : this(
         coordinator.state,
         reader,
@@ -56,13 +62,15 @@ internal class AlbumsViewModel private constructor(
         savedStateHandle,
         coordinator::retry,
         coordinator::requestRefresh,
+        pins.albumPinChanges().drop(1),
     )
 
     internal constructor(
         libraryStates: StateFlow<LibraryState>,
         reader: AlbumReader,
         savedStateHandle: SavedStateHandle,
-    ) : this(libraryStates, reader, null, savedStateHandle, {}, {})
+        pinChanges: Flow<Unit> = emptyFlow(),
+    ) : this(libraryStates, reader, null, savedStateHandle, {}, {}, pinChanges)
 
     suspend fun warmupPage(
         album: AlbumId,
@@ -83,10 +91,13 @@ internal class AlbumsViewModel private constructor(
     private var anchor = savedStateHandle.readAlbumLandingAnchor()
     private var pageLifetime: Job? = null
     private val retries = MutableStateFlow(0L)
+    private val pinOrder = MutableStateFlow(0L)
+    private var openedPinOrder = 0L
 
     init {
+        viewModelScope.launch { pinChanges.collect { pinOrder.value++ } }
         viewModelScope.launch {
-            combine(libraryStates, retries) { library, retry -> library to retry }.onEach { (library, _) ->
+            combine(libraryStates, retries, pinOrder) { library, retry, pins -> library to (retry to pins) }.onEach { (library, _) ->
                 val current = presentation.value.state as? AlbumsScreenState.Content
                 if (library is LibraryState.Ready && current != null &&
                     current.identity.presentationRevision == library.presentationRevision &&
@@ -111,8 +122,9 @@ internal class AlbumsViewModel private constructor(
             return
         }
         val current = presentation.value.state as? AlbumsScreenState.Content
+        val order = pinOrder.value
         if (current?.identity?.presentationRevision == library.presentationRevision &&
-            current.scope == library.scope && current.visibility == library.visibility
+            current.scope == library.scope && current.visibility == library.visibility && openedPinOrder == order
         ) {
             mutablePresentation.value = presentation.value.copy(
                 state = current.copy(
@@ -128,7 +140,10 @@ internal class AlbumsViewModel private constructor(
         val retaining = current != null && current.visibility != null &&
             current.visibility == library.visibility && current.scope == library.scope
         mutablePresentation.value = if (retaining) presentation.value.copy(
-            state = requireNotNull(current).copy(refreshing = true, catalogOutdated = true),
+            state = requireNotNull(current).let {
+                it.copy(refreshing = it.refreshing || it.identity.presentationRevision != library.presentationRevision,
+                    catalogOutdated = true)
+            },
         ) else EMPTY_PRESENTATION.copy(state = AlbumsScreenState.Opening)
         var requestedAnchor: AlbumLandingAnchor?
         val opened = run {
@@ -174,6 +189,7 @@ internal class AlbumsViewModel private constructor(
             )
             return
         }
+        openedPinOrder = order
         val resolved = requireNotNull(generation.resolvedTarget)
         val identity = AlbumCatalogIdentity(++generationSequence, generation.presentationRevision)
         val resolvedAnchor = AlbumLandingAnchor(

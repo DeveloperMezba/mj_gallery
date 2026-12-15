@@ -155,4 +155,28 @@ class RoutesTest {
         assertFalse(listOf(top).isValidForRoot(RootDestination.TIMELINE))
         assertFalse(listOf(AlbumRouteDescriptor(AlbumId("external_primary", "DCIM/"))).isValidForRoot(RootDestination.FOLDERS))
     }
+
+    @Test
+    fun `a shortcut folder opens at the root and its children walk back to it`() {
+        val deep = FolderRouteDescriptor(FolderId("external_primary", "Pictures/Trips/"), fromShortcut = true)
+        val child = FolderRouteDescriptor(FolderId("external_primary", "Pictures/Trips/Rome/"))
+        val unrelated = FolderRouteDescriptor(FolderId("external_primary", "Pictures/Other/"))
+
+        assertTrue(listOf(deep).isValidForRoot(RootDestination.FOLDERS))
+        assertFalse(listOf(FolderRouteDescriptor(FolderId("external_primary", "Pictures/Trips/")))
+            .isValidForRoot(RootDestination.FOLDERS))
+        assertTrue(listOf(deep, child).isValidForRoot(RootDestination.FOLDERS))
+        assertFalse(listOf(deep, unrelated).isValidForRoot(RootDestination.FOLDERS))
+        assertFalse(
+            listOf(child.copy(fromShortcut = false), unrelated.copy(fromShortcut = true))
+                .isValidForRoot(RootDestination.FOLDERS),
+        )
+    }
+
+    @Test
+    fun `search chains never open through a shortcut`() {
+        val deep = FolderRouteDescriptor(FolderId("external_primary", "Pictures/Trips/"))
+        val shortcut = FolderRouteDescriptor(FolderId("external_primary", "Pictures/Trips/"), fromShortcut = true)
+        assertFalse(listOf(SearchRouteDescriptor, shortcut).isValidForRoot(RootDestination.FOLDERS))
+    }
 }

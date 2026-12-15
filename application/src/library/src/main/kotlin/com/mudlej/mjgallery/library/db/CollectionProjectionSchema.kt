@@ -133,13 +133,7 @@ private fun albumInsert(row: String) = """
         coverDateAddedSortValue, coverKind, coverMediaStoreId, coverMediaStoreIdSortValue
     )
     SELECT $row.volumeName, $row.relativePath, 1,
-        CASE
-          WHEN lower(rtrim($row.relativePath, '/')) = 'camera'
-            OR lower(rtrim($row.relativePath, '/')) LIKE '%/camera' THEN 0
-          WHEN lower(rtrim($row.relativePath, '/')) = 'screenshots'
-            OR lower(rtrim($row.relativePath, '/')) LIKE '%/screenshots' THEN 1
-          ELSE 2
-        END,
+        ${AlbumPinRankSql.rankOf(row)},
         $row.timelineSortInstant, $row.dateAddedSortValue, $row.kind,
         $row.mediaStoreId, $row.mediaStoreIdSortValue
     WHERE $row.relativePath IS NOT NULL AND ${activeRow(row)}

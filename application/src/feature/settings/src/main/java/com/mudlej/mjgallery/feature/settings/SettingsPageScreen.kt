@@ -317,6 +317,7 @@ private fun SettingItem(
         SettingTarget.SEEK_STEP,
         SettingTarget.DOUBLE_TAP_ZOOM,
         SettingTarget.MEMORY_PHOTO_TIME,
+        SettingTarget.PINNED_MARKER,
         -> {
             val choice = requireNotNull(item.target.choice)
             DialogChoiceSection(

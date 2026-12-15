@@ -182,6 +182,9 @@ enum class ProcessExitCategory {
     PERMISSION_CHANGE,
     APP_UPDATE,
     USER_REQUESTED,
+    DEPENDENCY_DIED,
+    STARTUP_FAILURE,
+    OTHER,
 }
 
 enum class DiagnosticExportIncludedCategory(

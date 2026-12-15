@@ -30,7 +30,7 @@ data class RootKey(val destination: RootDestination) : AppNavKey
 data class AlbumKey(val album: AlbumId) : AppNavKey
 
 @Serializable
-data class FolderKey(val folder: FolderId) : AppNavKey
+data class FolderKey(val folder: FolderId, val fromShortcut: Boolean = false) : AppNavKey
 
 @Serializable
 data object SettingsKey : AppNavKey
@@ -65,7 +65,7 @@ data object SearchKey : AppNavKey
 internal fun AppNavKey.toSecondaryRouteDescriptor(): SecondaryRouteDescriptor? = when (this) {
     is RootKey -> null
     is AlbumKey -> AlbumRouteDescriptor(album)
-    is FolderKey -> FolderRouteDescriptor(folder)
+    is FolderKey -> FolderRouteDescriptor(folder, fromShortcut)
     SettingsKey -> SettingsRouteDescriptor
     is SettingsPageKey -> SettingsPageRouteDescriptor(target, page)
     AboutKey -> AboutRouteDescriptor
@@ -79,7 +79,7 @@ internal fun AppNavKey.toSecondaryRouteDescriptor(): SecondaryRouteDescriptor? =
 
 internal fun SecondaryRouteDescriptor.toAppNavKey(): AppNavKey = when (this) {
     is AlbumRouteDescriptor -> AlbumKey(album)
-    is FolderRouteDescriptor -> FolderKey(folder)
+    is FolderRouteDescriptor -> FolderKey(folder, fromShortcut)
     SettingsRouteDescriptor -> SettingsKey
     is SettingsPageRouteDescriptor -> SettingsPageKey(target, page)
     AboutRouteDescriptor -> AboutKey

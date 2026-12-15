@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Remeasurement
 import androidx.compose.ui.layout.RemeasurementModifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -80,6 +81,7 @@ internal fun TimelineGrid(
     returnedKey: MediaKey? = null,
     headerScroll: MjHeaderScroll? = null,
     largeHeader: (@Composable () -> Unit)? = null,
+    pinnedReturn: PinnedReturnTarget? = null,
 ) {
     val localLayout = windowLayout.forGeneration(content.generationIdentity)
     val gridState = rememberLazyListState()
@@ -113,7 +115,8 @@ internal fun TimelineGrid(
     LaunchedEffect(gridConfiguration) {
         if (gridConfiguration.choice.columns == provisionalColumns) provisionalColumns = null
     }
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()
+        .then(pinnedReturn?.let { target -> Modifier.onGloballyPositioned { target.body = it } } ?: Modifier)) {
         val configuredColumns = resolveTimelineColumnCount(maxWidth.value, gridConfiguration)
         val maximumColumns = resolveTimelineMaximumColumnCount(maxWidth.value, gridConfiguration.profile)
         val columns = provisionalColumns?.coerceAtMost(maximumColumns) ?: configuredColumns
@@ -326,14 +329,34 @@ internal fun TimelineGrid(
         }
         LaunchedEffect(fullGeometry, localLayout, content.generationIdentity, content.contentOutdated) {
             if (fullGeometry == null || content.contentOutdated) return@LaunchedEffect
+            val loaded = localLayout.loadedOrdinals()
             snapshotFlow {
-                gridState.layoutInfo.visibleItemsInfo.asSequence()
-                    .filter { it.index < navigation.lineCount && !navigation.isHeader(it.index) }
-                    .map { navigation.ordinalAtLine(it.index) }
-                    .firstOrNull { localLayout.mediaSlot(it) == null }
+                var lowest = Int.MAX_VALUE
+                var highestLine = -1
+                gridState.layoutInfo.visibleItemsInfo.forEach {
+                    if (it.index < navigation.lineCount && !navigation.isHeader(it.index)) {
+                        lowest = minOf(lowest, navigation.ordinalAtLine(it.index))
+                        highestLine = maxOf(highestLine, it.index)
+                    }
+                }
+                if (highestLine < 0) null else timelineViewportDemand(lowest, navigation.lastOrdinalAtLine(highestLine), loaded) {
+                    items.loadState.let { it.refresh is LoadState.Error || it.append is LoadState.Error || it.prepend is LoadState.Error }
+                }
             }.distinctUntilChanged().filterNotNull().collect { ordinal ->
-                currentCallbacks.onViewportDemand(ordinal, content.generationIdentity, content.presentationRevision)
+                currentCallbacks.onViewportDemand(ordinal, content.generationIdentity, content.presentationRevision, loaded)
             }
+        }
+        if (pinnedReturn != null) PinnedReturnEffect(pinnedReturn, gridState, headerScroll, constraints.maxHeight - bottom, gap,
+            ready = {
+                val shown = currentContent
+                appliedGeometry != null && shown.settledPlacement.let { it == null || it.placementId == placedPlacementId } &&
+                    shown.navigationRequest?.takeIf { it.status == TimelineNavigationStatus.PENDING &&
+                        it.presentationRevision == shown.presentationRevision } == null
+            },
+        ) {
+            framePlacement.measurement?.forceRemeasure()
+            if (currentLayout.generationMatches) gridState.timelineAnchor(currentNavigation, currentLayout,
+                currentContent.generationIdentity)?.let(currentCallbacks.onViewerReturnViewportPlaced)
         }
         TimelineViewportDemandEffect(gridState, navigation, localLayout, content.generationIdentity,
             edge, columns, localLayout.generationMatches, placement == null, prefetchEligibility, previewPrefetchLifecycle,

@@ -43,11 +43,12 @@ internal fun List<SecondaryRouteDescriptor>.withoutHiddenOrSearch(): List<Second
     takeUnless { HiddenRouteDescriptor in it || SearchRouteDescriptor in it }.orEmpty()
 
 internal fun List<AppNavKey>.folderResolutionIndex(folder: FolderId?): Int {
-    val ancestor = folder?.let { indexOf(FolderKey(it)) } ?: -1
+    val ancestor = folder?.let { target -> indexOfFirst { it is FolderKey && it.folder == target } } ?: -1
     return when {
         ancestor >= 0 -> ancestor
         SearchKey in this -> lastIndexOf(SearchKey)
         folder == null -> 0
+        (getOrNull(1) as? FolderKey)?.fromShortcut == true -> 0
         else -> -1
     }
 }

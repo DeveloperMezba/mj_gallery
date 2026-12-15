@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browse_pin_guard_title_item">عنصر مثبّت</string>
+    <string name="browse_pin_guard_title_items">عناصر مثبّتة</string>
+    <plurals name="browse_pin_guard_items">
+        <item quantity="zero">%1$s من هذه مثبّتة. هل تُبقي التثبيت أم تزيله؟</item>
+        <item quantity="one">عنصر واحد من هذه مثبّت. هل تُبقي التثبيت أم تزيله؟</item>
+        <item quantity="two">عنصران من هذه مثبّتان. هل تُبقي التثبيتين أم تزيلهما؟</item>
+        <item quantity="few">%1$s من هذه مثبّتة. هل تُبقي التثبيتات أم تزيلها؟</item>
+        <item quantity="many">%1$s من هذه مثبّتة. هل تُبقي التثبيتات أم تزيلها؟</item>
+        <item quantity="other">%1$s من هذه مثبّتة. هل تُبقي التثبيتات أم تزيلها؟</item>
+    </plurals>
+    <plurals name="browse_pin_guard_keep">
+        <item quantity="zero">إبقاء التثبيتات</item>
+        <item quantity="one">إبقاء التثبيت</item>
+        <item quantity="two">إبقاء التثبيتين</item>
+        <item quantity="few">إبقاء التثبيتات</item>
+        <item quantity="many">إبقاء التثبيتات</item>
+        <item quantity="other">إبقاء التثبيتات</item>
+    </plurals>
+    <plurals name="browse_pin_guard_remove">
+        <item quantity="zero">إزالة التثبيتات</item>
+        <item quantity="one">إزالة التثبيت</item>
+        <item quantity="two">إزالة التثبيتين</item>
+        <item quantity="few">إزالة التثبيتات</item>
+        <item quantity="many">إزالة التثبيتات</item>
+        <item quantity="other">إزالة التثبيتات</item>
+    </plurals>
+    <string name="browse_pin_guard_title_album">ألبوم مثبّت</string>
+    <string name="browse_pin_guard_title_album_shortcut">ألبوم له اختصار</string>
+    <string name="browse_pin_guard_album">هذا الألبوم مثبّت. هل تُبقي التثبيت أم تزيله؟</string>
+    <string name="browse_pin_guard_album_folder">مجلد هذا الألبوم مثبّت في المجلدات. هل تُبقي التثبيت أم تزيله؟</string>
+    <string name="browse_pin_guard_album_and_shortcut">هذا الألبوم مثبّت، ولمجلده اختصار في المجلدات. هل تُبقيهما أم تزيلهما؟</string>
+    <string name="browse_pin_guard_album_shortcut">لمجلد هذا الألبوم اختصار في المجلدات. هل تُبقي الاختصار أم تزيله؟</string>
+    <string name="browse_pin_guard_keep_both">إبقاء الاثنين</string>
+    <string name="browse_pin_guard_remove_both">إزالة الاثنين</string>
+    <string name="browse_pin_guard_keep_shortcut">إبقاء الاختصار</string>
+    <string name="browse_pin_guard_remove_shortcut">إزالة الاختصار</string>
+    <string name="browse_pin_guard_remove_failed">تعذّرت إزالة التثبيت</string>
+</resources>

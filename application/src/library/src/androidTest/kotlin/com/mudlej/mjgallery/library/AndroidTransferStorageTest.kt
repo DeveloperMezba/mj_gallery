@@ -13,9 +13,13 @@ import arrow.core.Either
 import com.mudlej.mjgallery.diagnostics.DiagnosticEvent
 import com.mudlej.mjgallery.diagnostics.DiagnosticSink
 import com.mudlej.mjgallery.domain.media.FolderId
+import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaKind
+import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.library.db.CaptureDateEntity
+import com.mudlej.mjgallery.library.db.PinScopeKind
 import com.mudlej.mjgallery.library.db.TransferItemEntity
+import com.mudlej.mjgallery.library.db.TransferOperationEntity
 import java.io.ByteArrayOutputStream
 import java.io.FileOutputStream
 import java.util.UUID
@@ -181,6 +185,97 @@ class AndroidTransferStorageTest {
         val published = checkNotNull(storage.publish(verified, target).getOrNull())
         assertArrayEquals(bytes, resolver.openInputStream(Uri.parse(output.uri))!!.use { it.readBytes() })
         return verified.copy(phase = "COPIED", outputName = published.displayName, outputGeneration = published.generationModified)
+    }
+
+    @Test fun sameVolumeMoveKeepsTimelineAndFolderPins() = runBlocking {
+        pinSource()
+        runMove(item.copy(phase = "READY"), target)
+        assertEquals("DONE", fixture.database.transferDao().items(token).single().phase)
+        assertPinnedAt(item.key(), target)
+    }
+
+    @Test fun moveResumedAfterProcessDeathKeepsPins() = runBlocking {
+        pinSource()
+        relocateBehindTheApp()
+        runMove(item.copy(phase = "MOVING"), target)
+        assertEquals("DONE", fixture.database.transferDao().items(token).single().phase)
+        assertPinnedAt(item.key(), target)
+    }
+
+    @Test fun movedItemWhoseProjectionFailsStillCarriesItsPins() = runBlocking {
+        pinSource()
+        relocateBehindTheApp()
+        fixture.permission.scope = DENIED
+        assertTrue(withTimeout(10_000) { storage.checkMoved(item.copy(phase = "MOVING"), target) } is Either.Left)
+        fixture.permission.scope = FULL
+        val rows = fixture.database.pinDao().mediaPinsOf(item.sourceVolume, MediaKind.IMAGE, item.sourceId)
+        assertEquals(setOf(PinScopeKind.TIMELINE to "", PinScopeKind.DIRECTORY to target.relativePath),
+            rows.map { it.scopeKind to it.scopePath }.toSet())
+    }
+
+    @Test fun moveToAnotherVolumeCarriesPinsToTheNewItem() = runBlocking {
+        assumeTrue("no second storage volume", card != null)
+        val destination = FolderId(card!!, "Pictures/mj-transfer-test-$token/Target/")
+        pinSource()
+        runMove(item.copy(phase = "READY"), destination)
+        val done = fixture.database.transferDao().items(token).single()
+        assertEquals("DONE", done.phase)
+        done.outputUri?.let { uris += Uri.parse(it) }
+        assertPinnedAt(key(destination.volumeName, MediaKind.IMAGE, checkNotNull(done.outputId)), destination)
+        assertTrue(fixture.database.pinDao().mediaPinsOf(item.sourceVolume, MediaKind.IMAGE, item.sourceId).isEmpty())
+    }
+
+    @Test fun removalRecoveryOnAnotherVolumeCarriesPins() = runBlocking {
+        assumeTrue("no second storage volume", card != null)
+        val destination = FolderId(card!!, "Pictures/mj-transfer-test-$token/Target/")
+        pinSource()
+        val published = copied(destination)
+        val generation = checkNotNull(storage.verifyRemoval(published, destination).getOrNull())
+        assertEquals(1, resolver.delete(source, null, null))
+        runMove(published.copy(phase = "REMOVING", sourceGeneration = generation), destination)
+        assertEquals("DONE", fixture.database.transferDao().items(token).single().phase)
+        assertPinnedAt(key(destination.volumeName, MediaKind.IMAGE, checkNotNull(published.outputId)), destination)
+    }
+
+    @Test fun removalCheckThatCannotReadTheDestinationKeepsThePinsForTheRetry() = runBlocking {
+        pinSource()
+        val published = copied().copy(phase = "REMOVING")
+        assertEquals(1, resolver.delete(source, null, null))
+        assertTrue(withTimeout(10_000) { storage.checkRemoved(published.copy(outputVersion = "stale")) } is Either.Left)
+        assertEquals(2, fixture.database.pinDao().mediaPinsOf(item.sourceVolume, MediaKind.IMAGE, item.sourceId).size)
+        assertEquals(Either.Right(Unit), withTimeout(10_000) { storage.checkRemoved(published) })
+        assertPinnedAt(key(target.volumeName, MediaKind.IMAGE, checkNotNull(published.outputId)), target)
+    }
+
+    private suspend fun pinSource() {
+        val pins = RoomPins(fixture.database)
+        assertEquals(1, pins.pin(PinScope.Timeline, listOf(item.key())))
+        assertEquals(1, pins.pin(PinScope.Directory(item.sourceVolume, item.sourcePath), listOf(item.key())))
+    }
+
+    private suspend fun runMove(start: TransferItemEntity, destination: FolderId) {
+        val journal = fixture.database.transferDao()
+        journal.put(TransferOperationEntity(id = token, kind = TransferKind.MOVE.name, phase = TransferPhase.RUNNING.name,
+            destinationVolume = destination.volumeName, destinationPath = destination.relativePath, openPicker = false))
+        journal.put(start.copy(writeGranted = true))
+        withTimeout(20_000) {
+            TransferRunner(journal, storage, MediaOperationAdmission(), fixture.database.mutationDao()).run(token) { true }
+        }
+    }
+
+    private fun relocateBehindTheApp() {
+        assertEquals(1, resolver.update(source, ContentValues().apply {
+            put(MediaStore.MediaColumns.RELATIVE_PATH, target.relativePath)
+        }, null, null))
+    }
+
+    private suspend fun assertPinnedAt(key: MediaKey, folder: FolderId) {
+        val pins = RoomPins(fixture.database)
+        assertEquals(setOf(key), pins.pinnedIn(PinScope.Timeline, listOf(key)))
+        assertEquals(setOf(key), pins.pinnedIn(PinScope.Directory(folder.volumeName, folder.relativePath), listOf(key)))
+        assertTrue(pins.pinnedIn(PinScope.Directory(item.sourceVolume, item.sourcePath), listOf(key)).isEmpty())
+        pins.prune()
+        assertEquals(setOf(key), pins.pinnedIn(PinScope.Directory(folder.volumeName, folder.relativePath), listOf(key)))
     }
 
     private fun write(uri: Uri, value: ByteArray) {

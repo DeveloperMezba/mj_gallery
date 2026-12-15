@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -160,6 +161,34 @@ class HiddenAlbumTest {
             assertEquals(2, library.hidden.read().getOrNull()!!.albums.single { it.album == empty }.itemCount)
             library.database.libraryDao().gateMountedVolumes(setOf(primary))
             assertEquals(listOf(empty), library.hidden.read().getOrNull()!!.albums.map { it.album })
+        } finally { library.close() }
+    }
+
+    @Test fun aHideReportsExactlyWhatItChanged(): Unit = runBlocking {
+        for (threshold in listOf(Int.MAX_VALUE, 0)) {
+            val library = Library(threshold)
+            try {
+                assertEquals(setOf(key(primary, 2), key(card, 21)),
+                    library.hidden.hideChanged(listOf(key(primary, 2), key(primary, 9_999), key(card, 21))).toSet())
+                assertTrue(library.hidden.hideAlbumChanged(album))
+                assertFalse(library.hidden.hideAlbumChanged(album))
+                assertFalse(library.hidden.hideAlbumChanged(AlbumId(primary, "")))
+                assertTrue(library.hidden.hideAlbumChanged(AlbumId(primary, "Pictures/Later/")))
+            } finally { library.close() }
+        }
+    }
+
+    @Test fun aHideStillReportsWhatItChangedWhenTheRefreshAfterItFails(): Unit = runBlocking {
+        val library = Library(Int.MAX_VALUE)
+        try {
+            val recorded = mutableListOf<com.mudlej.mjgallery.diagnostics.DiagnosticEvent>()
+            val sink = object : com.mudlej.mjgallery.diagnostics.DiagnosticSink {
+                override fun record(event: com.mudlej.mjgallery.diagnostics.DiagnosticEvent) { recorded += event }
+            }
+            val failing = RoomHiddenMedia(library.database, Int.MAX_VALUE, sink) { throw android.database.sqlite.SQLiteException("busy") }
+            assertEquals(listOf(key(primary, 2)), failing.hideChanged(listOf(key(primary, 2))))
+            assertTrue(failing.hideAlbumChanged(album))
+            assertEquals(2, recorded.size)
         } finally { library.close() }
     }
 

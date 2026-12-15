@@ -105,7 +105,7 @@ internal class TimelineViewModel private constructor(
     private var routeWasAttached = false
     private var routeAttachmentSequence = 0L
     private var currentRouteAttachmentId: Long? = null
-    private var demandedOrdinal: Int? = null
+    private val demand = TimelineDemandGuard()
     private val gridPreferences = TimelineGridPreferenceWriter(writeGridColumns)
     private val returnPlacement = ViewerReturnPlacement()
     val viewerReturn = returnPlacement.state
@@ -132,7 +132,7 @@ internal class TimelineViewModel private constructor(
                     preparationFailed = false
                     preparation = null
                     readerSnapshot = null
-                    demandedOrdinal = null
+                    demand.clear()
                     pageLifetime?.cancel()
                     pageLifetime = null
                     if (library !is LibraryState.Ready || library.itemCount == 0) {
@@ -204,6 +204,7 @@ internal class TimelineViewModel private constructor(
             latestAcceptedRequestId = request.requestId
             intentSequence++
             openJob?.cancel()
+            demand.clear()
             target = local.toReaderTarget()
             targetPixelOffset = -request.position.scrollOffset
             updateContent {
@@ -259,22 +260,20 @@ internal class TimelineViewModel private constructor(
         if (returnPlacement.pending != null) return
         if (!attachmentId.matchesTimelineRoute(currentRouteAttachmentId)) return
         if ((presentation.value.state as? TimelineScreenState.Content)?.contentOutdated == true) return
-        if (demandedOrdinal == null) {
+        if (demand.ordinal == null) {
             intentSequence++
             openJob?.cancel()
         }
         updateContent { it.copy(navigationRequest = null, settledPlacement = null) }
     }
 
-    internal fun demandMedia(attachmentId: Long, ordinal: Int, identity: TimelineGenerationIdentity, revision: Long) {
+    internal fun demandMedia(attachmentId: Long, ordinal: Int, identity: TimelineGenerationIdentity, revision: Long, loaded: IntRange? = null) {
         if (returnPlacement.pending != null) return
         if (!attachmentId.matchesTimelineRoute(currentRouteAttachmentId)) return
         val content = presentation.value.state as? TimelineScreenState.Content ?: return
-        if (!content.matches(libraryStates.value) || revision != content.presentationRevision ||
-            identity.query != content.generationIdentity.query || ordinal !in 0 until content.itemCount) return
-        if (demandedOrdinal?.div(60) == ordinal / 60 && (openJob?.isActive == true || content.navigationFailed)) return
+        if (!demand.accepts(content, libraryStates.value, ordinal, identity, revision, openJob?.isActive == true, loaded)) return
         val snapshot = readerSnapshot?.forContent(content) ?: return
-        demandedOrdinal = ordinal
+        demand.demanded(ordinal)
         open(TimelineTarget.Ordinal(ordinal, snapshot), null, viewportOnly = true)
     }
 
@@ -286,7 +285,7 @@ internal class TimelineViewModel private constructor(
         viewportOnly: Boolean = false,
     ) {
         if (!viewportOnly) {
-            demandedOrdinal = null
+            demand.clear()
             target = destination
             targetPixelOffset = pixelOffset
         }
@@ -344,6 +343,7 @@ internal class TimelineViewModel private constructor(
                 return@launch
             }
             val identity = TimelineGenerationIdentity(++generationSequence, capturedQuery)
+            demand.opened(identity.generationId, viewportOnly)
             returnPlacement.resolved(identity.generationId, resolved.position.key)
             readerSnapshot = generation.snapshot
             pageLifetime?.cancel()
@@ -437,6 +437,7 @@ internal class TimelineViewModel private constructor(
         if (reflow.globalOrdinal !in 0 until content.itemCount) return false
         intentSequence++
         openJob?.cancel()
+        demand.clear()
         target = anchor.toReaderTarget()
         targetPixelOffset = anchor.pixelOffset
         updateContent { current ->
@@ -541,8 +542,9 @@ internal class TimelineViewModel private constructor(
     fun retry() {
         val library = libraryStates.value as? LibraryState.Ready
         val content = presentation.value.state as? TimelineScreenState.Content
-        if (content?.navigationFailed == true && demandedOrdinal != null) {
-            readerSnapshot?.forContent(content)?.let { open(TimelineTarget.Ordinal(requireNotNull(demandedOrdinal), it), null, viewportOnly = true) }
+        val demanded = demand.ordinal
+        if (content?.navigationFailed == true && demanded != null) {
+            readerSnapshot?.forContent(content)?.let { open(TimelineTarget.Ordinal(demanded, it), null, viewportOnly = true) }
             return
         }
         if ((navigationIndex == null || content?.navigationUnavailable == true) && library != null) {

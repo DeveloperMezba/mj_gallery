@@ -1,5 +1,6 @@
 package com.mudlej.mjgallery.feature.browse
 
+import androidx.compose.runtime.SideEffect
 import android.text.BidiFormatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -56,6 +59,7 @@ import com.mudlej.mjgallery.design.MjPermissionScope
 import com.mudlej.mjgallery.design.MjPermissionState
 import com.mudlej.mjgallery.design.MjRegionAwareRootLayout
 import com.mudlej.mjgallery.design.MjRootLayoutRegion
+import com.mudlej.mjgallery.design.MjScrollingHeader
 import com.mudlej.mjgallery.design.MjTopAppBar
 import com.mudlej.mjgallery.design.MjTopAppBarIconButton
 import com.mudlej.mjgallery.design.mjLargeHeaderHeight
@@ -87,6 +91,8 @@ fun TimelineScreen(
     returnedKey: MediaKey? = null,
     chrome: TimelineChrome = TimelineChrome(),
     selectionBar: (@Composable () -> Unit)? = null,
+    pinnedStrip: (@Composable () -> Unit)? = null,
+    pinnedReturn: PinnedReturnTarget? = null,
 ) {
     val contentState = state as? TimelineScreenState.Content
     val pagingRefreshFailed = contentState != null &&
@@ -100,18 +106,26 @@ fun TimelineScreen(
         else -> null
     }?.takeIf { it.isPartial }
     val title = chrome.title ?: stringResource(R.string.browse_title_timeline)
-    val headerScroll = if (chrome.onBack == null) rememberMjHeaderScroll() else null
-    val largeHeader: (@Composable () -> Unit)? = headerScroll?.let { scroll ->
-        {
-            val count = contentState?.itemCount
-            MjLargeHeader(
-                title,
-                count?.let {
+    val rootHeader = chrome.onBack == null
+    val scrollingHeader = rememberMjHeaderScroll()
+    val headerScroll = scrollingHeader.takeIf { rootHeader || pinnedStrip != null }
+    val largeHeader: ((Float) -> @Composable () -> Unit)? = headerScroll?.let { scroll ->
+        { bottomDp ->
+            {
+                val count = contentState?.itemCount
+                val supporting = count?.let {
                     pluralStringResource(R.plurals.browse_album_item_count, it,
                         NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(it))
-                },
-                scroll,
-            )
+                }
+                if (pinnedStrip == null) {
+                    SideEffect { scroll.resize(0f) }
+                    MjLargeHeader(title, supporting, scroll)
+                } else MjScrollingHeader(scroll, with(LocalDensity.current) { bottomDp.dp.toPx() }) {
+                    if (rootHeader) MjLargeHeader(title, supporting, scroll, travels = false)
+                    val pinnedColumns = remember(gridConfiguration) { { width: Float -> resolveTimelineColumnCount(width, gridConfiguration) } }
+                    CompositionLocalProvider(LocalPinnedColumns provides pinnedColumns) { pinnedStrip() }
+                }
+            }
         }
     }
 
@@ -124,7 +138,7 @@ fun TimelineScreen(
             if (selectionBar != null) selectionBar() else MjTopAppBar(
                 title = title,
                 titleContentDescription = chrome.titleDescription,
-                collapsed = headerScroll?.let { it::collapsed },
+                collapsed = headerScroll?.takeIf { rootHeader }?.let { it::collapsed },
                 navigation = chrome.onBack?.let { back ->
                     { MjTopAppBarIconButton(MjIconGlyph.BACK, chrome.backDescription.orEmpty(), back) }
                 } ?: chrome.onClose?.let { close ->
@@ -173,7 +187,8 @@ fun TimelineScreen(
                 neighborLookup,
                 returnedKey,
                 headerScroll,
-                largeHeader,
+                remember(largeHeader, bottomOverlayClearanceDp) { largeHeader?.invoke(bottomOverlayClearanceDp) },
+                pinnedReturn,
             ) }
         }
     }
@@ -195,6 +210,7 @@ private fun TimelineBody(
     returnedKey: MediaKey?,
     headerScroll: MjHeaderScroll?,
     largeHeader: (@Composable () -> Unit)?,
+    pinnedReturn: PinnedReturnTarget?,
 ) {
     val headerHeight = if (largeHeader == null) 0.dp else mjLargeHeaderHeight()
     val below = modifier.padding(top = headerHeight)
@@ -275,6 +291,7 @@ private fun TimelineBody(
                 returnedKey,
                 headerScroll,
                 largeHeader,
+                pinnedReturn,
             )
         }
     }

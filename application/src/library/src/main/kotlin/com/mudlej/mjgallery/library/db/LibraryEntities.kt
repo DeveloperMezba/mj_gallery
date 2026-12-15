@@ -345,6 +345,7 @@ data class AlbumSummaryRow(
     val itemCount: Int,
     val newestTimelineInstant: Long,
     val pinRank: Int,
+    val manualPins: Boolean,
     val coverKind: MediaKind,
     val coverMediaStoreId: Long,
     val coverDisplayName: String,

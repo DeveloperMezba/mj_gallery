@@ -123,6 +123,8 @@ internal data class EncodedDiagnosticRecord private constructor(
             ProcessExitCategory.NATIVE_CRASH,
             ProcessExitCategory.ANR,
             ProcessExitCategory.SIGNAL,
+            ProcessExitCategory.DEPENDENCY_DIED,
+            ProcessExitCategory.STARTUP_FAILURE,
             -> EncodedSeverity.ERROR
             else -> EncodedSeverity.WARNING
         }

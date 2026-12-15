@@ -33,6 +33,7 @@ class SearchNameMigrationTest {
         val name = "library-v21-v22".also(names::add)
         val trashed = NAMES.indices.map { index -> if (index % 3 == 0) null else 1_700_000_000_000L + index }
         val collections = helper.createDatabase(name, 21).use { db ->
+            db.execSQL(ALBUM_PIN_V27)
             installCollectionProjectionSchema(db)
             db.execSQL("INSERT INTO access_state VALUES (1, 'FULL', 'FULL', 3, 'READY', NULL, 9, ${NAMES.size}, 1)")
             db.execSQL("INSERT INTO volume_checkpoint VALUES ('external_primary', 'v1', 1, 1, 'READY', 3)")
@@ -54,7 +55,7 @@ class SearchNameMigrationTest {
             db.execSQL("""INSERT INTO reconcile_staging (runId, volumeName, kind, mediaStoreId, displayName, mimeType, width, height,
                 durationMillis, timelineInstant, dateAdded, generationModified, size, candidateAccessEpoch, seenInFinalFence)
                 VALUES ('left', 'external_primary', 'IMAGE', 1, 'Ä', 'image/jpeg', 1, 1, 0, 1, 1, 1, 1, 3, 0)""")
-            collections(db).also { assertTrue(it.first().isNotEmpty()) }
+            collections(db).also { assertTrue(it.first().isNotEmpty()) }.also { db.execSQL("DROP TABLE album_pin") }
         }
         helper.runMigrationsAndValidate(name, 22, true, MIGRATION_21_22).use { db ->
             assertEquals(NAMES.map { it to searchFold(it) }, rows(db, "SELECT displayName, displayNameSearch FROM media_item ORDER BY mediaStoreId"))
@@ -101,6 +102,7 @@ class SearchNameMigrationTest {
         val name = "library-v21-v22-scale".also(names::add)
         context.deleteDatabase(name)
         helper.createDatabase(name, 21).use { db ->
+            db.execSQL(ALBUM_PIN_V27)
             installCollectionProjectionSchema(db)
             db.execSQL("UPDATE collection_projection_control SET triggersEnabled = 0")
             db.execSQL("INSERT INTO access_state VALUES (1, 'FULL', 'FULL', 3, 'READY', NULL, 9, $COUNT, 1)")
@@ -130,7 +132,7 @@ class SearchNameMigrationTest {
         val started = SystemClock.elapsedRealtime()
         val database = Room.databaseBuilder(context, LibraryDatabase::class.java, name)
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addCallback(COLLECTION_PROJECTION_CALLBACK).addMigrations(timed, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26).build()
+            .addCallback(COLLECTION_PROJECTION_CALLBACK).addMigrations(timed, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28).build()
         try {
             val db = database.openHelper.writableDatabase
             val opened = SystemClock.elapsedRealtime() - started
@@ -178,3 +180,6 @@ class SearchNameMigrationTest {
             "folder_sort_key_collection_insert" to "folder_sort_key")
     }
 }
+
+internal const val ALBUM_PIN_V27 = "CREATE TABLE album_pin (volumeName TEXT NOT NULL, relativePath TEXT NOT NULL, " +
+    "pinned INTEGER NOT NULL, sequence INTEGER NOT NULL, PRIMARY KEY(volumeName, relativePath))"

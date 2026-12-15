@@ -339,6 +339,9 @@ private fun ProcessExitCategory.localizedLabel(): String = stringResource(
         ProcessExitCategory.PERMISSION_CHANGE -> R.string.settings_exit_permission_change
         ProcessExitCategory.APP_UPDATE -> R.string.settings_exit_app_update
         ProcessExitCategory.USER_REQUESTED -> R.string.settings_exit_user_requested
+        ProcessExitCategory.DEPENDENCY_DIED -> R.string.settings_exit_dependency_died
+        ProcessExitCategory.STARTUP_FAILURE -> R.string.settings_exit_startup_failure
+        ProcessExitCategory.OTHER -> R.string.settings_exit_other
     },
 )
 

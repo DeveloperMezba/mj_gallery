@@ -9,7 +9,7 @@ data class MediaCollection(
         get() = membership.surface
 }
 
-enum class MediaCollectionSurface { TIMELINE, ALBUM, FOLDER, TRASH, HIDDEN, SEARCH, LOCKED }
+enum class MediaCollectionSurface { TIMELINE, ALBUM, FOLDER, TRASH, HIDDEN, SEARCH, LOCKED, PINNED }
 
 sealed interface MediaCollectionMembership {
     val surface: MediaCollectionSurface
@@ -41,8 +41,12 @@ sealed interface MediaCollectionMembership {
     data object Locked : MediaCollectionMembership {
         override val surface = MediaCollectionSurface.LOCKED
     }
+
+    data class Pinned(val scope: PinScope) : MediaCollectionMembership {
+        override val surface = MediaCollectionSurface.PINNED
+    }
 }
 
-const val MEDIA_COLLECTION_DESCRIPTOR_VERSION = 6
+const val MEDIA_COLLECTION_DESCRIPTOR_VERSION = 7
 
 data class MediaViewingRequest(val collection: MediaCollection, val item: MediaTile)

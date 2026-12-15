@@ -1,0 +1,14 @@
+<resources>
+    <string name="browse_pinned_photo_description">%1$s، صورة</string>
+    <string name="browse_pinned_item_date">%1$s، %2$s</string>
+    <string name="browse_pinned_item_position">%1$s، العنصر %2$d من %3$d في المثبّتة</string>
+    <string name="browse_pinned_show_less">عرض أقل</string>
+    <plurals name="browse_pinned_show_all">
+        <item quantity="zero">عرض الكل (%1$s)</item>
+        <item quantity="one">عرض الكل (%1$s)</item>
+        <item quantity="two">عرض الكل (%1$s)</item>
+        <item quantity="few">عرض الكل (%1$s)</item>
+        <item quantity="many">عرض الكل (%1$s)</item>
+        <item quantity="other">عرض الكل (%1$s)</item>
+    </plurals>
+</resources>

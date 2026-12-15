@@ -163,6 +163,28 @@ class MediaHideFeedbackTest {
     }
 
     @Test
+    fun `a hide hands over only the items it hid`() {
+        val other = tile.copy(key = requireNotNull(MediaKey.create("external_primary", MediaKind.IMAGE, 2).getOrNull()))
+        val model = MediaHideViewModel(Hidden(skipped = setOf(other.key)), TipStore())
+        var hidden: List<MediaKey>? = null
+        model.hide(listOf(tile, other)) { hidden = it }
+        assertEquals(listOf(tile.key), hidden)
+        model.viewModelScope.cancel()
+    }
+
+    @Test
+    fun `an album hide that changed nothing does not run the follow up`() {
+        val album = AlbumId("external_primary", "Pictures/Trips/")
+        for (changes in listOf(true, false)) {
+            val model = MediaHideViewModel(Hidden(albumChanges = changes), TipStore())
+            var followed = false
+            model.hideAlbum(album) { followed = true }
+            assertEquals(changes, followed)
+            model.viewModelScope.cancel()
+        }
+    }
+
+    @Test
     fun `an album hide reports that it is working until it ends, also when it fails`() {
         val album = AlbumId("external_primary", "Pictures/Trips/")
         for (fail in listOf(false, true)) {
@@ -188,15 +210,23 @@ class MediaHideFeedbackTest {
         return Collected(values, scope)
     }
 
-    private class Hidden(private val fail: Boolean = false, private val gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null) : HiddenMedia {
+    private class Hidden(
+        private val fail: Boolean = false,
+        private val gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
+        private val skipped: Set<MediaKey> = emptySet(),
+        private val albumChanges: Boolean = true,
+    ) : HiddenMedia {
         val albums = mutableListOf<AlbumId>()
-        override suspend fun hide(keys: Collection<MediaKey>): Int = if (fail) throw SQLiteException("busy") else keys.size
+        override suspend fun hide(keys: Collection<MediaKey>): Int = hideChanged(keys).size
+        override suspend fun hideChanged(keys: Collection<MediaKey>): List<MediaKey> =
+            if (fail) throw SQLiteException("busy") else keys.filterNot { it in skipped }
         override suspend fun unhide(keys: Collection<MediaKey>): Int = keys.size
-        override suspend fun hideAlbum(album: AlbumId): Int {
+        override suspend fun hideAlbum(album: AlbumId): Int = 0
+        override suspend fun hideAlbumChanged(album: AlbumId): Boolean {
             gate?.await()
             if (fail) throw SQLiteException("busy")
             albums += album
-            return 0
+            return albumChanges
         }
         override suspend fun unhideAlbum(album: AlbumId): Int = 0
         override suspend fun prune(): Int = 0

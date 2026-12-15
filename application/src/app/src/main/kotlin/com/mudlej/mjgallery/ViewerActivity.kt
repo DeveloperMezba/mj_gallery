@@ -30,6 +30,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.mudlej.mjgallery.design.MjGalleryTheme
 import com.mudlej.mjgallery.design.MjPalette
@@ -42,12 +44,16 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.mudlej.mjgallery.domain.media.MediaViewingRequest
+import com.mudlej.mjgallery.domain.media.pinScope
 import com.mudlej.mjgallery.integration.DRAW_GATE_LIMIT_MS
 import com.mudlej.mjgallery.integration.HiddenAccess
 import com.mudlej.mjgallery.integration.secureForHidden
 import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.mudlej.mjgallery.domain.media.MediaKind
 import com.mudlej.mjgallery.feature.viewer.ViewerScreen
@@ -68,6 +74,8 @@ class ViewerActivity : AppCompatActivity() {
     @Inject lateinit var images: PreviewLoader
     @Inject lateinit var stills: StillZoomRenderer
     private val model: ViewerViewModel by viewModels()
+    private val pinModel: com.mudlej.mjgallery.feature.viewer.ViewerPinViewModel by viewModels()
+    private val pinGuard: com.mudlej.mjgallery.feature.browse.PinGuardViewModel by viewModels()
     private val sharing: com.mudlej.mjgallery.feature.browse.MediaShareViewModel by viewModels()
     private val details: com.mudlej.mjgallery.feature.browse.MediaDetailsViewModel by viewModels()
     private val mutations: com.mudlej.mjgallery.feature.browse.MediaMutationViewModel by viewModels()
@@ -149,6 +157,19 @@ class ViewerActivity : AppCompatActivity() {
         lifecycleScope.launch { model.settings.collect { chrome(chromeVisible) } }
         setContent {
             MjGalleryTheme(themeMode = MjThemeMode.DARK, palette = palette) {
+                val pinTarget by remember {
+                    model.state.map { state -> state.request?.let { request ->
+                        request.collection.membership.pinScope?.let { it to request.item.key }
+                    } }.distinctUntilChanged()
+                }.collectAsState(null)
+                val pinned by remember(pinTarget) {
+                    pinTarget?.let { (scope, key) -> pinModel.pinned(scope, key) } ?: flowOf(null)
+                }.collectAsState(null)
+                val togglePin = remember(pinTarget, pinned) {
+                    val target = pinTarget
+                    val current = pinned
+                    if (target == null || current == null) null else { { pinModel.setPinned(target.first, target.second, !current) } }
+                }
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                     com.mudlej.mjgallery.feature.browse.MediaManagementGate(mediaManagement,
                         contentRegion = { w, h -> com.mudlej.mjgallery.integration.hingeSafeContentRegion(this@ViewerActivity, w, h) }) {
@@ -157,13 +178,21 @@ class ViewerActivity : AppCompatActivity() {
                                 ViewerScreen(model, images, stills, ::chrome, ::closeViewer, initialFrame = transferred,
                                     onPresented = { state, fit -> presented = state to fit },
                                     onShare = { sharing.review(listOf(it), hiddenAccess.unlocked.takeIf { hidden }) },
-                                    onMutation = { action, item -> mutations.review(action, listOf(item)) },
+                                    onMutation = { action, item ->
+                                        if (action != com.mudlej.mjgallery.library.MutationAction.TRASH) mutations.review(action, listOf(item))
+                                        else pinGuard.items(listOf(item.key)) { removal -> mutations.review(action, listOf(item), unpinChanged = removal != null) }
+                                    },
                                     onTransfer = { action, item -> transfers.begin(action, listOf(item)) },
                                     onDetails = details::show,
                                     onEdit = ::edit,
                                     onLock = ::lock,
                                     editable = ::editable,
-                                    animatedEditable = eligibility::canEdit)
+                                    animatedEditable = eligibility::canEdit,
+                                    pinned = pinned,
+                                    onTogglePin = togglePin,
+                                    guardHide = { item, hide -> pinGuard.items(listOf(item.key)) { removal ->
+                                        hide { removal?.let(pinGuard::removePins) }
+                                    } })
                                 MjSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
                             }
                             com.mudlej.mjgallery.feature.browse.MediaTransferBar(transfers, destination = null)
@@ -172,6 +201,9 @@ class ViewerActivity : AppCompatActivity() {
                         MjGalleryTheme(themeMode = themeMode, palette = palette) {
                             com.mudlej.mjgallery.feature.browse.MediaDetailsSheet(details)
                         }
+                        com.mudlej.mjgallery.feature.browse.PinGuardDialog(pinGuard, snackbar)
+                        com.mudlej.mjgallery.feature.viewer.ViewerPinMessages(pinModel, snackbar)
+                        com.mudlej.mjgallery.feature.browse.UnpinAfterTrash(pinGuard, mutations)
                         com.mudlej.mjgallery.feature.browse.MediaMutationDialogs(mutations, previews,
                             onCompleted = model::mutationCompleted)
                         com.mudlej.mjgallery.feature.browse.MediaTransferFeedback(transfers, snackbar = snackbar)

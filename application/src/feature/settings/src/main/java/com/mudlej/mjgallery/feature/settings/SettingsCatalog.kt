@@ -130,6 +130,12 @@ internal object SettingsCatalog {
             keywordsResource = R.string.settings_keywords_grid,
         ),
         SettingCatalogItem(
+            target = SettingTarget.PINNED_MARKER,
+            titleResource = R.string.settings_pinned_marker,
+            summaryResource = R.string.settings_pinned_marker_summary,
+            keywordsResource = R.string.settings_keywords_pinned_marker,
+        ),
+        SettingCatalogItem(
             target = SettingTarget.ALBUMS_GRID,
             titleResource = R.string.settings_albums_grid,
             summaryResource = R.string.settings_albums_grid_summary,
@@ -223,6 +229,7 @@ internal object SettingsCatalog {
             SettingTarget.EXPANDED_GRID,
             SettingTarget.ALBUMS_LAYOUT,
             SettingTarget.ALBUMS_GRID,
+            SettingTarget.PINNED_MARKER,
             SettingTarget.ALBUM_CONTENT_GRID,
             SettingTarget.FOLDER_MEDIA_GRID,
             SettingTarget.ALBUM_JUMP_BACK,

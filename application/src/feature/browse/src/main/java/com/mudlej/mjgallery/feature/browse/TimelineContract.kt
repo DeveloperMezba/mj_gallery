@@ -299,7 +299,7 @@ data class TimelineCallbacks(
     val onPlacementRejected: (Long) -> Unit,
     val onNavigationRequested: (TimelineNavigationRequest) -> TimelineNavigationRequest?,
     val onLocalNavigationPlaced: (Long, TimelineViewportAnchor) -> Unit = { _, _ -> },
-    val onViewportDemand: (Int, TimelineGenerationIdentity, Long) -> Unit = { _, _, _ -> },
+    val onViewportDemand: (Int, TimelineGenerationIdentity, Long, IntRange?) -> Unit = { _, _, _, _ -> },
     val onScrollStarted: () -> Unit = {},
     val onViewerReturnViewportPlaced: (TimelineViewportAnchor) -> Unit = {},
     val visibleMedia: TimelineVisibleMedia? = null,

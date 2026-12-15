@@ -68,6 +68,9 @@
     <string name="settings_exit_permission_change">Permission change</string>
     <string name="settings_exit_app_update">App update</string>
     <string name="settings_exit_user_requested">Closed by you</string>
+    <string name="settings_exit_dependency_died">A system service it used stopped</string>
+    <string name="settings_exit_startup_failure">Couldn\'t start</string>
+    <string name="settings_exit_other">Closed by Android</string>
     <string name="settings_export_title">Review the report</string>
     <string name="settings_export_explanation">Check what the report contains. Nothing is shared until you create it and then tap Share.</string>
     <string name="settings_included">In the report</string>
@@ -206,6 +209,11 @@
     <string name="settings_albums_layout">Albums layout</string>
     <string name="settings_albums_layout_summary">Show albums as a grid or a list.</string>
     <string name="settings_layout_grid">Grid</string>
+    <string name="settings_pinned_marker">Pinned albums and folders</string>
+    <string name="settings_pinned_marker_summary">How pinned albums and folders are marked.</string>
+    <string name="settings_pinned_marker_pin">Pin next to the name</string>
+    <string name="settings_pinned_marker_glow">Glow around the cover</string>
+    <string name="settings_keywords_pinned_marker">pin pinned marker glow mark top albums folders</string>
     <string name="settings_layout_list">List</string>
     <string name="settings_albums_grid">Albums grid size</string>
     <string name="settings_albums_grid_summary">Separate choices for narrow and wide windows.</string>

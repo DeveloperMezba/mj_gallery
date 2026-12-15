@@ -84,7 +84,29 @@ class MjHeaderScrollTest {
         scroll.onPreScroll(Offset(0f, -titlePx), NestedScrollSource.Drag)
         scroll.resize(titlePx * 3f)
         assertEquals(titlePx * 3f, scroll.heightPx, 0.01f)
-        assertEquals(titlePx, scroll.collapsedPx, 0.01f)
+        assertEquals(titlePx * 3f, scroll.collapsedPx, 0.01f)
+    }
+
+    @Test
+    fun `resize keeps the content where it was while the header is partly collapsed`() {
+        val scroll = MjHeaderScroll(titlePx).also { it.resize(titlePx * 2f) }
+        scroll.bind { true }
+        scroll.onPreScroll(Offset(0f, -titlePx / 2f), NestedScrollSource.Drag)
+        val offset = scroll.heightPx - scroll.collapsedPx
+        scroll.resize(titlePx * 3f)
+        assertEquals(offset, scroll.heightPx - scroll.collapsedPx, 0.01f)
+        scroll.resize(titlePx * 2f)
+        assertEquals(offset, scroll.heightPx - scroll.collapsedPx, 0.01f)
+    }
+
+    @Test
+    fun `resize of an expanded header moves the content with it`() {
+        val scroll = MjHeaderScroll(titlePx).also { it.resize(titlePx * 2f) }
+        scroll.bind { true }
+        scroll.resize(titlePx * 3f)
+        assertEquals(0f, scroll.collapsedPx, 0.01f)
+        scroll.resize(titlePx)
+        assertEquals(0f, scroll.collapsedPx, 0.01f)
     }
 
     @Test
@@ -113,5 +135,47 @@ class MjHeaderScrollTest {
         assertEquals(blockHeight, scroll.collapsedPx, 0.01f)
         scroll.unbind()
         assertEquals(0f, scroll.collapsedPx, 0.01f)
+    }
+
+    @Test
+    fun `a header without a body list stops once its end reaches the body end`() {
+        val scroll = MjHeaderScroll(titlePx).also { it.resize(500f) }
+        scroll.bodyPx = 300f
+        assertTrue(scroll.tall)
+        val used = scroll.onPreScroll(Offset(0f, -1000f), NestedScrollSource.UserInput)
+        assertEquals(-200f, used.y, 0.01f)
+        assertEquals(200f, scroll.collapsedPx, 0.01f)
+        scroll.resize(250f)
+        assertEquals(0f, scroll.collapsedPx, 0.01f)
+        assertTrue(!scroll.tall)
+    }
+
+    @Test
+    fun `a header without a body list comes back down when the body grows`() {
+        val scroll = MjHeaderScroll(titlePx).also { it.resize(500f) }
+        scroll.bodyPx = 300f
+        scroll.onPreScroll(Offset(0f, -1000f), NestedScrollSource.UserInput)
+        scroll.bodyPx = 450f
+        assertEquals(50f, scroll.collapsedPx, 0.01f)
+        scroll.bodyPx = 600f
+        assertEquals(0f, scroll.collapsedPx, 0.01f)
+        assertTrue(!scroll.tall)
+    }
+
+    @Test
+    fun `a header above a body list can leave the screen whatever the body height`() {
+        val scroll = MjHeaderScroll(titlePx).also { it.resize(500f) }
+        scroll.bodyPx = 300f
+        scroll.bind { true }
+        scroll.onPreScroll(Offset(0f, -1000f), NestedScrollSource.UserInput)
+        assertEquals(500f, scroll.collapsedPx, 0.01f)
+    }
+
+    @Test
+    fun `a header with no measured body is never tall and keeps its full reach`() {
+        val scroll = MjHeaderScroll(titlePx).also { it.resize(5000f) }
+        assertTrue(!scroll.tall)
+        scroll.onPreScroll(Offset(0f, -6000f), NestedScrollSource.UserInput)
+        assertEquals(5000f, scroll.collapsedPx, 0.01f)
     }
 }

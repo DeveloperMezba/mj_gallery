@@ -138,6 +138,33 @@ class AndroidProcessExitSourceTest {
         assertNotEquals(packageUpdated.fingerprint, packageStateChanged.fingerprint)
     }
 
+    @SdkSuppress(minSdkVersion = 36)
+    @Test
+    fun everyExitReasonIsRecorded() = runBlocking {
+        val expectations = listOf(
+            ApplicationExitInfo.REASON_CRASH to ProcessExitCategory.CRASH,
+            ApplicationExitInfo.REASON_CRASH_NATIVE to ProcessExitCategory.NATIVE_CRASH,
+            ApplicationExitInfo.REASON_ANR to ProcessExitCategory.ANR,
+            ApplicationExitInfo.REASON_LOW_MEMORY to ProcessExitCategory.LOW_MEMORY,
+            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE to ProcessExitCategory.RESOURCE_LIMIT,
+            ApplicationExitInfo.REASON_SIGNALED to ProcessExitCategory.SIGNAL,
+            ApplicationExitInfo.REASON_PERMISSION_CHANGE to ProcessExitCategory.PERMISSION_CHANGE,
+            ApplicationExitInfo.REASON_PACKAGE_UPDATED to ProcessExitCategory.APP_UPDATE,
+            ApplicationExitInfo.REASON_PACKAGE_STATE_CHANGE to ProcessExitCategory.APP_UPDATE,
+            ApplicationExitInfo.REASON_USER_REQUESTED to ProcessExitCategory.USER_REQUESTED,
+            ApplicationExitInfo.REASON_USER_STOPPED to ProcessExitCategory.USER_REQUESTED,
+            ApplicationExitInfo.REASON_INITIALIZATION_FAILURE to ProcessExitCategory.STARTUP_FAILURE,
+            ApplicationExitInfo.REASON_DEPENDENCY_DIED to ProcessExitCategory.DEPENDENCY_DIED,
+            ApplicationExitInfo.REASON_UNKNOWN to ProcessExitCategory.OTHER,
+            ApplicationExitInfo.REASON_EXIT_SELF to ProcessExitCategory.OTHER,
+            ApplicationExitInfo.REASON_FREEZER to ProcessExitCategory.OTHER,
+            ApplicationExitInfo.REASON_OTHER to ProcessExitCategory.OTHER,
+        )
+        expectations.forEach { (reason, category) ->
+            assertEquals(category, singleExit(exitInfo(reason = reason)) { null }.category)
+        }
+    }
+
     private fun source(
         info: ApplicationExitInfo,
         trace: () -> InputStream?,

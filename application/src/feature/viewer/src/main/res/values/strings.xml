@@ -41,6 +41,8 @@
     <string name="viewer_restore">Restore</string>
     <string name="viewer_unhide">Unhide</string>
     <string name="viewer_hide">Hide</string>
+    <string name="viewer_pin">Pin</string>
+    <string name="viewer_unpin">Unpin</string>
     <string name="viewer_lock">Lock for viewing</string>
     <string name="viewer_delete_forever">Delete forever</string>
     <string name="viewer_copy">Copy</string>
@@ -49,6 +51,7 @@
     <string name="viewer_details">Details</string>
     <string name="viewer_hide_failed">Couldn’t hide. Try again.</string>
     <string name="viewer_unhide_failed">Couldn’t unhide. Try again.</string>
+    <string name="viewer_pin_failed">Couldn’t save this change. Try again.</string>
     <string name="viewer_unhide_confirm_title">Unhide this item?</string>
     <string name="viewer_unhide_confirm_message">It shows again in the Timeline and its album.</string>
     <plurals name="viewer_hide_tip">

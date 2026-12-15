@@ -68,6 +68,9 @@
     <string name="settings_exit_permission_change">تغيير إذن</string>
     <string name="settings_exit_app_update">تحديث التطبيق</string>
     <string name="settings_exit_user_requested">أغلقته أنت</string>
+    <string name="settings_exit_dependency_died">توقفت خدمة نظام يعتمد عليها</string>
+    <string name="settings_exit_startup_failure">تعذّر التشغيل</string>
+    <string name="settings_exit_other">أغلقه أندرويد</string>
     <string name="settings_export_title">مراجعة التقرير</string>
     <string name="settings_export_explanation">تحقّق من محتويات التقرير. لن يُشارَك أي شيء حتى تنشئه ثم تضغط «مشاركة».</string>
     <string name="settings_included">في التقرير</string>
@@ -214,6 +217,11 @@
     <string name="settings_albums_layout">تخطيط الألبومات</string>
     <string name="settings_albums_layout_summary">عرض الألبومات كشبكة أو قائمة.</string>
     <string name="settings_layout_grid">شبكة</string>
+    <string name="settings_pinned_marker">الألبومات والمجلدات المثبتة</string>
+    <string name="settings_pinned_marker_summary">طريقة تمييز الألبومات والمجلدات المثبتة.</string>
+    <string name="settings_pinned_marker_pin">دبوس بجانب الاسم</string>
+    <string name="settings_pinned_marker_glow">توهج حول الغلاف</string>
+    <string name="settings_keywords_pinned_marker">تثبيت مثبت دبوس علامة توهج تمييز أعلى ألبومات مجلدات</string>
     <string name="settings_layout_list">قائمة</string>
     <string name="settings_albums_grid">حجم شبكة الألبومات</string>
     <string name="settings_albums_grid_summary">إعدادان مستقلان للنوافذ الضيقة والواسعة.</string>

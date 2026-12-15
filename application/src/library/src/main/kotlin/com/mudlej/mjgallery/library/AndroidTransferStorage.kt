@@ -42,6 +42,7 @@ internal class AndroidTransferStorage @Inject constructor(
     private val resolver get() = context.contentResolver
     private val exact = ExactMediaAccess(authority, media, mounts, permissions, gates, database)
     private val placement = PendingPlacement(context)
+    private val pins = RoomPins(database)
 
     override suspend fun source(key: MediaKey): Either<TransferFailure, MutationSource> = exact.source(key).mapLeft { it.transfer() }
     override suspend fun volumes() = exact.volumes()
@@ -174,10 +175,12 @@ internal class AndroidTransferStorage @Inject constructor(
         if (result is Either.Left) return@call result
         projectMoved(item, folder)
     }
-    private suspend fun projectMoved(item: TransferItemEntity, folder: FolderId) =
-        projectEventually(item.key(), item.sourceVersion) {
+    private suspend fun projectMoved(item: TransferItemEntity, folder: FolderId): Either<TransferFailure, StagedMedia> {
+        val carry = PinCarry(item.pinSource(), PinMediaIdentity(item.key(), item.sourceDateAdded, folder.relativePath))
+        return projectEventually(item.key(), item.sourceVersion, carry = carry) {
             it != null && item.sameIdentity(it) && it.relativePath == folder.relativePath && !it.isPending && !it.isTrashed
         }.map { checkNotNull(it) }
+    }
     private suspend fun moved(item: TransferItemEntity, folder: FolderId): Either<TransferFailure, StagedMedia> {
         val row = stable(item.key(), item.sourceVersion).getOrNull() ?: return left(TransferFailure.UNAVAILABLE)
         if (!item.sameIdentity(row) || row.relativePath != folder.relativePath || row.isPending || row.isTrashed) return left(TransferFailure.VERIFY)
@@ -196,10 +199,12 @@ internal class AndroidTransferStorage @Inject constructor(
                 return@withVolume left(TransferFailure.VERIFY)
             }
             resolver.delete(item.key().shareUri(), null, null)
-            removed(item)
+            removed(item).map { output }
         }
-        if (result is Either.Left) return@call result
-        projectRemoved(item)
+        if (result is Either.Left) return@call Either.Left(result.value)
+        val output = (result as Either.Right).value
+        projectRemoved(item, PinCarry(item.pinSource(), PinMediaIdentity(key(Uri.parse(item.outputUri!!), folder.volumeName, item.kind),
+            output.dateAdded, folder.relativePath)))
     }
     override suspend fun verifyRemoval(item: TransferItemEntity, folder: FolderId) = call {
         if (!fullAccess(MediaKind.valueOf(item.kind))) return@call left(TransferFailure.UNAVAILABLE)
@@ -213,12 +218,32 @@ internal class AndroidTransferStorage @Inject constructor(
     override suspend fun checkRemoved(item: TransferItemEntity) = call {
         val result = gates.withVolume(item.sourceVolume) { removed(item) }
         if (result is Either.Left) return@call result
-        projectRemoved(item)
+        val carry = removalCarry(item)
+        if (carry is Either.Left) return@call carry
+        projectRemoved(item, (carry as Either.Right).value)
     }
-    private suspend fun projectRemoved(item: TransferItemEntity) =
-        projectEventually(item.key(), item.sourceVersion, TransferFailure.COPIED_ONLY) {
+    private suspend fun projectRemoved(item: TransferItemEntity, carry: PinCarry?): Either<TransferFailure, Unit> =
+        projectEventually(item.key(), item.sourceVersion, TransferFailure.COPIED_ONLY, carry) {
             it == null && fullAccess(MediaKind.valueOf(item.kind))
         }.map { Unit }
+    private suspend fun removalCarry(item: TransferItemEntity): Either<TransferFailure, PinCarry?> {
+        val uri = item.outputUri?.let(Uri::parse) ?: return Either.Right(null)
+        val output = key(uri, MediaStore.getVolumeName(uri), item.kind)
+        val read = stable(output, item.outputVersion ?: "")
+        if (read is Either.Left) return read
+        val row = (read as Either.Right).value?.takeIf { !it.isPending && !it.isTrashed } ?: return Either.Right(null)
+        return Either.Right(PinCarry(item.pinSource(), PinMediaIdentity(output, row.dateAdded, row.relativePath ?: return Either.Right(null))))
+    }
+
+    private inner class PinCarry(val source: PinMediaIdentity, val destination: PinMediaIdentity) {
+        fun companion() = ProjectionCompanion { pins.carryMovePins(source, destination) }
+        suspend fun alone() = try {
+            pins.carryMovePins(source, destination)
+        } catch (_: SQLiteException) {
+            diagnostics.recordStorageFailure()
+        }
+    }
+    private fun TransferItemEntity.pinSource() = PinMediaIdentity(key(), sourceDateAdded, sourcePath)
     private suspend fun removed(item: TransferItemEntity): Either<TransferFailure, Unit> {
         if (item.sourceVolume !in volumes() || !fullAccess(MediaKind.valueOf(item.kind))) return left(TransferFailure.UNAVAILABLE)
         val result = stable(item.key(), item.sourceVersion)
@@ -252,9 +277,11 @@ internal class AndroidTransferStorage @Inject constructor(
         exact.stable(key, version).mapLeft { it.transfer() }
 
     private suspend fun projectEventually(key: MediaKey, version: String,
-        mismatch: TransferFailure = TransferFailure.VERIFY,
+        mismatch: TransferFailure = TransferFailure.VERIFY, carry: PinCarry? = null,
         matches: (StagedMedia?) -> Boolean): Either<TransferFailure, StagedMedia?> =
-        exact.projectEventually(key, version, matches).mapLeft { if (it == ExactFailure.MISMATCH) mismatch else it.transfer() }
+        exact.projectEventually(key, version, carry?.companion(), matches)
+            .onLeft { if (it != ExactFailure.MISMATCH) carry?.alone() }
+            .mapLeft { if (it == ExactFailure.MISMATCH) mismatch else it.transfer() }
 
     private suspend fun carrySourceDate(item: TransferItemEntity, output: Uri, volume: String) = try {
         copySourceDate(item, output, volume)

@@ -1,0 +1,7 @@
+<resources>
+    <string name="browse_pin_album">تثبيت الألبوم</string>
+    <string name="browse_unpin_album">إلغاء تثبيت الألبوم</string>
+    <string name="browse_pin">تثبيت</string>
+    <string name="browse_unpin">إلغاء التثبيت</string>
+    <string name="browse_pin_write_failed">تعذّر حفظ هذا التغيير. حاول مرة أخرى.</string>
+</resources>

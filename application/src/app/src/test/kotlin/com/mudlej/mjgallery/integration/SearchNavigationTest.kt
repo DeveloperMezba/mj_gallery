@@ -22,6 +22,16 @@ class SearchNavigationTest {
     private val trips = FolderKey(FolderId("external_primary", "Pictures/Trips/"))
     private val rome = FolderKey(FolderId("external_primary", "Pictures/Trips/Rome/"))
 
+    @Test fun missingShortcutAncestorReturnsToFoldersRoot() {
+        val root = RootKey(RootDestination.FOLDERS)
+        val shortcut = FolderKey(FolderId("external_primary", "Pictures/Trips/"), fromShortcut = true)
+        val child = FolderKey(FolderId("external_primary", "Pictures/Trips/Rome/"))
+        val stack = listOf(root, shortcut, child)
+        assertEquals(1, stack.folderResolutionIndex(shortcut.folder))
+        assertEquals(0, stack.folderResolutionIndex(FolderId("external_primary", "Pictures/")))
+        assertEquals(0, stack.folderResolutionIndex(null))
+    }
+
     @Test fun `search is never written to DataStore, so a cold start opens the root`() {
         for (stack in listOf(listOf(timeline, SearchKey), listOf(timeline, SearchKey, album), listOf(timeline, SearchKey, trips, rome))) {
             val request = NavigationRequest(stack)

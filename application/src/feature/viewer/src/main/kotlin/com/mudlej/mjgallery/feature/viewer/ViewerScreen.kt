@@ -116,6 +116,9 @@ fun ViewerScreen(
     onLock: ((com.mudlej.mjgallery.domain.media.MediaTile) -> Unit)? = null,
     editable: (com.mudlej.mjgallery.domain.media.MediaTile) -> Boolean = { false },
     animatedEditable: suspend (com.mudlej.mjgallery.domain.media.MediaTile) -> Boolean = { false },
+    pinned: Boolean? = null,
+    onTogglePin: (() -> Unit)? = null,
+    guardHide: (com.mudlej.mjgallery.domain.media.MediaTile, hide: (onHidden: () -> Unit) -> Unit) -> Unit = { _, hide -> hide {} },
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val stillState by model.stillState.collectAsStateWithLifecycle()
@@ -353,7 +356,7 @@ fun ViewerScreen(
             ViewerChrome(request.item.displayName, position,
                 viewerCommands(request.collection.membership, onDetails != null, onTransfer != null, playing,
                     edit = onEdit != null && (if (request.item.mayAnimate()) trimmable else editable(request.item)),
-                    lock = onLock != null),
+                    lock = onLock != null, pinned = pinned.takeIf { onTogglePin != null }),
                 actionable, chromeInsets, onClose = close) { command ->
                 val item = request.item
                 when (command) {
@@ -366,8 +369,9 @@ fun ViewerScreen(
                     ViewerCommand.UNHIDE -> model.requestUnhide()
                     ViewerCommand.COPY -> onTransfer?.invoke(com.mudlej.mjgallery.library.TransferKind.COPY, item)
                     ViewerCommand.MOVE -> onTransfer?.invoke(com.mudlej.mjgallery.library.TransferKind.MOVE, item)
-                    ViewerCommand.HIDE -> model.hide()
+                    ViewerCommand.HIDE -> guardHide(item) { onHidden -> model.hide(onHidden, item.key) }
                     ViewerCommand.LOCK -> onLock?.invoke(item)
+                    ViewerCommand.PIN, ViewerCommand.UNPIN -> onTogglePin?.invoke()
                 }
             }
         }

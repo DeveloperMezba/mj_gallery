@@ -1,0 +1,7 @@
+<resources>
+    <string name="browse_pin_album">Pin album</string>
+    <string name="browse_unpin_album">Unpin album</string>
+    <string name="browse_pin">Pin</string>
+    <string name="browse_unpin">Unpin</string>
+    <string name="browse_pin_write_failed">Couldn\'t save this change. Try again.</string>
+</resources>

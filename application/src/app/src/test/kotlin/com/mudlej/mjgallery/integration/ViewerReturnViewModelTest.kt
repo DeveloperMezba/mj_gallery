@@ -66,6 +66,7 @@ class ViewerReturnViewModelTest {
                 MediaCollectionSurface.HIDDEN -> com.mudlej.mjgallery.navigation.HiddenKey
                 MediaCollectionSurface.SEARCH -> com.mudlej.mjgallery.navigation.SearchKey
                 MediaCollectionSurface.LOCKED -> null
+                MediaCollectionSurface.PINNED -> AlbumKey(ALBUM)
             }
             assertTrue(request.matches(route))
             if (surface == MediaCollectionSurface.SEARCH) assertFalse(request.matches(RootKey(RootDestination.TIMELINE)))
@@ -199,6 +200,9 @@ class ViewerReturnViewModelTest {
             MediaCollectionSurface.ALBUM -> MediaCollectionMembership.Album(ALBUM)
             MediaCollectionSurface.FOLDER -> MediaCollectionMembership.Folder(
                 FolderId(ALBUM.volumeName, ALBUM.relativePath),
+            )
+            MediaCollectionSurface.PINNED -> MediaCollectionMembership.Pinned(
+                com.mudlej.mjgallery.domain.media.PinScope.Directory(ALBUM.volumeName, ALBUM.relativePath),
             )
         }),
         MediaTile(requireNotNull(MediaKey.create("external_primary", MediaKind.IMAGE, 1).getOrNull()),

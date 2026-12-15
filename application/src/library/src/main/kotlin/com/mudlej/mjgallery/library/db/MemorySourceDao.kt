@@ -18,8 +18,10 @@ data class MemoryChoiceRow(@Embedded val album: AlbumSummaryRow, val included: B
 
 internal object MemorySourceSql {
     private const val CUSTOMIZED = "EXISTS (SELECT 1 FROM memory_source_state)"
-    private const val PINNED = "EXISTS (SELECT 1 FROM album_aggregate AS g WHERE g.volumeName = m.volumeName AND g.relativePath = m.relativePath"
-    const val CAMERA_ROW = "$PINNED AND g.pinRank = 0)"
+    const val CAMERA_ALBUM = AlbumPinRankSql.CAMERA_ALBUM
+    const val CAMERA_ROW = """EXISTS (SELECT 1 FROM album_aggregate AS g WHERE g.volumeName = m.volumeName
+        AND g.relativePath = m.relativePath AND (g.pinRank = $CAMERA_PIN_RANK OR (EXISTS (SELECT 1 FROM album_pin)
+        AND $CAMERA_ALBUM)))"""
 
     const val SOURCE_ROW = """
         AND (CASE WHEN $CUSTOMIZED THEN EXISTS (SELECT 1 FROM memory_source_album AS ms
@@ -30,6 +32,7 @@ internal object MemorySourceSql {
     const val CHOICES = """
         SELECT g.volumeName, g.relativePath, g.itemCount,
                c.timelineInstant AS newestTimelineInstant, g.pinRank,
+               EXISTS (SELECT 1 FROM album_pin) AS manualPins,
                c.kind AS coverKind, c.mediaStoreId AS coverMediaStoreId,
                c.displayName AS coverDisplayName, c.mimeType AS coverMimeType,
                c.width AS coverWidth, c.height AS coverHeight,
@@ -38,7 +41,7 @@ internal object MemorySourceSql {
                c.generationModified AS coverGenerationModified, c.size AS coverSize,
                CASE WHEN $CUSTOMIZED THEN EXISTS (SELECT 1 FROM memory_source_album AS ms
                        WHERE ms.volumeName = g.volumeName AND ms.relativePath = g.relativePath)
-                   ELSE g.pinRank = 0 END AS included
+                   ELSE $CAMERA_ALBUM END AS included
         FROM album_aggregate AS g
         CROSS JOIN access_state AS a
           ON a.singletonId = 1 AND a.phase = 'READY' AND a.albumMetadataReady = 1
@@ -50,7 +53,7 @@ internal object MemorySourceSql {
           ON c.volumeName = g.volumeName AND c.kind = g.coverKind
          AND c.mediaStoreId = g.coverMediaStoreId AND c.accessEpoch = a.accessEpoch
         WHERE NOT EXISTS (SELECT 1 FROM hidden_album AS ha WHERE ha.volumeName = g.volumeName AND ha.relativePath = g.relativePath)
-        ORDER BY g.pinRank != 0, lower(g.relativePath), g.relativePath, g.volumeName
+        ORDER BY NOT $CAMERA_ALBUM, lower(g.relativePath), g.relativePath, g.volumeName
     """
 }
 
@@ -67,7 +70,7 @@ abstract class MemorySourceDao {
 
     @Query(
         """INSERT OR IGNORE INTO memory_source_album (volumeName, relativePath)
-        SELECT volumeName, relativePath FROM album_aggregate WHERE pinRank = 0""",
+        SELECT volumeName, relativePath FROM album_aggregate AS g WHERE ${MemorySourceSql.CAMERA_ALBUM}""",
     )
     abstract suspend fun copyDefaults()
 

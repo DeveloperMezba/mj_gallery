@@ -173,8 +173,9 @@ class ViewerSwipeCloseInstalledTest {
                 resetZoom()
                 awaitFitted(back)
 
-                device.swipe(x, y, x, y + device.displayHeight / 3, 30)
-                assertTrue("A long drag down closes the viewer", device.wait(Until.gone(By.res("media-viewer")), 3_000))
+                val closeDrag = (160 * context.resources.displayMetrics.density).toInt()
+                device.swipe(x, y, x, y + closeDrag, 30)
+                assertTrue("A 160 dp drag down closes the viewer", device.wait(Until.gone(By.res("media-viewer")), 3_000))
                 assertNotNull("Closing returns to the photo in the grid",
                     device.wait(Until.findObject(By.descContains("$prefix-1.png")), 5_000))
             }

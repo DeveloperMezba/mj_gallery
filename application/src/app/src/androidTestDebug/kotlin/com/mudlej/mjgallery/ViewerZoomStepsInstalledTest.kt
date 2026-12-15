@@ -42,9 +42,11 @@ class ViewerZoomStepsInstalledTest {
     private val context = instrumentation.targetContext
     private val device = UiDevice.getInstance(instrumentation)
     private val prefix = "mj-zoom-${System.nanoTime()}"
+    private val seedHeight = (SEED_WIDTH * SEED_FILL * maxOf(device.displayHeight, device.displayWidth) /
+        minOf(device.displayHeight, device.displayWidth)).toInt()
 
-    @Test fun doubleTapFillsTheScreenThenZoomsFurtherThenFitsAgainEvenAfterPanning() = withPhoto(1440, 2160) {
-        val fill = fillZoom(1440, 2160)
+    @Test fun doubleTapFillsTheScreenThenZoomsFurtherThenFitsAgainEvenAfterPanning() = withPhoto(SEED_WIDTH, seedHeight) {
+        val fill = fillZoom(SEED_WIDTH, seedHeight)
         assertEquals(1f, zoom(), 0.06f)
         doubleTap()
         assertEquals("The first double-tap fills the screen", fill, awaitZoom { it > 1.01f }, 0.06f)
@@ -57,7 +59,7 @@ class ViewerZoomStepsInstalledTest {
         assertEquals("A double-tap after panning fits the photo again", 1f, awaitZoom { it < 1.01f }, 0.06f)
     }
 
-    @Test fun singleZoomGoesStraightToTheZoomLevelAndBack() = withPhoto(1440, 2160, steps = false) {
+    @Test fun singleZoomGoesStraightToTheZoomLevelAndBack() = withPhoto(SEED_WIDTH, seedHeight, steps = false) {
         assertEquals(1f, zoom(), 0.06f)
         doubleTap()
         assertEquals("A single zoom goes straight to the chosen level", 2f, awaitZoom { it > 1.01f }, 0.06f)
@@ -65,8 +67,8 @@ class ViewerZoomStepsInstalledTest {
         assertEquals("The next double-tap fits the photo again", 1f, awaitZoom { it < 1.01f }, 0.06f)
     }
 
-    @Test fun singleZoomSetToFillScreenRemovesTheBarsAndBack() = withPhoto(1440, 2160, steps = false, zoom = DoubleTapZoom.FILL) {
-        val fill = fillZoom(1440, 2160)
+    @Test fun singleZoomSetToFillScreenRemovesTheBarsAndBack() = withPhoto(SEED_WIDTH, seedHeight, steps = false, zoom = DoubleTapZoom.FILL) {
+        val fill = fillZoom(SEED_WIDTH, seedHeight)
         assertEquals(1f, zoom(), 0.06f)
         doubleTap()
         assertEquals("Fill screen zooms just enough to remove the bars", fill, awaitZoom { it > 1.01f }, 0.06f)
@@ -82,7 +84,7 @@ class ViewerZoomStepsInstalledTest {
         return fill
     }
 
-    @Test fun setAsWallpaperOpensTheSystemWallpaperScreenForThePhoto() = withPhoto(1440, 2160) {
+    @Test fun setAsWallpaperOpensTheSystemWallpaperScreenForThePhoto() = withPhoto(SEED_WIDTH, seedHeight) {
         requireNotNull(device.wait(Until.findObject(By.desc("More options")), 3000)).click()
         val label = context.getString(com.mudlej.mjgallery.feature.viewer.R.string.viewer_wallpaper)
         requireNotNull(device.wait(Until.findObject(By.text(label)), 3000)).click()
@@ -139,6 +141,7 @@ class ViewerZoomStepsInstalledTest {
     }
 
     private fun openAndRun(body: () -> Unit) {
+        device.wait(Until.findObject(By.text("Timeline")), 5_000)?.click()
         val tile = device.wait(Until.findObject(By.descContains("$prefix.png")), 10_000)
         assertNotNull("Seed photo must reach the Timeline", tile)
         tile!!.click()
@@ -187,5 +190,10 @@ class ViewerZoomStepsInstalledTest {
                 try { assertTrue(view.dispatchTouchEvent(event)) } finally { event.recycle() }
             }
         }
+    }
+
+    private companion object {
+        const val SEED_WIDTH = 1000
+        const val SEED_FILL = 1.6f
     }
 }

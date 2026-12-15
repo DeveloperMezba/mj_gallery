@@ -53,6 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import me.saket.telephoto.zoomable.ZoomSpec
+import me.saket.telephoto.zoomable.ZoomableContentLocation
 import me.saket.telephoto.zoomable.rememberZoomableState
 import me.saket.telephoto.zoomable.zoomable
 
@@ -308,6 +309,12 @@ internal class ViewerGif(
         }
         val zoom = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = MAXIMUM_ZOOM), autoApplyTransformations = false)
         var box by remember { mutableStateOf(IntSize.Zero) }
+        LaunchedEffect(zoom, source.width, source.height) {
+            if (source.width > 0 && source.height > 0) {
+                zoom.setContentLocation(ZoomableContentLocation.scaledToFitAndCenterAligned(
+                    androidx.compose.ui.geometry.Size(source.width.toFloat(), source.height.toFloat())))
+            }
+        }
         val scope = rememberCoroutineScope()
         val zoomIn = stringResource(R.string.media_zoom_in)
         val zoomOut = stringResource(R.string.media_zoom_out)
@@ -345,8 +352,7 @@ internal class ViewerGif(
                 Box(Modifier.fillMaxSize().onSizeChanged { box = it }.zoomable(
                     state = zoom,
                     onClick = { onClick() },
-                    onDoubleClick = steppedDoubleTapZoom({ doubleTapZoom }, { doubleTapSteps },
-                        { IntSize(source.width, source.height) }) { box },
+                    onDoubleClick = steppedDoubleTapZoom({ doubleTapZoom }, { doubleTapSteps }) { box },
                 ))
             }
         }

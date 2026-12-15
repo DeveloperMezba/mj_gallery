@@ -47,8 +47,10 @@ class ViewerZoomStepsTest {
         assertNull(nextDoubleTapZoom(2f, fill = 2f, target = FILL_TARGET, steps = false))
     }
 
-    @Test fun `fill screen falls back to the normal zoom when there are no bars to remove`() {
-        assertEquals(listOf(DOUBLE_TAP_ZOOM), doubleTapSteps(fill = 1.1f, target = FILL_TARGET, steps = false))
+    @Test fun `fill screen removes even thin bars and falls back to the normal zoom when there are none`() {
+        assertEquals(listOf(1.1f), doubleTapSteps(fill = 1.1f, target = FILL_TARGET, steps = false))
+        assertEquals(listOf(1.1f), doubleTapSteps(fill = 1.1f, target = FILL_TARGET, steps = true))
+        assertEquals(listOf(DOUBLE_TAP_ZOOM), doubleTapSteps(fill = 1.02f, target = FILL_TARGET, steps = false))
         assertEquals(listOf(DOUBLE_TAP_ZOOM), doubleTapSteps(fill = 9f, target = FILL_TARGET, steps = false))
     }
 }

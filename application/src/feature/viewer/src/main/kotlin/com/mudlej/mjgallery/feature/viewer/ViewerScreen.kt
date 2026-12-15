@@ -191,7 +191,7 @@ fun ViewerScreen(
     val swipe = remember { ViewerSwipeState() }
     var fitted by remember { mutableStateOf(false) }
     val move: (Int) -> Unit = { delta ->
-        if (!swipe.closing) scope.launch { pager.animateScrollToPage((pager.currentPage + delta).coerceIn(0, shown.pages.lastIndex)) }
+        if (!swipe.active) scope.launch { pager.animateScrollToPage((pager.currentPage + delta).coerceIn(0, shown.pages.lastIndex)) }
     }
     val toggleLabel = stringResource(if (chrome) R.string.viewer_hide_controls else R.string.viewer_show_controls)
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).testTag("media-viewer")

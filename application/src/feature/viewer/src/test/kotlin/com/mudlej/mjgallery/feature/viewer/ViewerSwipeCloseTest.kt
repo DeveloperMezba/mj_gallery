@@ -20,7 +20,9 @@ class ViewerSwipeCloseTest {
 
     @Test fun grabbingAPhotoKeepsWhereItIs() {
         val state = ViewerSwipeState().apply { extent = 1000f }
+        assertFalse(state.active)
         state.dragTo(200f)
+        assertTrue(state.active)
         assertEquals(200f, state.grab())
         assertEquals(200f, state.offset)
     }

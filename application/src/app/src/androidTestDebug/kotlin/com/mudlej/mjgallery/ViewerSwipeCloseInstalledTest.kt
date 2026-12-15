@@ -158,7 +158,8 @@ class ViewerSwipeCloseInstalledTest {
                 val zoomed = awaitZoom(back)
                 assertNotEquals(back, zoomed)
                 SystemClock.sleep(500)
-                val probeY = device.displayHeight / 2 + device.displayHeight / 6
+                val fitHeight = minOf(device.displayWidth * 2160 / 1440, device.displayHeight)
+                val probeY = (device.displayHeight / 2 + fitHeight) / 2
                 assertEquals("The zoomed photo shows its lower half below the middle", ORANGE, pixel(x, probeY))
                 device.swipe(x, y, x, y + device.displayHeight / 3, 30)
                 assertTrue("A zoomed photo pans instead of closing", stillOpen())

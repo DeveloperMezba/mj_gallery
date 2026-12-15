@@ -119,6 +119,7 @@ fun ViewerScreen(
     animatedEditable: suspend (com.mudlej.mjgallery.domain.media.MediaTile) -> Boolean = { false },
     pinned: Boolean? = null,
     onTogglePin: (() -> Unit)? = null,
+    onWallpaper: ((com.mudlej.mjgallery.domain.media.MediaTile) -> Unit)? = null,
     guardHide: (com.mudlej.mjgallery.domain.media.MediaTile, hide: (onHidden: () -> Unit) -> Unit) -> Unit = { _, hide -> hide {} },
 ) {
     val state by model.state.collectAsStateWithLifecycle()
@@ -364,7 +365,8 @@ fun ViewerScreen(
                 ViewerChrome(request.item.displayName, position,
                     viewerCommands(request.collection.membership, onDetails != null, onTransfer != null, playing,
                         edit = onEdit != null && (if (request.item.mayAnimate()) trimmable else editable(request.item)),
-                        lock = onLock != null, pinned = pinned.takeIf { onTogglePin != null }),
+                        lock = onLock != null, pinned = pinned.takeIf { onTogglePin != null },
+                        wallpaper = onWallpaper != null && request.item.key.kind == MediaKind.IMAGE),
                     actionable, chromeInsets, onClose = close) { command ->
                     val item = request.item
                     when (command) {
@@ -380,6 +382,7 @@ fun ViewerScreen(
                         ViewerCommand.HIDE -> guardHide(item) { onHidden -> model.hide(onHidden, item.key) }
                         ViewerCommand.LOCK -> onLock?.invoke(item)
                         ViewerCommand.PIN, ViewerCommand.UNPIN -> onTogglePin?.invoke()
+                        ViewerCommand.WALLPAPER -> onWallpaper?.invoke(item)
                     }
                 }
             }

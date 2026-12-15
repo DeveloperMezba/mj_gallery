@@ -43,6 +43,7 @@
     <string name="viewer_hide">Hide</string>
     <string name="viewer_pin">Pin</string>
     <string name="viewer_unpin">Unpin</string>
+    <string name="viewer_wallpaper">Set as wallpaper</string>
     <string name="viewer_lock">Lock for viewing</string>
     <string name="viewer_delete_forever">Delete forever</string>
     <string name="viewer_copy">Copy</string>

@@ -1,0 +1,8 @@
+MJ Gallery 1.2.0:
+• Pin albums, folders and photos to keep them at the top
+• Add folders to a Shortcuts section at the top of Folders
+• Swipe a photo down to close it
+• Set a photo as wallpaper from the viewer
+• Double tap zooms in steps: first to fill the screen, then closer. Choose the style and level in Settings
+• The Timeline shows a loading indicator while your library loads for the first time
+• Folders no longer stay on "loading library" after the screen turns back on

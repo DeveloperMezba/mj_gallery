@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +47,7 @@ import com.mudlej.mjgallery.domain.media.TimelinePosition
 import com.mudlej.mjgallery.domain.media.localCaptureEpochDay
 import com.mudlej.mjgallery.preferences.MediaGridDensity
 import com.mudlej.mjgallery.preferences.TimelineGridProfile
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -90,17 +92,6 @@ internal fun FavoritesGrid(
     MjHeaderSettle(headerScroll, grid)
     val placed by rememberUpdatedState(onPlaced)
     val anchor by rememberUpdatedState(onAnchor)
-    LaunchedEffect(presentation.generation, entries) {
-        if (presentation.positioned || entries.isEmpty()) return@LaunchedEffect
-        val target = presentation.anchor?.key
-        val index = if (target == null) 0 else entries.indexOfFirst { it is FavoritesGridEntry.Media && it.tile.key == target }
-            .takeIf { it >= 0 } ?: entries.indexOfFirst { it is FavoritesGridEntry.Media }.takeIf { it >= 0 } ?: 0
-        grid.scrollToItem(index, if (target == null) 0 else -presentation.pixelOffset)
-        val placedKey = entries[index].key
-        snapshotFlow { grid.layoutInfo.visibleItemsInfo.any { it.key == placedKey } }.first { it }
-        val returned = presentation.returnKey
-        placed(presentation.generation, returned != null && entries.any { it is FavoritesGridEntry.Media && it.tile.key == returned })
-    }
     LaunchedEffect(grid, entries, presentation.positioned) {
         snapshotFlow<Pair<TimelinePosition?, Int>?> {
             if (!presentation.positioned || grid.isScrollInProgress) return@snapshotFlow null
@@ -122,6 +113,29 @@ internal fun FavoritesGrid(
         val padding = TIMELINE_GRID_HORIZONTAL_PADDING_DP.dp
         val tilePx = with(LocalDensity.current) { ((maxWidth - padding * 2 - gap * (columns - 1)) / columns).roundToPx() }
             .coerceAtLeast(1)
+        val cellPx = with(LocalDensity.current) {
+            (constraints.maxWidth - padding.roundToPx() * 2 - gap.roundToPx() * (columns - 1)) / columns
+        }.coerceAtLeast(1)
+        LaunchedEffect(presentation.generation, entries) {
+            if (presentation.positioned || entries.isEmpty()) return@LaunchedEffect
+            val target = presentation.anchor?.key
+            val index = if (target == null) 0 else entries.mediaIndex(target)
+                .takeIf { it >= 0 } ?: entries.indexOfFirst { it is FavoritesGridEntry.Media }.takeIf { it >= 0 } ?: 0
+            grid.scrollToItem(index, if (target == null) 0 else (-presentation.pixelOffset).coerceAtMost(cellPx - 1))
+            grid.awaitShown(entries[index].key)
+            val returned = presentation.returnKey?.let(entries::mediaIndex) ?: -1
+            if (returned >= 0) {
+                val info = grid.layoutInfo
+                val row = info.visibleItemsInfo.firstOrNull { it.index == returned }
+                viewerReturnScrollOffset(row?.offset?.y, row?.let { it.offset.y + it.size.height }, info.viewportStartOffset,
+                    info.viewportEndOffset, row?.size?.height ?: cellPx,
+                    (headerScroll.heightPx - headerScroll.collapsedPx).roundToInt())?.let { offset ->
+                    grid.scrollToItem(returned, offset)
+                    grid.awaitShown(entries[returned].key)
+                }
+            }
+            placed(presentation.generation, returned >= 0)
+        }
         LazyVerticalGrid(GridCells.Fixed(columns), state = grid,
             modifier = Modifier.fillMaxSize().mjUnderHeader(headerScroll).alpha(if (presentation.positioned) 1f else 0f)
                 .testTag("favorites-grid"),
@@ -148,6 +162,13 @@ internal fun FavoritesGrid(
             }
         }
     }
+}
+
+private fun List<FavoritesGridEntry>.mediaIndex(key: MediaKey) =
+    indexOfFirst { it is FavoritesGridEntry.Media && it.tile.key == key }
+
+private suspend fun LazyGridState.awaitShown(key: String) {
+    snapshotFlow { layoutInfo.visibleItemsInfo.any { it.key == key } }.first { it }
 }
 
 @Composable

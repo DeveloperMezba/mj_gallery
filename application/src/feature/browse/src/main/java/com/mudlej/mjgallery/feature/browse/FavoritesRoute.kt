@@ -40,7 +40,9 @@ import com.mudlej.mjgallery.domain.media.MediaTile
 import com.mudlej.mjgallery.domain.media.MediaViewingRequest
 import com.mudlej.mjgallery.domain.media.ViewerReturnReceipt
 import com.mudlej.mjgallery.domain.media.ViewerReturnRequest
+import com.mudlej.mjgallery.library.FavoritesPagingFailure
 import com.mudlej.mjgallery.library.MediaSelectionScope
+import com.mudlej.mjgallery.library.TimelineReaderFailure
 import com.mudlej.mjgallery.media.PreviewRenderer
 import com.mudlej.mjgallery.preferences.AppPreferences
 import com.mudlej.mjgallery.preferences.MediaGridSurface
@@ -107,16 +109,16 @@ fun FavoritesRoute(
                     Modifier.testTag("favorites-back"))
             })
         }) { _, _, clearance, regionModifier ->
-        val failed = count != null && count > 0 && items.loadState.refresh is LoadState.Error
+        val failed = favoritesRefreshFailed(count, items.loadState.refresh)
         val terminal = count == 0 || failed
         Column(regionModifier) {
             TrashTerminalLayout(presentation.generation, terminal, model::terminalPlaced, Modifier.weight(1f)) { bodyModifier ->
                 val below = bodyModifier.padding(top = blockHeight)
                 when {
-                    count == null -> MjLoadingState(stringResource(com.mudlej.mjgallery.design.R.string.design_loading_title), below)
                     count == 0 -> MjEmptyState(stringResource(R.string.browse_favorites_empty_title),
                         stringResource(R.string.browse_favorites_empty_message), below.testTag("favorites-empty"))
-                    failed -> MjErrorState(stringResource(R.string.browse_favorites_unavailable), items::retry, below)
+                    failed -> MjErrorState(stringResource(R.string.browse_favorites_unavailable), model::retry, below)
+                    count == null -> MjLoadingState(stringResource(com.mudlej.mjgallery.design.R.string.design_loading_title), below)
                     else -> FavoritesGrid(presentation, items, preview, { profile ->
                         preferences.mediaGridDensity(MediaGridSurface.ALBUM_CONTENT, profile) }, glowKey,
                         if (selected.active) 4f else clearance, headerScroll, model::placed, model::updateAnchor, bodyModifier)
@@ -129,3 +131,7 @@ fun FavoritesRoute(
         }
     }
 }
+
+internal fun favoritesRefreshFailed(count: Int?, refresh: LoadState): Boolean =
+    count != 0 && refresh is LoadState.Error &&
+        (count != null || (refresh.error as? FavoritesPagingFailure)?.failure != TimelineReaderFailure.NOT_READY)

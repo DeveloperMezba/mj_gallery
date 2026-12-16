@@ -46,15 +46,19 @@ internal class FavoritesViewModel @Inject constructor(
     val returnState = mutableReturn.asStateFlow()
     private var returning: ViewerReturnRequest? = null
     private var pagingJob: Job? = null
+    private var countJob: Job? = null
     private var sequence = 0L
     private var viewport = readAnchor()
     private var viewportOffset = savedState.get<Int>(OFFSET) ?: 0
     private var lastOpened = savedState.get<ByteArray>(OPENED)?.let { MediaKeyCodec().decode(it).getOrNull() }
 
     init {
-        viewModelScope.launch {
-            favorites.observeCount().collect { mutablePresentation.value = presentation.value.copy(count = it) }
-        }
+        observeCount()
+        restart(viewport, viewportOffset)
+    }
+
+    fun retry() {
+        observeCount()
         restart(viewport, viewportOffset)
     }
 
@@ -84,7 +88,8 @@ internal class FavoritesViewModel @Inject constructor(
 
     fun terminalPlaced(generation: Long) {
         if (generation != presentation.value.generation) return
-        mutablePresentation.value = presentation.value.copy(positioned = true)
+        val shown = presentation.value
+        if (shown.positioned) mutablePresentation.value = shown.copy(anchor = viewport, pixelOffset = viewportOffset, positioned = false)
         finishReturn(generation, ViewerReturnOutcome.TERMINAL_FALLBACK)
     }
 
@@ -109,6 +114,13 @@ internal class FavoritesViewModel @Inject constructor(
         mutableReturn.value = ViewerReturnPlacementState(request, generation, request.position.key,
             ViewerReturnReceipt(request.id, outcome))
         mutablePresentation.value = presentation.value.copy(returnKey = null)
+    }
+
+    private fun observeCount() {
+        countJob?.cancel()
+        countJob = viewModelScope.launch {
+            favorites.observeCount().collect { mutablePresentation.value = presentation.value.copy(count = it) }
+        }
     }
 
     private fun restart(target: TimelinePosition?, offset: Int) {

@@ -34,7 +34,9 @@ import kotlinx.coroutines.flow.flowOf
 @Composable
 fun MediaFavoriteFeedback(model: MediaFavoriteViewModel, snackbar: SnackbarHostState, offersView: Boolean = true) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
-        model.consentResult(it.resultCode == Activity.RESULT_OK)
+        if (it.data?.hasExtra(ActivityResultContracts.StartIntentSenderForResult.EXTRA_SEND_INTENT_EXCEPTION) == true) {
+            model.launchFailed()
+        } else model.consentResult(it.resultCode == Activity.RESULT_OK)
     }
     val consent by model.consent.collectAsStateWithLifecycle()
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()

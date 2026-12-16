@@ -204,6 +204,19 @@ class AndroidTransferStorageTest {
         assertFalse(fixture.database.favoritesDao().favorite(target.volumeName, MediaKind.IMAGE, ContentUris.parseId(output))!!)
     }
 
+    @Test fun anOriginalFavoritedAfterPublishingStaysAFavoriteWhenItIsRemoved() = runBlocking {
+        fixture.database.transferDao().put(TransferOperationEntity(id = token, kind = TransferKind.MOVE.name,
+            phase = TransferPhase.RUNNING.name, destinationVolume = target.volumeName, destinationPath = target.relativePath,
+            openPicker = false))
+        val published = copied()
+        val output = Uri.parse(published.outputUri!!)
+        assertEquals(0, favorite(output))
+        assertEquals(1, resolver.update(source, ContentValues().apply { put(MediaStore.MediaColumns.IS_FAVORITE, 1) }, null, null))
+        val generation = checkNotNull(storage.verifyRemoval(published, target).getOrNull())
+        assertEquals(Either.Right(Unit), withTimeout(10_000) { storage.removeSource(published.copy(sourceGeneration = generation), target) })
+        assertEquals(1, favorite(output))
+    }
+
     private suspend fun copiedFavorite(kind: TransferKind): Uri {
         assertEquals(1, resolver.update(source, ContentValues().apply { put(MediaStore.MediaColumns.IS_FAVORITE, 1) }, null, null))
         snapshotSource()

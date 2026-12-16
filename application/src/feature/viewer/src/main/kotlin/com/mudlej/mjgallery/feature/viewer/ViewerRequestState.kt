@@ -21,7 +21,7 @@ fun MediaViewingRequest.toViewerBundle(): Bundle = Bundle().apply {
     putInt("version", MEDIA_COLLECTION_DESCRIPTOR_VERSION)
     putString("membership", collection.membership.surface.name)
     when (val membership = collection.membership) {
-        MediaCollectionMembership.Timeline, MediaCollectionMembership.Locked -> Unit
+        MediaCollectionMembership.Timeline, MediaCollectionMembership.Locked, MediaCollectionMembership.Favorites -> Unit
         is MediaCollectionMembership.Hidden -> membership.album?.let {
             putString("identity.volume", it.volumeName)
             putString("identity.path", it.relativePath)
@@ -66,7 +66,7 @@ fun Bundle.viewerRequest(): MediaViewingRequest? {
     if (REQUIRED_LONG_FIELDS.any { !containsKey(it) || rawValue(it) !is Long }) return null
     val membership = when (getInt("version")) {
         1 -> legacyMembership() ?: return null
-        2, 3, 4, 5, 6, MEDIA_COLLECTION_DESCRIPTOR_VERSION -> membership() ?: return null
+        2, 3, 4, 5, 6, 7, MEDIA_COLLECTION_DESCRIPTOR_VERSION -> membership() ?: return null
         else -> return null
     }
     val direction = TimelineDirection.entries.firstOrNull { it.name == getString("direction") } ?: return null
@@ -115,6 +115,9 @@ private fun Bundle.membership(): MediaCollectionMembership? = when (getString("m
     MediaCollectionSurface.PINNED.name -> if (getInt("version") >= PINNED_DESCRIPTOR_VERSION) {
         pinnedMembership(getString("identity.volume"), getString("identity.path"))
     } else null
+    MediaCollectionSurface.FAVORITES.name -> MediaCollectionMembership.Favorites.takeIf {
+        getInt("version") >= FAVORITES_DESCRIPTOR_VERSION && getString("identity.volume") == null && getString("identity.path") == null
+    }
     else -> null
 }
 
@@ -124,7 +127,7 @@ private fun Bundle.legacyMembership(): MediaCollectionMembership? {
     val path = getString("directory.path")
     return when (surface) {
         MediaCollectionSurface.TRASH, MediaCollectionSurface.HIDDEN, MediaCollectionSurface.SEARCH,
-        MediaCollectionSurface.LOCKED, MediaCollectionSurface.PINNED -> null
+        MediaCollectionSurface.LOCKED, MediaCollectionSurface.PINNED, MediaCollectionSurface.FAVORITES -> null
         MediaCollectionSurface.TIMELINE -> if (volume == null && path == null) MediaCollectionMembership.Timeline else null
         MediaCollectionSurface.ALBUM -> legacyIdentity(volume, path)?.let { (validVolume, validPath) ->
             MediaCollectionMembership.Album(AlbumId(validVolume, validPath))
@@ -164,3 +167,4 @@ private const val SORT_FIELD_VERSION = 4
 private const val TRASH_ORDER_REQUIRED_VERSION = 6
 private const val SEARCH_DESCRIPTOR_VERSION = 6
 private const val PINNED_DESCRIPTOR_VERSION = 7
+private const val FAVORITES_DESCRIPTOR_VERSION = 8

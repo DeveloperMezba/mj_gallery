@@ -52,6 +52,10 @@ internal class NavigationTransitionOwner(
         if (runCatching { NavigationRequest(stack) }.isSuccess) request(stack)
     }
 
+    fun replace(stack: List<AppNavKey>) {
+        if (state.shown != stack && runCatching { NavigationRequest(stack) }.isSuccess) request(stack)
+    }
+
     fun selectRoot(root: RootDestination) {
         if (state.shown.size != 1) return
         if (state.committed.singleOrNull() == RootKey(root) && state.transition == null && awaitingRequest == null) return

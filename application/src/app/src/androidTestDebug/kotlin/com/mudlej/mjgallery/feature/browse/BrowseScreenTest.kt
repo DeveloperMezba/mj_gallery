@@ -241,7 +241,6 @@ class BrowseScreenTest {
         onSearch = {},
         onToggleLayout = {},
         onSortOrGroup = {},
-        onToggleFavoritesFilter = {},
         onOpenSettings = {},
         onOpenMedia = onOpenMedia,
         onOpenCollection = {},

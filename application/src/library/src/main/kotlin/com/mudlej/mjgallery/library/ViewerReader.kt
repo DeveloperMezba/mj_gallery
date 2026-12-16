@@ -62,6 +62,9 @@ class RoomViewerReader internal constructor(
                     is MediaCollectionMembership.Hidden -> hidden(anchor, membership)
                     MediaCollectionMembership.Locked -> readLocked(database, lock()).map { listWindow(it, anchor, revision()) }
                     is MediaCollectionMembership.Search -> RoomSearchReader(database).window(membership.query, anchor)
+                    MediaCollectionMembership.Favorites -> readFavorites(database, TimelineReaderFailure.NOT_READY) { rows ->
+                        checkNotNull(rows).window(anchor)
+                    }
                     else -> read(collection, anchor)
                 }
             }
@@ -106,7 +109,8 @@ class RoomViewerReader internal constructor(
             val revision = snapshot.presentationRevision
             val window = when (val membership = collection.membership) {
                 is MediaCollectionMembership.Trash, is MediaCollectionMembership.Hidden, is MediaCollectionMembership.Search,
-                is MediaCollectionMembership.Pinned, MediaCollectionMembership.Locked -> error("Trash, Hidden, Search, Pinned and Locked use their own readers")
+                is MediaCollectionMembership.Pinned, MediaCollectionMembership.Locked, MediaCollectionMembership.Favorites ->
+                    error("Trash, Hidden, Search, Pinned, Locked and Favorites use their own readers")
                 MediaCollectionMembership.Timeline -> if (collection.field == MediaSortField.DATE_TAKEN) {
                     timelineWindow(collection.direction, revision, snapshot.itemCount, anchor)
                 } else OrderedMediaRows(database.orderedMediaDao(), MediaScope.TIMELINE, collection.field, collection.direction,

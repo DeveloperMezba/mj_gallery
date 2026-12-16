@@ -19,6 +19,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PushPin
@@ -55,8 +57,9 @@ import com.mudlej.mjgallery.design.MjToolbarAction
 import com.mudlej.mjgallery.design.MjTooltip
 import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
 import com.mudlej.mjgallery.domain.media.PinScope
+import com.mudlej.mjgallery.domain.media.offersFavorite
 
-internal enum class ViewerCommand { SHARE, EDIT, DETAILS, TRASH, RESTORE, DELETE_FOREVER, UNHIDE, COPY, MOVE, HIDE, LOCK, PIN, UNPIN, WALLPAPER }
+internal enum class ViewerCommand { SHARE, EDIT, DETAILS, TRASH, RESTORE, DELETE_FOREVER, UNHIDE, COPY, MOVE, HIDE, LOCK, PIN, UNPIN, WALLPAPER, FAVORITE, UNFAVORITE }
 
 internal enum class ViewerPinPlace { TIMELINE, ALBUM, FOLDER }
 
@@ -75,6 +78,7 @@ internal fun viewerCommands(
     lock: Boolean = false,
     pinned: Boolean? = null,
     wallpaper: Boolean = false,
+    favorite: Boolean? = null,
 ): ViewerCommands {
     if (membership == MediaCollectionMembership.Locked) return ViewerCommands(emptyList(), emptyList())
     val info = ViewerCommand.DETAILS.takeIf { details }
@@ -82,7 +86,9 @@ internal fun viewerCommands(
         is MediaCollectionMembership.Trash -> listOfNotNull(ViewerCommand.RESTORE, info, ViewerCommand.DELETE_FOREVER)
         is MediaCollectionMembership.Hidden ->
             listOfNotNull(ViewerCommand.SHARE, info, ViewerCommand.UNHIDE.takeIf { membership.unhidesItems() })
-        else -> listOfNotNull(ViewerCommand.SHARE, ViewerCommand.EDIT.takeIf { edit }, info, ViewerCommand.TRASH)
+        else -> listOfNotNull(ViewerCommand.SHARE, ViewerCommand.EDIT.takeIf { edit }, info,
+            favorite?.takeIf { membership.offersFavorite }?.let { if (it) ViewerCommand.UNFAVORITE else ViewerCommand.FAVORITE },
+            ViewerCommand.TRASH)
     }
     val secondary = when (membership) {
         is MediaCollectionMembership.Trash, is MediaCollectionMembership.Hidden -> emptyList()
@@ -184,6 +190,8 @@ private fun ViewerCommand.label(place: ViewerPinPlace?): String = stringResource
         else -> R.string.viewer_unpin_album
     }
     ViewerCommand.WALLPAPER -> R.string.viewer_wallpaper
+    ViewerCommand.FAVORITE -> R.string.viewer_favorite_add
+    ViewerCommand.UNFAVORITE -> R.string.viewer_favorite_remove
 })
 
 private fun ViewerCommand.icon(): ImageVector? = when (this) {
@@ -201,6 +209,8 @@ private fun ViewerCommand.icon(): ImageVector? = when (this) {
     ViewerCommand.PIN -> Icons.Rounded.PushPin
     ViewerCommand.UNPIN -> Icons.Outlined.PushPin
     ViewerCommand.WALLPAPER -> Icons.Rounded.Wallpaper
+    ViewerCommand.FAVORITE -> Icons.Rounded.FavoriteBorder
+    ViewerCommand.UNFAVORITE -> Icons.Rounded.Favorite
 }
 
 @Composable

@@ -3,6 +3,8 @@ package com.mudlej.mjgallery.feature.viewer
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -116,9 +118,47 @@ class ViewerChromeTest {
         listOf("Share", "Edit", "Copy", "Move", "Hide").forEach { compose.onAllNodes(labelled(it)).assertCountEquals(0) }
     }
 
-    private val edits = mutableListOf<MediaTile>()
+    @Test fun theHeartSitsBetweenDetailsAndTrashAndNamesItsChange() {
+        show(MediaCollectionMembership.Timeline, playing = false, favorite = false)
+        assertIsland("Share", "Details", "Add to favorites", "Move to Trash")
+        val left = listOf("Details", "Add to favorites", "Move to Trash").map { label ->
+            compose.onNode(hasContentDescription(label) and hasAnyAncestor(hasTestTag("viewer-actions")))
+                .fetchSemanticsNode().boundsInRoot.left
+        }
+        assertEquals(left.sorted(), left)
+        compose.onNode(hasContentDescription("Add to favorites") and hasAnyAncestor(hasTestTag("viewer-actions"))).performClick()
+        compose.runOnIdle { assertEquals(1, toggles) }
+        favorite.value = true
+        compose.waitForIdle()
+        assertIsland("Share", "Details", "Remove from favorites", "Move to Trash")
+        compose.onAllNodes(labelled("Add to favorites")).assertCountEquals(0)
+    }
 
-    private fun show(membership: MediaCollectionMembership, playing: Boolean, edit: Boolean = false) {
+    @Test fun aPlayingVideoMovesTheHeartIntoTheMenu() {
+        show(MediaCollectionMembership.Favorites, playing = true, favorite = true)
+        compose.onAllNodes(hasTestTag("viewer-actions")).assertCountEquals(0)
+        assertMenu(shown = listOf("Share", "Details", "Remove from favorites", "Move to Trash"), absent = listOf("Add to favorites"))
+    }
+
+    @Test fun searchNeverOffersTheHeart() {
+        show(MediaCollectionMembership.Search("clip"), playing = false, favorite = false)
+        assertIsland("Share", "Details", "Move to Trash")
+        assertMenu(shown = listOf("Copy", "Move", "Hide"), absent = listOf("Add to favorites", "Remove from favorites"))
+        compose.onAllNodes(labelled("Add to favorites")).assertCountEquals(0)
+    }
+
+    @Test fun aHiddenItemNeverOffersTheHeart() {
+        show(MediaCollectionMembership.Hidden(), playing = false, favorite = true)
+        compose.onAllNodes(labelled("Add to favorites")).assertCountEquals(0)
+        compose.onAllNodes(labelled("Remove from favorites")).assertCountEquals(0)
+    }
+
+    private val edits = mutableListOf<MediaTile>()
+    private val favorite = MutableStateFlow<Boolean?>(null)
+    private var toggles = 0
+
+    private fun show(membership: MediaCollectionMembership, playing: Boolean, edit: Boolean = false, favorite: Boolean? = null) {
+        this.favorite.value = favorite
         val window = flowOf<Either<TimelineReaderFailure, ViewerWindow>>(ViewerWindow(emptyList(), item, emptyList(), 0, 1, 1).right())
         val reader = object : ViewerReader {
             override fun observe(collection: MediaCollection, anchor: TimelinePosition) = window
@@ -132,8 +172,10 @@ class ViewerChromeTest {
         }
         compose.setContent {
             MaterialTheme {
+                val shown by this.favorite.collectAsState()
                 ViewerScreen(model, Previews, Previews, {}, {}, onDetails = {}, onTransfer = { _, _ -> },
-                    onEdit = { edits += it }, editable = { edit })
+                    onEdit = { edits += it }, editable = { edit }, favorite = shown,
+                    onToggleFavorite = if (shown == null) null else { { toggles++ } })
             }
         }
         compose.waitUntil(5_000) { model.state.value.confirmed && model.video != null }

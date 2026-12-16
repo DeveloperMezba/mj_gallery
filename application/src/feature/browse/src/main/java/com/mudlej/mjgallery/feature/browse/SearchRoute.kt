@@ -39,6 +39,7 @@ import com.mudlej.mjgallery.preferences.MediaGridDensity
 import com.mudlej.mjgallery.preferences.MediaGridSurface
 import com.mudlej.mjgallery.preferences.PreferenceLoadState
 import com.mudlej.mjgallery.preferences.PreferenceStore
+import kotlinx.coroutines.flow.flowOf
 
 @Composable
 fun SearchRoute(
@@ -62,6 +63,8 @@ fun SearchRoute(
     onHide: MediaHideAction? = null,
     onLock: MediaLockAction? = null,
     onDetails: ((MediaTile) -> Unit)? = null,
+    onOpenFavorites: (() -> Unit)? = null,
+    onFavorite: MediaFavoriteAction? = null,
 ) {
     val model: SearchViewModel = viewModel(factory = hiltViewModelFactory)
     val presentation by model.presentation.collectAsStateWithLifecycle()
@@ -108,6 +111,10 @@ fun SearchRoute(
     }
     val loaded by preferenceStore.state.collectAsStateWithLifecycle(PreferenceLoadState.Ready(initialPreferences))
     val preferences = (loaded as? PreferenceLoadState.Ready)?.preferences ?: initialPreferences
+    val favorite = rememberSelectionFavorite(hiltViewModelFactory, selected, onFavorite, selection::clear)
+    val favorites: SelectionFavoriteViewModel = viewModel(factory = hiltViewModelFactory)
+    val favoritesCount by remember(favorites, onOpenFavorites) { if (onOpenFavorites == null) flowOf(0) else favorites.count }
+        .collectAsStateWithLifecycle(0)
     val density: (com.mudlej.mjgallery.preferences.TimelineGridProfile) -> MediaGridDensity = { profile ->
         preferences.mediaGridDensity(MediaGridSurface.ALBUM_CONTENT, profile)
     }
@@ -129,14 +136,17 @@ fun SearchRoute(
             onOpenAlbum = onOpenAlbum,
             onOpenFolder = onOpenFolder,
             onRequestAccess = requestAccess,
+            onOpenFavorites = onOpenFavorites,
         ),
         selectionBar = {
-            MediaSelectionBar(selected, selection::clear, selection::retry, onShare, onTrash, onTransfer, onHide, onDetails, onLock)
+            MediaSelectionBar(selected, selection::clear, selection::retry, onShare, onTrash, onTransfer, onHide, onDetails, onLock,
+                favorite = favorite)
         },
         density = density,
         permissionRequired = library is LibraryState.Denied,
         layoutRegions = layoutRegions,
         modifier = modifier,
+        favoritesCount = favoritesCount,
     )
 }
 

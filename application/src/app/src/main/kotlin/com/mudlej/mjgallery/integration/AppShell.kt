@@ -182,7 +182,9 @@ internal fun AppShell(
         derivedStateOf { preferences.lastViewedLabelKey(lastViewedState.value) }
     }
     var lastViewedWrite by remember { mutableStateOf<Job?>(null) }
-    val viewer = rememberViewerNavigation(activity, hiltViewModelFactory) { key ->
+    val favoriting: com.mudlej.mjgallery.feature.browse.MediaFavoriteViewModel =
+        androidx.lifecycle.viewmodel.compose.viewModel(viewModelStoreOwner = activity, factory = hiltViewModelFactory)
+    val viewer = rememberViewerNavigation(activity, hiltViewModelFactory, favoriting::openFavorites) { key ->
         lastViewedWrite?.cancel()
         lastViewedWrite = scope.launch {
             val store = lastViewed ?: return@launch
@@ -273,6 +275,12 @@ internal fun AppShell(
         val folder = folderToOpen ?: return@LaunchedEffect
         transfers.model.folderOpened()
         navigation.push(FolderKey(folder))
+    }
+    val favoritesToOpen by favoriting.favoritesToOpen.collectAsState()
+    LaunchedEffect(favoritesToOpen) {
+        if (!favoritesToOpen) return@LaunchedEffect
+        favoriting.favoritesOpened()
+        navigation.openFavorites()
     }
     LaunchedEffect(current, viewer.returned.value) { viewer.routeChanged(current) }
     LaunchedEffect(current, processSummaryController) {
@@ -412,6 +420,7 @@ internal fun AppShell(
                     hiding.hideAlbum(album) { removal?.let(pinGuard::removePins) }
                 } },
                 onDetails = details::show,
+                onFavorite = favoriting::set,
                 onLock = shareLocking?.let { locking -> { lock ->
                     scope.launch {
                         val refused = locking.lock(lock)
@@ -505,6 +514,7 @@ internal fun AppShell(
         com.mudlej.mjgallery.feature.browse.MediaTransferFeedback(transfers.model, snackbar = snackbar)
         com.mudlej.mjgallery.feature.browse.DateCorrectionsPrompt(dateCorrections, correctionsSnackbar)
         com.mudlej.mjgallery.feature.browse.MediaHideFeedback(hiding, snackbar)
+        com.mudlej.mjgallery.feature.browse.MediaFavoriteFeedback(favoriting, snackbar)
         com.mudlej.mjgallery.feature.editor.EditRecoveryHost(
             androidx.lifecycle.viewmodel.compose.viewModel(viewModelStoreOwner = activity, factory = hiltViewModelFactory))
     }

@@ -176,6 +176,7 @@ class BrowserViewerReturnTest {
                 MediaCollectionSurface.SEARCH -> error("Search has a separate return test")
                 MediaCollectionSurface.LOCKED -> error("Locked has a separate return path")
                 MediaCollectionSurface.PINNED -> error("Pinned has a separate return path")
+                MediaCollectionSurface.FAVORITES -> error("Favorites has a separate return path")
                 MediaCollectionSurface.TIMELINE -> MediaCollectionMembership.Timeline
                 MediaCollectionSurface.ALBUM -> MediaCollectionMembership.Album(ALBUM)
                 MediaCollectionSurface.FOLDER -> MediaCollectionMembership.Folder(

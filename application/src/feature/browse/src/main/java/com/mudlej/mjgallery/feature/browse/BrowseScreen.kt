@@ -168,17 +168,6 @@ private fun <K : Any> BrowseTopBar(
                 onClick = callbacks.onSortOrGroup,
                 enabled = actionsEnabled,
             )
-            if (state.root == BrowseRoot.TIMELINE) {
-                MjTopAppBarIconButton(
-                    glyph = MjIconGlyph.FAVORITE,
-                    contentDescription = stringResource(
-                        if (state.favoritesOnly) R.string.browse_all_media else R.string.browse_favorites,
-                    ),
-                    onClick = callbacks.onToggleFavoritesFilter,
-                    enabled = actionsEnabled,
-                    selected = state.favoritesOnly,
-                )
-            }
             MjTopAppBarIconButton(
                 glyph = MjIconGlyph.SETTINGS,
                 contentDescription = stringResource(com.mudlej.mjgallery.design.R.string.design_settings),

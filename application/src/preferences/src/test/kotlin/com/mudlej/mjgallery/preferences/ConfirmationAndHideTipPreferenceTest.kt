@@ -99,6 +99,18 @@ class ConfirmationAndHideTipPreferenceTest {
     }
 
     @Test
+    fun `the first favorite tip is shown once and stays shown`() = runBlocking {
+        val file = file("favorite")
+        val store = store(file)
+        assertFalse(ready(store).firstFavoriteShown)
+
+        assertTrue(store.claimFirstFavoriteTip())
+        assertTrue(ready(store).firstFavoriteShown)
+        assertFalse(store.claimFirstFavoriteTip())
+        assertTrue(ready(store).firstFavoriteShown)
+    }
+
+    @Test
     fun `a negative stored count reads as zero and counts up from there`() = runBlocking {
         val file = file("negative")
         seed(file, mutablePreferencesOf(intPreferencesKey("hide_tip_shown") to -4))

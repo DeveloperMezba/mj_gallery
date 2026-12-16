@@ -1,6 +1,8 @@
 package com.mudlej.mjgallery.feature.browse
 
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PushPin
@@ -79,7 +81,7 @@ internal fun rememberMediaSelection(
 }
 
 @Composable
-internal fun MediaSelectionBar(state: MediaSelectionState, onClear: () -> Unit, onRetry: () -> Unit, onShare: (List<MediaTile>) -> Unit, onTrash: (List<MediaTile>) -> Unit = {}, onTransfer: MediaTransferAction? = null, onHide: MediaHideAction? = null, onDetails: ((MediaTile) -> Unit)? = null, onLock: MediaLockAction? = null, pin: SelectionPin? = null) {
+internal fun MediaSelectionBar(state: MediaSelectionState, onClear: () -> Unit, onRetry: () -> Unit, onShare: (List<MediaTile>) -> Unit, onTrash: (List<MediaTile>) -> Unit = {}, onTransfer: MediaTransferAction? = null, onHide: MediaHideAction? = null, onDetails: ((MediaTile) -> Unit)? = null, onLock: MediaLockAction? = null, pin: SelectionPin? = null, favorite: SelectionFavorite? = null) {
     val count = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(state.items.size)
     val title = pluralStringResource(R.plurals.browse_selection_count, state.items.size, count)
     MjTopAppBar(
@@ -96,6 +98,15 @@ internal fun MediaSelectionBar(state: MediaSelectionState, onClear: () -> Unit, 
                 { onShare(state.items.values.toList()) }, enabled = state.active && state.verified)
             val enabled = state.active && state.verified
             val overflow = buildList {
+                when (favorite?.lookup?.adds()) {
+                    true -> add(MjOverflowItem(stringResource(R.string.browse_favorite_add), enabled, Icons.Rounded.FavoriteBorder) {
+                        favorite.toggle()
+                    })
+                    false -> add(MjOverflowItem(stringResource(R.string.browse_favorite_remove), enabled, Icons.Rounded.Favorite) {
+                        favorite.toggle()
+                    })
+                    null -> Unit
+                }
                 if (pin != null) {
                     when (pin.lookup) {
                         SelectionPinLookup.AllPinned ->

@@ -6,6 +6,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import arrow.core.Either
 import com.mudlej.mjgallery.domain.media.AlbumId
+import com.mudlej.mjgallery.domain.media.MediaCollection
+import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
 import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaKind
 import com.mudlej.mjgallery.domain.media.PinScope
@@ -128,6 +130,25 @@ class FavoritesTest {
         assertTrue(stale.start(100).isEmpty())
         assertNull(stale.exact(key(3)))
         assertEquals(Either.Left(MutationFailure.EMPTY), favorites.request(emptyList(), true))
+    }
+
+    @Test fun theViewerAndTheSelectionReadTheSameFavorites(): Unit = runBlocking {
+        fixture.publish(rows)
+        val expected = expected()
+        val anchor = position(expected[expected.size / 2].mediaStoreId)
+        val reader = RoomViewerReader(database)
+        val collection = MediaCollection(MediaCollectionMembership.Favorites)
+        assertEquals(favorites.window(anchor).getOrNull(), reader.observe(collection, anchor).first().getOrNull())
+        val all = rows.map { key(it.mediaStoreId) }.toSet()
+        val selected = RoomMediaSelectionReader(database).observe(MediaSelectionScope.Favorites, all).first().getOrNull()!!
+        assertEquals(expected.toSet(), selected.map { it.key }.toSet())
+
+        favorites.applied(listOf(anchor.key), false)
+        val after = reader.observe(collection, anchor).first().getOrNull()!!
+        assertNull(after.current)
+        assertEquals(expected.size - 1, after.count)
+        assertFalse(anchor.key in RoomMediaSelectionReader(database).observe(MediaSelectionScope.Favorites, all).first()
+            .getOrNull()!!.map { it.key })
     }
 
     private suspend fun assertEveryRead(state: String) {

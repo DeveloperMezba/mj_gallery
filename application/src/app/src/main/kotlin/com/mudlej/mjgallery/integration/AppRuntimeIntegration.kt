@@ -26,6 +26,7 @@ import com.mudlej.mjgallery.navigation.AppNavKey
 import com.mudlej.mjgallery.navigation.DiagnosticExportReviewKey
 import com.mudlej.mjgallery.navigation.HiddenKey
 import com.mudlej.mjgallery.navigation.SearchKey
+import com.mudlej.mjgallery.navigation.FavoritesKey
 import com.mudlej.mjgallery.navigation.DiagnosticsKey
 import com.mudlej.mjgallery.navigation.LicenseDetailsKey
 import com.mudlej.mjgallery.navigation.LicensesKey
@@ -52,6 +53,7 @@ internal fun AppNavKey.processRouteCategory(): ProcessRouteCategory = when (this
     DiagnosticsKey, DiagnosticExportReviewKey -> ProcessRouteCategory.DIAGNOSTICS
     HiddenKey -> ProcessRouteCategory.TRASH
     SearchKey -> ProcessRouteCategory.TIMELINE
+    FavoritesKey -> ProcessRouteCategory.MEMORIES
 }
 
 internal fun AppNavKey.toStageZeroProcessSummary(): ProcessSummaryState = ProcessSummaryState(
@@ -119,7 +121,6 @@ internal fun RootFeatureRoute(
             onSearch = {},
             onToggleLayout = {},
             onSortOrGroup = {},
-            onToggleFavoritesFilter = {},
             onOpenSettings = onOpenSettings,
             onOpenMedia = {},
             onOpenCollection = {},

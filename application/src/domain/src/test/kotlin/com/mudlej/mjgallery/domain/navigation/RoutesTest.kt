@@ -179,4 +179,38 @@ class RoutesTest {
         val shortcut = FolderRouteDescriptor(FolderId("external_primary", "Pictures/Trips/"), fromShortcut = true)
         assertFalse(listOf(SearchRouteDescriptor, shortcut).isValidForRoot(RootDestination.FOLDERS))
     }
+    @Test
+    fun `favorites opens alone under Memories, and after Search beneath the browse roots`() {
+        val favorites = listOf(FavoritesRouteDescriptor)
+        val afterSearch = listOf(SearchRouteDescriptor, FavoritesRouteDescriptor)
+        for (root in RootDestination.entries) {
+            assertEquals(root == RootDestination.MEMORIES, favorites.isValidForRoot(root), "$root")
+            assertEquals(root in setOf(RootDestination.TIMELINE, RootDestination.ALBUMS, RootDestination.FOLDERS),
+                afterSearch.isValidForRoot(root), "$root")
+        }
+        val album = AlbumRouteDescriptor(AlbumId("external_primary", "DCIM/Camera/"))
+        val top = FolderRouteDescriptor(FolderId("external_primary", "Pictures/"))
+        val refused = listOf(
+            listOf(FavoritesRouteDescriptor, FavoritesRouteDescriptor),
+            listOf(FavoritesRouteDescriptor, album),
+            listOf(FavoritesRouteDescriptor, top),
+            listOf(FavoritesRouteDescriptor, SearchRouteDescriptor),
+            listOf(FavoritesRouteDescriptor, SettingsRouteDescriptor),
+            listOf(SearchRouteDescriptor, FavoritesRouteDescriptor, album),
+            listOf(SearchRouteDescriptor, album, FavoritesRouteDescriptor),
+            listOf(SearchRouteDescriptor, top, FavoritesRouteDescriptor),
+            listOf(album, FavoritesRouteDescriptor),
+            listOf(top, FavoritesRouteDescriptor),
+            listOf(SettingsRouteDescriptor, FavoritesRouteDescriptor),
+            listOf(HiddenRouteDescriptor, FavoritesRouteDescriptor),
+        )
+        for (root in RootDestination.entries) refused.forEach { assertFalse(it.isValidForRoot(root), "$root $it") }
+        assertFalse(favorites.isValidSecondaryRouteStack())
+    }
+
+    @Test
+    fun `the favorites route survives storage`() {
+        val stored = Json.encodeToString<List<SecondaryRouteDescriptor>>(listOf(FavoritesRouteDescriptor))
+        assertEquals(listOf(FavoritesRouteDescriptor), Json.decodeFromString<List<SecondaryRouteDescriptor>>(stored))
+    }
 }

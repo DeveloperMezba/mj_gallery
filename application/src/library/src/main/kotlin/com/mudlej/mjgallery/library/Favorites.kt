@@ -133,18 +133,7 @@ class RoomFavorites @Inject constructor(
     private suspend fun <T> read(
         whenNotReady: TimelineReaderFailure? = null,
         block: suspend (FavoriteRows?) -> T,
-    ): Either<TimelineReaderFailure, T> = try {
-        val timeline = database.timelineDao()
-        val snapshot: TimelinePresentationSnapshot? = timeline.presentationSnapshot()
-        if (snapshot == null || snapshot.phase != AccessPhase.READY) {
-            whenNotReady?.left() ?: block(null).right()
-        } else {
-            val value = block(FavoriteRows(dao, snapshot.presentationRevision))
-            if (timeline.presentationSnapshot() != snapshot) TimelineReaderFailure.STALE_GENERATION.left() else value.right()
-        }
-    } catch (failure: SQLiteException) {
-        (failure.toTimelineReaderFailure() ?: throw failure).left()
-    }
+    ): Either<TimelineReaderFailure, T> = readFavorites(database, whenNotReady, block)
 
     private fun <T> Either<TimelineReaderFailure, T>.shown(): T? = fold({ failure ->
         if (failure != TimelineReaderFailure.STALE_GENERATION) diagnostics.recordStorageFailure()
@@ -157,6 +146,23 @@ class RoomFavorites @Inject constructor(
         diagnostics.recordStorageFailure()
         throw failure
     }
+}
+
+internal suspend fun <T> readFavorites(
+    database: LibraryDatabase,
+    whenNotReady: TimelineReaderFailure? = null,
+    block: suspend (FavoriteRows?) -> T,
+): Either<TimelineReaderFailure, T> = try {
+    val timeline = database.timelineDao()
+    val snapshot: TimelinePresentationSnapshot? = timeline.presentationSnapshot()
+    if (snapshot == null || snapshot.phase != AccessPhase.READY) {
+        whenNotReady?.left() ?: block(null).right()
+    } else {
+        val value = block(FavoriteRows(database.favoritesDao(), snapshot.presentationRevision))
+        if (timeline.presentationSnapshot() != snapshot) TimelineReaderFailure.STALE_GENERATION.left() else value.right()
+    }
+} catch (failure: SQLiteException) {
+    (failure.toTimelineReaderFailure() ?: throw failure).left()
 }
 
 internal class FavoriteRows(private val dao: FavoritesDao, private val revision: Long) {

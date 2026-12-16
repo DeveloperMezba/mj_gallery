@@ -212,6 +212,7 @@ data class AppPreferences(
     val cleanSharedVideos: Boolean = false,
     val hideTipShown: Int = 0,
     val hideTipEnabled: Boolean = true,
+    val firstFavoriteShown: Boolean = false,
     val secondaryRoutes: List<SecondaryRouteDescriptor> = emptyList(),
     val toggles: Map<AppToggle, Boolean> = emptyMap(),
     val choices: Map<AppChoice, String> = emptyMap(),
@@ -338,4 +339,6 @@ interface PreferenceStore {
     suspend fun recordHideTipShown(): Either<PreferenceUpdateFailure, Unit>
 
     suspend fun disableHideTip(): Either<PreferenceUpdateFailure, Unit>
+
+    suspend fun recordFirstFavoriteShown(): Either<PreferenceUpdateFailure, Unit> = Either.Right(Unit)
 }

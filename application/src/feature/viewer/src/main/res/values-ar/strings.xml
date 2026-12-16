@@ -76,4 +76,6 @@
         <item quantity="other">تم الإخفاء. لرؤية العناصر المخفية، انقر على «%1$s» %2$s مرة.</item>
     </plurals>
     <string name="viewer_hide_tip_opt_out">عدم الإظهار مجددًا</string>
+    <string name="viewer_favorite_add">إضافة إلى المفضلة</string>
+    <string name="viewer_favorite_remove">إزالة من المفضلة</string>
 </resources>

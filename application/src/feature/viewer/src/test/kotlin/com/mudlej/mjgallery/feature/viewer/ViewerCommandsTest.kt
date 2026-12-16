@@ -1,18 +1,21 @@
 package com.mudlej.mjgallery.feature.viewer
 
 import com.mudlej.mjgallery.domain.media.AlbumId
+import com.mudlej.mjgallery.domain.media.FolderId
 import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
 import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.COPY
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.DELETE_FOREVER
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.DETAILS
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.EDIT
+import com.mudlej.mjgallery.feature.viewer.ViewerCommand.FAVORITE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.HIDE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.LOCK
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.MOVE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.RESTORE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.SHARE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.TRASH
+import com.mudlej.mjgallery.feature.viewer.ViewerCommand.UNFAVORITE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.UNHIDE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.WALLPAPER
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -104,5 +107,37 @@ class ViewerCommandsTest {
         assertEquals(ViewerPinPlace.ALBUM, place(MediaCollectionMembership.Pinned(PinScope.Directory("external_primary", "DCIM/"))))
         assertEquals(null, viewerCommands(MediaCollectionMembership.Timeline, details = false, transfers = false,
             playing = false).pinPlace)
+    }
+
+    @Test fun `the heart sits between Details and Trash and shows whether the item is a favorite`() {
+        val offered = listOf(MediaCollectionMembership.Timeline, MediaCollectionMembership.Album(album),
+            MediaCollectionMembership.Folder(FolderId("external_primary", "DCIM/")), MediaCollectionMembership.Pinned(PinScope.Timeline),
+            MediaCollectionMembership.Favorites)
+        offered.forEach { membership ->
+            assertEquals(ViewerCommands(listOf(SHARE, DETAILS, FAVORITE, TRASH), listOf(COPY, MOVE, HIDE)),
+                viewerCommands(membership, details = true, transfers = true, playing = false, favorite = false))
+            assertEquals(ViewerCommands(listOf(SHARE, EDIT, DETAILS, UNFAVORITE, TRASH), listOf(COPY, MOVE, HIDE)),
+                viewerCommands(membership, details = true, transfers = true, playing = false, edit = true, favorite = true))
+            assertEquals(ViewerCommands(emptyList(), listOf(SHARE, DETAILS, UNFAVORITE, TRASH, COPY, MOVE, HIDE)),
+                viewerCommands(membership, details = true, transfers = true, playing = true, favorite = true))
+            assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(COPY, MOVE, HIDE)),
+                viewerCommands(membership, details = true, transfers = true, playing = false, favorite = null))
+        }
+    }
+
+    @Test fun `Trash, Hidden, Locked and Search never offer the heart`() {
+        val refused = listOf(MediaCollectionMembership.Trash(), MediaCollectionMembership.Hidden(), MediaCollectionMembership.Hidden(album),
+            MediaCollectionMembership.Locked, MediaCollectionMembership.Search("cat"))
+        refused.forEach { membership ->
+            listOf(false, true).forEach { playing ->
+                listOf(false, true).forEach { favorite ->
+                    val commands = viewerCommands(membership, details = true, transfers = true, playing = playing, favorite = favorite)
+                    assertEquals(false, FAVORITE in commands.island + commands.menu, "$membership")
+                    assertEquals(false, UNFAVORITE in commands.island + commands.menu, "$membership")
+                }
+            }
+        }
+        assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(COPY, MOVE, HIDE)),
+            viewerCommands(MediaCollectionMembership.Search("cat"), details = true, transfers = true, playing = false, favorite = true))
     }
 }

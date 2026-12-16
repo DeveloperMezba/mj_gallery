@@ -2,6 +2,8 @@ package com.mudlej.mjgallery
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mudlej.mjgallery.domain.media.AlbumId
+import com.mudlej.mjgallery.domain.media.MEDIA_COLLECTION_DESCRIPTOR_VERSION
+import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.domain.media.MediaCollection
 import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
 import com.mudlej.mjgallery.domain.media.MediaKey
@@ -47,7 +49,7 @@ class ViewerRequestStateTest {
     @Test fun aSearchKeepsItsQueryAndOlderVersionsStillDecode() {
         val search = MediaViewingRequest(MediaCollection(MediaCollectionMembership.Search("Été ٢٠٢٣ %_")), tile)
         val bundle = search.toViewerBundle()
-        assertEquals(6, bundle.getInt("version"))
+        assertEquals(MEDIA_COLLECTION_DESCRIPTOR_VERSION, bundle.getInt("version"))
         assertEquals(search, bundle.viewerRequest())
         assertNull(search.toViewerBundle().apply { putInt("version", 5) }.viewerRequest())
         assertNull(search.toViewerBundle().apply { remove("search.query") }.viewerRequest())
@@ -56,6 +58,32 @@ class ViewerRequestStateTest {
             val album = MediaViewingRequest(MediaCollection(MediaCollectionMembership.Album(AlbumId("external_primary", "DCIM/"))), tile)
             assertEquals("version $version", album.collection.membership,
                 album.toViewerBundle().apply { putInt("version", version) }.viewerRequest()?.collection?.membership)
+        }
+    }
+
+    @Test fun favoritesSurviveTheBundleAndEveryOlderVersionStillDecodes() {
+        val favorites = MediaViewingRequest(MediaCollection(MediaCollectionMembership.Favorites), tile)
+        val bundle = favorites.toViewerBundle()
+        assertEquals(8, bundle.getInt("version"))
+        assertEquals(favorites, bundle.viewerRequest())
+        assertNull(favorites.toViewerBundle().apply { putInt("version", 7) }.viewerRequest())
+        assertNull(favorites.toViewerBundle().apply { putString("identity.volume", "external_primary") }.viewerRequest())
+        assertNull(favorites.toViewerBundle().apply { putInt("version", 9) }.viewerRequest())
+        val older = listOf(
+            MediaCollectionMembership.Timeline,
+            MediaCollectionMembership.Album(AlbumId("external_primary", "DCIM/")),
+            MediaCollectionMembership.Pinned(PinScope.Timeline),
+            MediaCollectionMembership.Search("cat"),
+        )
+        for (version in 2..7) for (membership in older) {
+            val request = MediaViewingRequest(MediaCollection(membership), tile)
+            val expected = when {
+                membership is MediaCollectionMembership.Search && version < 6 -> null
+                membership is MediaCollectionMembership.Pinned && version < 7 -> null
+                else -> membership
+            }
+            assertEquals("$membership $version", expected,
+                request.toViewerBundle().apply { putInt("version", version) }.viewerRequest()?.collection?.membership)
         }
     }
 }

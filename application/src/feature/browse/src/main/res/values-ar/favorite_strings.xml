@@ -1,0 +1,18 @@
+<resources>
+    <string name="browse_favorite_add">إضافة إلى المفضلة</string>
+    <string name="browse_favorite_remove">إزالة من المفضلة</string>
+    <string name="browse_favorites_added">أُضيفت إلى المفضلة</string>
+    <string name="browse_favorites_view">عرض</string>
+    <string name="browse_favorites_failed">تعذّر تحديث المفضلة. حاول مرة أخرى.</string>
+    <string name="browse_favorites_empty_title">لا توجد عناصر مفضلة بعد</string>
+    <string name="browse_favorites_empty_message">تظهر هنا الصور والفيديوهات التي تضيفها إلى المفضلة.</string>
+    <string name="browse_favorites_unavailable">تعذّر تحميل المفضلة.</string>
+    <plurals name="browse_favorites_count">
+        <item quantity="zero">%1$s عنصر مفضل</item>
+        <item quantity="one">عنصر مفضل واحد</item>
+        <item quantity="two">عنصران مفضلان</item>
+        <item quantity="few">%1$s عناصر مفضلة</item>
+        <item quantity="many">%1$s عنصرًا مفضلًا</item>
+        <item quantity="other">%1$s عنصر مفضل</item>
+    </plurals>
+</resources>

@@ -109,6 +109,10 @@ data object HiddenRouteDescriptor : SecondaryRouteDescriptor
 @SerialName("search")
 data object SearchRouteDescriptor : SecondaryRouteDescriptor
 
+@Serializable
+@SerialName("favorites")
+data object FavoritesRouteDescriptor : SecondaryRouteDescriptor
+
 fun List<SecondaryRouteDescriptor>.isValidSecondaryRouteStack(): Boolean {
     if (size > MAX_SECONDARY_ROUTE_DEPTH) return false
     if (any { it is LicenseDetailsRouteDescriptor && (it.stableId.isBlank() || it.stableId.length > 256) }) {
@@ -133,15 +137,18 @@ fun List<SecondaryRouteDescriptor>.isValidSecondaryRouteStack(): Boolean {
             is FolderRouteDescriptor -> false
             HiddenRouteDescriptor -> false
             SearchRouteDescriptor -> false
+            FavoritesRouteDescriptor -> false
         }
     }
 }
 
 fun List<SecondaryRouteDescriptor>.isValidForRoot(root: RootDestination): Boolean = when {
     firstOrNull() == SearchRouteDescriptor -> root in SEARCH_ROOTS && drop(1).let { rest ->
-        rest.isEmpty() || rest.singleOrNull() is AlbumRouteDescriptor || rest.isFolderChain(fromVolumeRoot = false)
+        rest.isEmpty() || rest.singleOrNull() is AlbumRouteDescriptor || rest.singleOrNull() == FavoritesRouteDescriptor ||
+            rest.isFolderChain(fromVolumeRoot = false)
     }
     SearchRouteDescriptor in this -> false
+    FavoritesRouteDescriptor in this -> root == RootDestination.MEMORIES && size == 1
     firstOrNull() is FolderRouteDescriptor -> root == RootDestination.FOLDERS && isFolderChain(fromVolumeRoot = true)
     singleOrNull() is AlbumRouteDescriptor -> root == RootDestination.ALBUMS
     singleOrNull() == HiddenRouteDescriptor -> root == RootDestination.TRASH

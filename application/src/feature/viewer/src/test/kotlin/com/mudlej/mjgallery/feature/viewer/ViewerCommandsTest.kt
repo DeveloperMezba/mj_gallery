@@ -2,6 +2,7 @@ package com.mudlej.mjgallery.feature.viewer
 
 import com.mudlej.mjgallery.domain.media.AlbumId
 import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
+import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.COPY
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.DELETE_FOREVER
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.DETAILS
@@ -92,5 +93,16 @@ class ViewerCommandsTest {
             viewerCommands(MediaCollectionMembership.Trash(), details = true, transfers = true, playing = false))
         assertEquals(ViewerCommands(emptyList(), listOf(RESTORE, DETAILS, DELETE_FOREVER)),
             viewerCommands(MediaCollectionMembership.Trash(), details = true, transfers = true, playing = true))
+    }
+
+    @Test fun `the pin label names the place the item is pinned in`() {
+        fun place(membership: MediaCollectionMembership) =
+            viewerCommands(membership, details = false, transfers = false, playing = false, pinned = false).pinPlace
+        assertEquals(ViewerPinPlace.TIMELINE, place(MediaCollectionMembership.Timeline))
+        assertEquals(ViewerPinPlace.ALBUM, place(MediaCollectionMembership.Album(album)))
+        assertEquals(ViewerPinPlace.TIMELINE, place(MediaCollectionMembership.Pinned(PinScope.Timeline)))
+        assertEquals(ViewerPinPlace.ALBUM, place(MediaCollectionMembership.Pinned(PinScope.Directory("external_primary", "DCIM/"))))
+        assertEquals(null, viewerCommands(MediaCollectionMembership.Timeline, details = false, transfers = false,
+            playing = false).pinPlace)
     }
 }

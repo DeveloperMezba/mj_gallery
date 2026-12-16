@@ -41,8 +41,12 @@
     <string name="viewer_restore">Restore</string>
     <string name="viewer_unhide">Unhide</string>
     <string name="viewer_hide">Hide</string>
-    <string name="viewer_pin">Pin</string>
-    <string name="viewer_unpin">Unpin</string>
+    <string name="viewer_pin_timeline">Pin to Timeline</string>
+    <string name="viewer_unpin_timeline">Unpin from Timeline</string>
+    <string name="viewer_pin_album">Pin in album</string>
+    <string name="viewer_unpin_album">Unpin from album</string>
+    <string name="viewer_pin_folder">Pin in folder</string>
+    <string name="viewer_unpin_folder">Unpin from folder</string>
     <string name="viewer_wallpaper">Set as wallpaper</string>
     <string name="viewer_lock">Lock for viewing</string>
     <string name="viewer_delete_forever">Delete forever</string>

@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -59,6 +60,11 @@ class ViewerChromeTest {
         assertIsland("Share", "Details", "Move to Trash")
         compose.onAllNodes(labelled("Edit")).assertCountEquals(0)
         assertMenu(shown = listOf("Copy", "Move", "Hide"), absent = listOf("Share", "Move to Trash", "Edit"))
+        val copy = compose.onNode(hasText("Copy")).fetchSemanticsNode().boundsInRoot
+        val move = compose.onNode(hasText("Move")).fetchSemanticsNode().boundsInRoot
+        val hide = compose.onNode(hasText("Hide")).fetchSemanticsNode().boundsInRoot
+        assertEquals("Copy and Move share one row", copy.center.y, move.center.y, 1f)
+        assertTrue("Hide sits on its own row", hide.top > copy.bottom)
     }
 
     @Test fun anEditableItemShowsEditBetweenShareAndDetails() {

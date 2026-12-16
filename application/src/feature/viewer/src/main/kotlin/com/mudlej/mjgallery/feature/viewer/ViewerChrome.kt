@@ -54,10 +54,17 @@ import com.mudlej.mjgallery.design.MjSizes
 import com.mudlej.mjgallery.design.MjToolbarAction
 import com.mudlej.mjgallery.design.MjTooltip
 import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
+import com.mudlej.mjgallery.domain.media.PinScope
 
 internal enum class ViewerCommand { SHARE, EDIT, DETAILS, TRASH, RESTORE, DELETE_FOREVER, UNHIDE, COPY, MOVE, HIDE, LOCK, PIN, UNPIN, WALLPAPER }
 
-internal data class ViewerCommands(val island: List<ViewerCommand>, val menu: List<ViewerCommand>)
+internal enum class ViewerPinPlace { TIMELINE, ALBUM, FOLDER }
+
+internal data class ViewerCommands(
+    val island: List<ViewerCommand>,
+    val menu: List<ViewerCommand>,
+    val pinPlace: ViewerPinPlace? = null,
+)
 
 internal fun viewerCommands(
     membership: MediaCollectionMembership,
@@ -83,7 +90,15 @@ internal fun viewerCommands(
             ViewerCommand.WALLPAPER.takeIf { wallpaper }, ViewerCommand.COPY.takeIf { transfers }, ViewerCommand.MOVE.takeIf { transfers },
             ViewerCommand.HIDE, ViewerCommand.LOCK.takeIf { lock })
     }
-    return if (playing) ViewerCommands(emptyList(), primary + secondary) else ViewerCommands(primary, secondary)
+    val place = pinned?.let { membership.pinPlace() }
+    return if (playing) ViewerCommands(emptyList(), primary + secondary, place) else ViewerCommands(primary, secondary, place)
+}
+
+private fun MediaCollectionMembership.pinPlace(): ViewerPinPlace = when (this) {
+    MediaCollectionMembership.Timeline -> ViewerPinPlace.TIMELINE
+    is MediaCollectionMembership.Folder -> ViewerPinPlace.FOLDER
+    is MediaCollectionMembership.Pinned -> if (scope == PinScope.Timeline) ViewerPinPlace.TIMELINE else ViewerPinPlace.ALBUM
+    else -> ViewerPinPlace.ALBUM
 }
 
 @Composable
@@ -96,8 +111,16 @@ internal fun BoxScope.ViewerChrome(
     onClose: () -> Unit,
     onCommand: (ViewerCommand) -> Unit,
 ) {
-    val menu = commands.menu.map { command -> MjOverflowItem(command.label(), actionable, command.icon(),
-        command == ViewerCommand.DELETE_FOREVER || command == ViewerCommand.TRASH) { onCommand(command) } }
+    val items = commands.menu.associateWith { command -> MjOverflowItem(command.label(commands.pinPlace), actionable,
+        command.icon(), command == ViewerCommand.DELETE_FOREVER || command == ViewerCommand.TRASH) { onCommand(command) } }
+    val move = items[ViewerCommand.MOVE]
+    val menu = commands.menu.mapNotNull { command ->
+        when {
+            command == ViewerCommand.COPY && move != null -> items.getValue(command).copy(pairedWith = move)
+            command == ViewerCommand.MOVE && ViewerCommand.COPY in items -> null
+            else -> items.getValue(command)
+        }
+    }
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).testTag("viewer-title")
             .titleScrim(TITLE_FADE)
@@ -125,8 +148,8 @@ internal fun BoxScope.ViewerChrome(
         .padding(bottom = ISLAND_MARGIN).testTag("viewer-actions")) {
         commands.island.forEach { command ->
             val icon = command.icon() ?: return@forEach
-            if (command == ViewerCommand.DELETE_FOREVER) DestructiveAction(icon, command.label(), actionable) { onCommand(command) }
-            else MjToolbarAction(icon, command.label(), { onCommand(command) },
+            if (command == ViewerCommand.DELETE_FOREVER) DestructiveAction(icon, command.label(commands.pinPlace), actionable) { onCommand(command) }
+            else MjToolbarAction(icon, command.label(commands.pinPlace), { onCommand(command) },
                 Modifier.padding(horizontal = ISLAND_ACTION_GAP), enabled = actionable)
         }
     }
@@ -138,7 +161,7 @@ private fun Modifier.titleScrim(fade: Dp) = drawBehind {
 }
 
 @Composable
-private fun ViewerCommand.label(): String = stringResource(when (this) {
+private fun ViewerCommand.label(place: ViewerPinPlace?): String = stringResource(when (this) {
     ViewerCommand.SHARE -> R.string.viewer_share
     ViewerCommand.EDIT -> R.string.viewer_edit
     ViewerCommand.DETAILS -> R.string.viewer_details
@@ -150,8 +173,16 @@ private fun ViewerCommand.label(): String = stringResource(when (this) {
     ViewerCommand.MOVE -> R.string.viewer_move
     ViewerCommand.HIDE -> R.string.viewer_hide
     ViewerCommand.LOCK -> R.string.viewer_lock
-    ViewerCommand.PIN -> R.string.viewer_pin
-    ViewerCommand.UNPIN -> R.string.viewer_unpin
+    ViewerCommand.PIN -> when (place) {
+        ViewerPinPlace.TIMELINE -> R.string.viewer_pin_timeline
+        ViewerPinPlace.FOLDER -> R.string.viewer_pin_folder
+        else -> R.string.viewer_pin_album
+    }
+    ViewerCommand.UNPIN -> when (place) {
+        ViewerPinPlace.TIMELINE -> R.string.viewer_unpin_timeline
+        ViewerPinPlace.FOLDER -> R.string.viewer_unpin_folder
+        else -> R.string.viewer_unpin_album
+    }
     ViewerCommand.WALLPAPER -> R.string.viewer_wallpaper
 })
 

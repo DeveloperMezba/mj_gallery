@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,9 +45,10 @@ data class MjOverflowItem(
     val enabled: Boolean = true,
     val icon: ImageVector? = null,
     val destructive: Boolean = false,
+    val pairedWith: MjOverflowItem? = null,
     val onClick: () -> Unit,
 ) {
-    constructor(label: String, enabled: Boolean, onClick: () -> Unit) : this(label, enabled, null, false, onClick)
+    constructor(label: String, enabled: Boolean, onClick: () -> Unit) : this(label, enabled, null, false, null, onClick)
 }
 
 @Composable
@@ -98,28 +101,48 @@ private fun MjActionSheet(items: List<MjOverflowItem>, onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(MjGroupRowGap),
         ) {
             items.forEachIndexed { index, item ->
-                val tint = if (item.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                val alpha = if (item.enabled) 1f else 0.38f
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clip(mjGroupPosition(index, items.size).shape())
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                        .clickable(enabled = item.enabled, role = Role.Button) {
-                            if (dismissed) return@clickable
-                            dismissed = true
-                            scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }
-                            item.onClick()
-                        }
-                        .heightIn(min = 60.dp)
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                ) {
-                    if (item.icon != null) Icon(item.icon, contentDescription = null, modifier = Modifier.size(24.dp),
-                        tint = (if (item.destructive) tint else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = alpha))
-                    Text(item.label, style = MaterialTheme.typography.titleMedium, color = tint.copy(alpha = alpha))
+                val position = mjGroupPosition(index, items.size)
+                val activate = { chosen: MjOverflowItem ->
+                    if (!dismissed) {
+                        dismissed = true
+                        scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }
+                        chosen.onClick()
+                    }
+                }
+                val paired = item.pairedWith
+                if (paired == null) SheetAction(item, position.shape(), Modifier.fillMaxWidth(), activate)
+                else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MjGroupRowGap)) {
+                    SheetAction(item, position.halfShape(start = true), Modifier.weight(1f), activate)
+                    SheetAction(paired, position.halfShape(start = false), Modifier.weight(1f), activate)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SheetAction(item: MjOverflowItem, shape: Shape, modifier: Modifier, onActivate: (MjOverflowItem) -> Unit) {
+    val tint = if (item.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val alpha = if (item.enabled) 1f else 0.38f
+    Row(
+        modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .clickable(enabled = item.enabled, role = Role.Button) { onActivate(item) }
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        if (item.icon != null) Icon(item.icon, contentDescription = null, modifier = Modifier.size(24.dp),
+            tint = (if (item.destructive) tint else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = alpha))
+        Text(item.label, style = MaterialTheme.typography.titleMedium, color = tint.copy(alpha = alpha))
+    }
+}
+
+private fun MjGroupPosition.halfShape(start: Boolean): Shape {
+    val top = if (this == MjGroupPosition.FIRST || this == MjGroupPosition.SINGLE) GroupOuter else GroupInner
+    val bottom = if (this == MjGroupPosition.LAST || this == MjGroupPosition.SINGLE) GroupOuter else GroupInner
+    return if (start) RoundedCornerShape(topStart = top, topEnd = GroupInner, bottomEnd = GroupInner, bottomStart = bottom)
+    else RoundedCornerShape(topStart = GroupInner, topEnd = top, bottomEnd = bottom, bottomStart = GroupInner)
 }

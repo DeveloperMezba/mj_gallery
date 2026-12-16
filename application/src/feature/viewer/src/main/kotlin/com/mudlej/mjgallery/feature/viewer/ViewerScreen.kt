@@ -344,7 +344,7 @@ fun ViewerScreen(
                 }
             }
         }
-        val actionable = state.confirmed && !pager.isScrollInProgress &&
+        val actionable = state.confirmed && !pager.isScrollInProgress && onSelectedPage &&
             state.pages.any { it.media.key == request.item.key && it.available }
         val video = model.video
         val gif = model.gif

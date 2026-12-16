@@ -99,7 +99,7 @@ fun MemoriesScreen(
                 MemoriesScreenState.Empty -> {
                     val shown = favorites?.takeIf { leading }
                     if (shown == null) MemoriesEmpty(below, chooseAlbums, onChooseAlbums) else BoxWithConstraints(below) {
-                        val height = favoritesCardHeight(maxWidth.value)
+                        val height = favoritesCardHeight(maxWidth.value).coerceAtMost(maxHeight / 2)
                         Column {
                             MemoryFavoritesCard(
                                 favorites = shown,

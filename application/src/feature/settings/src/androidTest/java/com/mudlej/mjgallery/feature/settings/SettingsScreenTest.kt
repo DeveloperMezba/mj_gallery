@@ -399,7 +399,6 @@ class SettingsScreenTest {
                 .or(hasText(compose.activity.getString(R.string.settings_whats_new_releases)))
             compose.onNodeWithTag("whats-new-list").performScrollToNode(releases)
             compose.onNode(releases).performClick()
-            androidx.test.espresso.Espresso.pressBack()
             compose.onNodeWithTag("whats-new").assertDoesNotExist()
             assertEquals(rows.map { it.second } + AboutLink.RELEASES, links.toList())
             assertEquals(listOf("copy", "licenses", "diagnostics"), events.toList())

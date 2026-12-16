@@ -209,7 +209,10 @@ fun AboutScreen(
         }
     }
     if (whatsNewVisible) {
-        WhatsNewDialog(state.versionName, { callbacks.onOpenLink(AboutLink.RELEASES) }) { whatsNewVisible = false }
+        WhatsNewDialog(state.versionName, {
+            whatsNewVisible = false
+            callbacks.onOpenLink(AboutLink.RELEASES)
+        }) { whatsNewVisible = false }
     }
     if (privacyVisible) {
         AlertDialog(

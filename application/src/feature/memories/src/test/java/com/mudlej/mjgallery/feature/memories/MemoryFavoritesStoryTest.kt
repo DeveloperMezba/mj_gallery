@@ -1,5 +1,6 @@
 package com.mudlej.mjgallery.feature.memories
 
+import com.mudlej.mjgallery.library.TimelineReaderFailure
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -147,6 +148,15 @@ class MemoryFavoritesStoryTest {
         assertEquals(2 to 4, restored.state.value.ordinal to restored.state.value.count)
         assertEquals(2, favorites.story.requested.count { it == null })
         assertTrue(store.calls.isEmpty())
+    }
+
+    @Test
+    fun `a favorites story whose first read fails closes instead of showing a blank screen`() {
+        favorites.story.items.value = photos
+        favorites.story.failure.value = TimelineReaderFailure.DATABASE_BUSY
+        val model = open(handle())
+        assertTrue(model.state.value.closed)
+        assertNull(model.state.value.item)
     }
 
     private fun open(saved: SavedStateHandle): MemoryStoryViewModel {

@@ -322,7 +322,7 @@ class ViewerViewModel internal constructor(
             windows.collect { result ->
                 settingsLoaded?.join()
                 val selected = state.value.request?.item
-                if (closed || epoch != observationEpoch || selected?.key != request.item.key ||
+                if (closed || state.value.exitRequested || epoch != observationEpoch || selected?.key != request.item.key ||
                     selected.generationModified != request.item.generationModified || selected.size != request.item.size) return@collect
                 when (result) {
                     is Either.Left -> {

@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.test.core.app.ActivityScenario
@@ -39,7 +40,8 @@ class MemoriesFavoritesStoryInstalledTest {
     }
 
     @Test fun thePlayButtonOnTheFavoritesCardOpensTheFavoritesStory() {
-        listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+        (if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+        else listOf(Manifest.permission.READ_EXTERNAL_STORAGE))
             .forEach { instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it) }
         val prefix = "MJFavoriteStory-${System.nanoTime()}"
         val bitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.MAGENTA) }

@@ -329,8 +329,11 @@ class MemoryStoryViewModel internal constructor(
                         apply(machine.window(anchor?.key, result.value))
                     }
                     is Either.Left -> if (!result.value.isTransient()) {
-                        machine.state.item?.key?.let(machine::failed)
-                        reconcile()
+                        val key = machine.state.item?.key
+                        if (key == null) close() else {
+                            machine.failed(key)
+                            reconcile()
+                        }
                     }
                 }
             }

@@ -117,7 +117,7 @@
     <string name="settings_export_create_failed">تعذّر إنشاء التقرير. معرّف التشخيص: %1$s</string>
     <string name="settings_export_validation_failed">لم يعد التقرير متاحًا للمشاركة. معرّف التشخيص: %1$s</string>
     <string name="settings_validating_export">جار التحقق من التقرير</string>
-    <string name="settings_export_handed_off">سُلّم التقرير إلى قائمة المشاركة. لا يستطيع معرض إم جي معرفة ما إذا استلمه أحد.</string>
+    <string name="settings_export_handed_off">سُلّم التقرير إلى قائمة المشاركة. لا يستطيع معرض مدلج معرفة ما إذا استلمه أحد.</string>
     <string name="settings_export_launch_no_handler">قائمة المشاركة غير متاحة. أعد المحاولة، أو ألغِ لحذف التقرير.</string>
     <string name="settings_export_launch_rejected">حظر أندرويد قائمة المشاركة. أعد المحاولة، أو ألغِ لحذف التقرير.</string>
     <string name="settings_done">تم</string>
@@ -134,7 +134,7 @@
     <string name="settings_clear_search">مسح البحث</string>
     <string name="settings_no_results">لم يتم العثور على إعدادات</string>
     <string name="settings_no_results_message">جرّب عبارة بحث مختلفة.</string>
-    <string name="settings_language_summary">اختر اللغة المستخدمة في معرض إم جي.</string>
+    <string name="settings_language_summary">اختر اللغة المستخدمة في معرض مدلج.</string>
     <string name="settings_appearance_summary">السمة ولوحة الألوان والحركات</string>
     <string name="settings_theme_summary">استخدم سمة النظام أو السمة الفاتحة أو الداكنة.</string>
     <string name="settings_palette_summary">اختر لوحة ألوان التطبيق.</string>
@@ -183,7 +183,7 @@
     <string name="settings_about_section_developer">المطوّر</string>
     <string name="settings_about_privacy">الخصوصية</string>
     <string name="settings_about_privacy_summary">كل شيء يبقى على هذا الجهاز</string>
-    <string name="settings_about_privacy_text">يعمل معرض إم جي على هذا الجهاز فقط. ليس لديه إذن الإنترنت، فلا يستطيع إرسال صورك أو فيديوهاتك أو أي شيء آخر إلى أي مكان. لا إعلانات ولا حسابات ولا تتبّع.\n\nالأذونات\n• الصور والفيديوهات: لعرض مكتبتك وتنظيمها.\n• إدارة الوسائط: لنقل العناصر ووضعها في المهملات وحذفها دون أن يسألك أندرويد في كل مرة.\n• موقع الوسائط: لعرض مكان التقاط الصورة ولإزالة الموقع عند المشاركة دون بيانات وصفية.\n• المقاييس الحيوية: لفتح الوسائط المخفية ببصمة الإصبع أو الوجه.\n\nإذا حدث خطأ، يحتفظ التطبيق بسجل أخطاء صغير على هذا الجهاز. لا يحتوي السجل على صور أو أسماء ملفات أو مواقع، ولا يغادر الجهاز إلا إذا شاركته بنفسك من «حل المشكلات».</string>
+    <string name="settings_about_privacy_text">يعمل معرض مدلج على هذا الجهاز فقط. ليس لديه إذن الإنترنت، فلا يستطيع إرسال صورك أو فيديوهاتك أو أي شيء آخر إلى أي مكان. لا إعلانات ولا حسابات ولا تتبّع.\n\nالأذونات\n• الصور والفيديوهات: لعرض مكتبتك وتنظيمها.\n• إدارة الوسائط: لنقل العناصر ووضعها في المهملات وحذفها دون أن يسألك أندرويد في كل مرة.\n• موقع الوسائط: لعرض مكان التقاط الصورة ولإزالة الموقع عند المشاركة دون بيانات وصفية.\n• المقاييس الحيوية: لفتح الوسائط المخفية ببصمة الإصبع أو الوجه.\n\nإذا حدث خطأ، يحتفظ التطبيق بسجل أخطاء صغير على هذا الجهاز. لا يحتوي السجل على صور أو أسماء ملفات أو مواقع، ولا يغادر الجهاز إلا إذا شاركته بنفسك من «حل المشكلات».</string>
     <string name="settings_about_license">الترخيص</string>
     <string name="settings_about_license_name">رخصة جنو العمومية، الإصدار 3.0</string>
     <string name="settings_about_source_code">الشفرة المصدرية</string>
@@ -191,7 +191,7 @@
     <string name="settings_about_website">الموقع الإلكتروني</string>
     <string name="settings_about_email">البريد الإلكتروني</string>
     <string name="settings_about_link_failed">لا يوجد تطبيق على هذا الجهاز يمكنه فتح %1$s</string>
-    <string name="settings_diagnostics_intro">يحتفظ معرض إم جي بسجل أخطاء صغير على هذا الجهاز للمساعدة في حل المشكلات. لا يغادر الجهازَ أي شيء إلا إذا شاركت تقريرًا بنفسك.</string>
+    <string name="settings_diagnostics_intro">يحتفظ معرض مدلج بسجل أخطاء صغير على هذا الجهاز للمساعدة في حل المشكلات. لا يغادر الجهازَ أي شيء إلا إذا شاركت تقريرًا بنفسك.</string>
     <string name="settings_diagnostics_details">التفاصيل التقنية</string>
     <string name="settings_diagnostics_details_show">إظهار</string>
     <string name="settings_diagnostics_details_hide">إخفاء</string>
@@ -205,7 +205,7 @@
     <string name="settings_section_photos">الصور والصور المتحركة</string>
     <string name="settings_section_memories">الذكريات</string>
     <string name="settings_start_page">صفحة البدء</string>
-    <string name="settings_start_page_summary">الصفحة التي يفتح عليها معرض إم جي.</string>
+    <string name="settings_start_page_summary">الصفحة التي يفتح عليها معرض مدلج.</string>
     <string name="settings_start_last_used">آخر صفحة مستخدمة</string>
     <string name="settings_start_timeline">المخطط الزمني</string>
     <string name="settings_start_albums">الألبومات</string>
@@ -286,9 +286,9 @@
     <string name="settings_grid_wide_hint">الوضع الأفقي والأجهزة اللوحية والهواتف المفتوحة</string>
     <string name="settings_grid_value">الضيقة: %1$s · العريضة: %2$s</string>
     <string name="settings_grid_layout">التخطيط</string>
-    <string name="settings_about_gallery_page">موقع معرض إم جي</string>
+    <string name="settings_about_gallery_page">موقع معرض مدلج</string>
     <string name="settings_about_gallery_page_summary">الأخبار، التحديثات والتنزيلات</string>
-    <string name="settings_about_author">من وراء معرض إم جي؟</string>
+    <string name="settings_about_author">من وراء معرض مدلج؟</string>
     <string name="settings_about_author_summary">تعرّف على المطوّر وأعماله</string>
     <string name="settings_whats_new">ما الجديد</string>
     <string name="settings_whats_new_summary">ما الذي تغيّر في هذا الإصدار</string>

@@ -90,7 +90,7 @@ internal val REMOVED_APPEARANCE_LABELS_ENGLISH = listOf(
     "Live effects automatically use the geometrically identical frosted surface when contrast or performance requires it.",
 )
 internal val REMOVED_APPEARANCE_LABELS_ARABIC = listOf(
-    "مثبتة لمعرض إم جي",
+    "مثبتة لمعرض مدلج",
     "اللون المثبت",
     "اختر لونا ثابتا يستخدم في السمتين الفاتحة والداكنة.",
     "سطح التنقل",

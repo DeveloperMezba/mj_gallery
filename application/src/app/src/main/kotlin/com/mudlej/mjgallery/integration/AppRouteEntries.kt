@@ -172,7 +172,7 @@ internal fun appRouteEntries(backStack: List<AppNavKey>, inputs: AppRouteInputs)
                         hiltViewModelFactory = inputs.factory,
                         previewRenderer = inputs.preview,
                         onOpenMemory = stories.openMemory,
-                        onOpenFavorites = {},
+                        onOpenFavorites = { inputs.navigate(FavoritesKey) },
                         onPlayFavorites = stories.playFavorites,
                         onOpenSettings = { inputs.navigate(SettingsKey) },
                         layoutRegions = inputs.rootRegions,

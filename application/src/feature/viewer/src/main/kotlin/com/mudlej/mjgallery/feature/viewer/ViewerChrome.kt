@@ -226,7 +226,7 @@ private fun DestructiveAction(icon: ImageVector, label: String, enabled: Boolean
     }
 }
 
-internal val ISLAND_CLEARANCE = 96.dp
+val ISLAND_CLEARANCE = 96.dp
 private val ISLAND_MARGIN = 16.dp
 private val ISLAND_ACTION_GAP = 4.dp
 private val TITLE_FADE = 28.dp

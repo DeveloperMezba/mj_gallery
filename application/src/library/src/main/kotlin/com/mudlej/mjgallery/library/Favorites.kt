@@ -57,7 +57,7 @@ class RoomFavorites @Inject constructor(
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     override fun observeCount(): Flow<Int> = database.invalidationTracker.createFlow(*FAVORITE_TABLES)
-        .mapLatest { read { rows -> rows?.count() ?: 0 } }
+        .mapLatest { read { rows -> rows?.count() } }
         .mapNotNull { it.shown() }
         .distinctUntilChanged()
 

@@ -23,6 +23,7 @@ import com.mudlej.mjgallery.feature.editor.R as EditorR
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -231,7 +232,8 @@ class ViewerActivity : AppCompatActivity() {
                                     guardHide = { item, hide -> pinGuard.items(listOf(item.key)) { removal ->
                                         hide { removal?.let(pinGuard::removePins) }
                                     } })
-                                MjSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+                                MjSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                                    .padding(bottom = com.mudlej.mjgallery.feature.viewer.ISLAND_CLEARANCE))
                             }
                             com.mudlej.mjgallery.feature.browse.MediaTransferBar(transfers, destination = null)
                         }

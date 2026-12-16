@@ -1,5 +1,12 @@
 package com.mudlej.mjgallery
 
+import com.mudlej.mjgallery.preferences.AppToggle
+import com.mudlej.mjgallery.preferences.DoubleTapZoom
+import com.mudlej.mjgallery.preferences.PreferenceLoadState
+import com.mudlej.mjgallery.preferences.PreferenceStore
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import android.Manifest
 import android.content.ContentValues
 import android.graphics.Bitmap
@@ -133,52 +140,63 @@ class ViewerSwipeCloseInstalledTest {
                 bitmap.recycle()
                 assertEquals(1, resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null))
             }
-            ActivityScenario.launch(MainActivity::class.java).use {
-                val tile = device.wait(Until.findObject(By.descContains("$prefix-1.png")), 10_000)
-                assertNotNull("Seed photo must reach the Timeline", tile)
-                tile!!.click()
-                assertTrue(device.wait(Until.hasObject(By.res("media-viewer")), 5_000))
-                val fitted = awaitZoom(null)
-                assertTrue(fitted.contains("$prefix-1.png"))
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                val store = AtomicReference<PreferenceStore>()
+                scenario.onActivity { store.set(it.preferenceStore) }
+                val original = runBlocking {
+                    (store.get().state.first { it !is PreferenceLoadState.Loading } as PreferenceLoadState.Ready).preferences
+                }
+                runBlocking { store.get().updateDoubleTapZoom(false, DoubleTapZoom.X2) }
+                try {
+                    device.wait(Until.findObject(By.text("Timeline")), 5_000)?.click()
+                    val tile = device.wait(Until.findObject(By.descContains("$prefix-1.png")), 10_000)
+                    assertNotNull("Seed photo must reach the Timeline", tile)
+                    tile!!.click()
+                    assertTrue(device.wait(Until.hasObject(By.res("media-viewer")), 5_000))
+                    val fitted = awaitZoom(null)
+                    assertTrue(fitted.contains("$prefix-1.png"))
 
-                val resting = imageBounds()
-                device.swipe(x, y, x, y + 40, 20)
-                assertTrue("A short slow drag keeps the viewer open", stillOpen())
-                assertEquals("A short slow drag springs back to where the photo was", resting, imageBounds())
+                    val resting = imageBounds()
+                    device.swipe(x, y, x, y + 40, 20)
+                    assertTrue("A short slow drag keeps the viewer open", stillOpen())
+                    assertEquals("A short slow drag springs back to where the photo was", resting, imageBounds())
 
-                device.swipe(device.displayWidth * 3 / 4, y, device.displayWidth / 4, y + device.displayHeight / 20, 12)
-                assertTrue("A mostly sideways swipe pages", stillOpen())
-                val paged = awaitZoom(fitted)
-                assertFalse(paged.contains("$prefix-1.png"))
-                device.swipe(device.displayWidth / 4, y, device.displayWidth * 3 / 4, y, 12)
-                awaitFitted(fitted)
-                val back = fitted
+                    device.swipe(device.displayWidth * 3 / 4, y, device.displayWidth / 4, y + device.displayHeight / 20, 12)
+                    assertTrue("A mostly sideways swipe pages", stillOpen())
+                    val paged = awaitZoom(fitted)
+                    assertFalse(paged.contains("$prefix-1.png"))
+                    device.swipe(device.displayWidth / 4, y, device.displayWidth * 3 / 4, y, 12)
+                    awaitFitted(fitted)
+                    val back = fitted
 
-                doubleTap()
-                val zoomed = awaitZoom(back)
-                assertNotEquals(back, zoomed)
-                SystemClock.sleep(500)
-                val fitHeight = minOf(device.displayWidth * 2160 / 1440, device.displayHeight)
-                val probeY = (device.displayHeight / 2 + fitHeight) / 2
-                assertEquals("The zoomed photo shows its lower half below the middle", ORANGE, pixel(x, probeY))
-                device.swipe(x, y, x, y + device.displayHeight / 3, 30)
-                assertTrue("A zoomed photo pans instead of closing", stillOpen())
-                assertEquals("Dragging a zoomed photo down pans it to its upper half", BLUE, pixel(x, probeY))
-                resetZoom()
-                awaitFitted(back)
+                    doubleTap()
+                    val zoomed = awaitZoom(back)
+                    assertNotEquals(back, zoomed)
+                    SystemClock.sleep(500)
+                    val fitHeight = minOf(device.displayWidth * 2160 / 1440, device.displayHeight)
+                    val probeY = (device.displayHeight / 2 + fitHeight) / 2
+                    assertEquals("The zoomed photo shows its lower half below the middle", ORANGE, pixel(x, probeY))
+                    device.swipe(x, y, x, y + device.displayHeight / 3, 30)
+                    assertTrue("A zoomed photo pans instead of closing", stillOpen())
+                    assertEquals("Dragging a zoomed photo down pans it to its upper half", BLUE, pixel(x, probeY))
+                    resetZoom()
+                    awaitFitted(back)
 
-                device.findObject(By.descContains("$prefix-1.png")).pinchOpen(0.4f)
-                assertTrue("A pinch zooms instead of closing", stillOpen())
-                assertNotEquals(back, zoom())
-                resetZoom()
-                awaitFitted(back)
+                    device.findObject(By.descContains("$prefix-1.png")).pinchOpen(0.4f)
+                    assertTrue("A pinch zooms instead of closing", stillOpen())
+                    assertNotEquals(back, zoom())
+                    resetZoom()
+                    awaitFitted(back)
 
-                val closeDrag = (160 * context.resources.displayMetrics.density).toInt()
-                val closeStart = ((device.displayHeight - closeDrag) / 2).coerceAtLeast(1)
-                device.swipe(x, closeStart, x, closeStart + closeDrag, 30)
-                assertTrue("A 160 dp drag down closes the viewer", device.wait(Until.gone(By.res("media-viewer")), 3_000))
-                assertNotNull("Closing returns to the photo in the grid",
-                    device.wait(Until.findObject(By.descContains("$prefix-1.png")), 5_000))
+                    val closeDrag = (160 * context.resources.displayMetrics.density).toInt()
+                    val closeStart = ((device.displayHeight - closeDrag) / 2).coerceAtLeast(1)
+                    device.swipe(x, closeStart, x, closeStart + closeDrag, 30)
+                    assertTrue("A 160 dp drag down closes the viewer", device.wait(Until.gone(By.res("media-viewer")), 3_000))
+                    assertNotNull("Closing returns to the photo in the grid",
+                        device.wait(Until.findObject(By.descContains("$prefix-1.png")), 5_000))
+                } finally {
+                    runBlocking { store.get().updateDoubleTapZoom(original.isOn(AppToggle.DOUBLE_TAP_STEPS), original.doubleTapZoom) }
+                }
             }
         } finally {
             device.pressBack()

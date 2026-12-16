@@ -24,6 +24,7 @@ import com.mudlej.mjgallery.preferences.AppToggle
 import com.mudlej.mjgallery.preferences.AppChoice
 import com.mudlej.mjgallery.preferences.AppTheme
 import com.mudlej.mjgallery.preferences.CollectionLayout
+import com.mudlej.mjgallery.preferences.DoubleTapZoom
 import com.mudlej.mjgallery.preferences.MediaGridDensity
 import com.mudlej.mjgallery.preferences.MediaGridSurface
 import com.mudlej.mjgallery.preferences.PreferenceLoadState
@@ -105,6 +106,19 @@ class SettingsWorkflowViewModelTest {
         runCurrent()
 
         assertEquals(listOf("confirm-trash:false", "confirm-trash:true"), store.calls)
+    }
+
+    @Test
+    fun `the double-tap dialog saves its style and zoom level together`() = runTest(main.dispatcher.scheduler) {
+        val store = FakePreferenceStore()
+        val model = SettingsPageViewModel(store, FakeLocaleAdapter())
+        runCurrent()
+
+        model.setDoubleTap(true, DoubleTapZoom.X2)
+        runCurrent()
+
+        assertEquals(listOf("toggle:DOUBLE_TAP_STEPS:true", "choice:DOUBLE_TAP_ZOOM:X2"), store.calls)
+        assertFalse(model.state.value.updating)
     }
 
     @Test

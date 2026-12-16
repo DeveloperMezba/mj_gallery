@@ -38,8 +38,8 @@ android {
         applicationId = "com.mudlej.mjgallery"
         minSdk = 30
         targetSdk = 36
-        versionCode = 40
-        versionName = "1.1.1"
+        versionCode = 50
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         if (!abiApks) {

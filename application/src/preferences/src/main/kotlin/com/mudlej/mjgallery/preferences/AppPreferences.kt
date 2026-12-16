@@ -118,6 +118,7 @@ enum class AppToggle(val key: String, val default: Boolean) {
     VIEWER_SYSTEM_BARS("viewer_system_bars", false),
     VIDEO_KEEP_SCREEN_ON("video_keep_screen_on", true),
     ANIMATED_AUTOPLAY("animated_autoplay", true),
+    DOUBLE_TAP_STEPS("double_tap_steps", true),
     ROOT_SWIPE("root_swipe", true),
     MEDIA_BADGES("media_badges", true),
     LAST_VIEWED_LABEL("last_viewed_label", true),
@@ -132,7 +133,7 @@ enum class VideoStart { TAP, AUTOPLAY_MUTED, AUTOPLAY_SOUND }
 enum class VideoResume { UNTIL_EXIT, RESTART, REMEMBER }
 
 @Serializable
-enum class DoubleTapZoom(val scale: Float) { X2(2f), X3(3f), X4(4f) }
+enum class DoubleTapZoom(val scale: Float) { FILL(0f), X2(2f), X3(3f), X4(4f) }
 
 @Serializable
 enum class SeekStep(val seconds: Int) { S5(5), S10(10), S15(15) }
@@ -304,6 +305,11 @@ interface PreferenceStore {
     suspend fun updateToggle(toggle: AppToggle, enabled: Boolean): Either<PreferenceUpdateFailure, Unit>
 
     suspend fun updateChoice(choice: AppChoice, value: Enum<*>): Either<PreferenceUpdateFailure, Unit>
+
+    suspend fun updateDoubleTapZoom(steps: Boolean, zoom: DoubleTapZoom): Either<PreferenceUpdateFailure, Unit> =
+        updateToggle(AppToggle.DOUBLE_TAP_STEPS, steps).let {
+            if (it is Either.Left) it else updateChoice(AppChoice.DOUBLE_TAP_ZOOM, zoom)
+        }
 
     suspend fun recordHideTipShown(): Either<PreferenceUpdateFailure, Unit>
 

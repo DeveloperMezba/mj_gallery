@@ -14,6 +14,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -68,7 +72,6 @@ import javax.inject.Singleton
 import java.util.UUID
 import androidx.annotation.MainThread
 import me.saket.telephoto.zoomable.ZoomSpec
-import me.saket.telephoto.zoomable.DoubleClickToZoomListener
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
@@ -192,7 +195,7 @@ internal class ViewerImages @Inject constructor(
 
     @Composable
     override fun Still(frame: ViewerFrame, modifier: Modifier, onClickLabel: String,
-        description: String, doubleTapZoom: Float, onFitted: (Boolean) -> Unit, onClick: () -> Unit) {
+        description: String, doubleTapZoom: Float, doubleTapSteps: Boolean, onFitted: (Boolean) -> Unit, onClick: () -> Unit) {
         if (!authorized(frame as CoilViewerFrame)) return
         val zoom = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = MAXIMUM_ZOOM))
         val currentOnFitted by rememberUpdatedState(onFitted)
@@ -238,7 +241,8 @@ internal class ViewerImages @Inject constructor(
                 if (!secondTap) currentOnClick()
             }
         }
-        Box(modifier.then(imageSemantics).then(earlyTap)) {
+        var viewport by remember { mutableStateOf(IntSize.Zero) }
+        Box(modifier.then(imageSemantics).then(earlyTap).onSizeChanged { viewport = it }) {
             CompositionLocalProvider(LocalHapticFeedback provides NoViewerZoomHaptics) {
                 ZoomableAsyncImage(
                     model = frame.request,
@@ -248,10 +252,7 @@ internal class ViewerImages @Inject constructor(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                     onClick = { onClick() },
-                    onDoubleClick = DoubleClickToZoomListener { state, centroid ->
-                        DoubleClickToZoomListener.cycle(maxZoomFactor = doubleTapTarget(doubleTapZoom))
-                            .onDoubleClick(state, centroid)
-                    },
+                    onDoubleClick = steppedDoubleTapZoom({ doubleTapZoom }, { doubleTapSteps }) { viewport },
                 )
             }
             if ((zoom.zoomFraction ?: 0f) <= 0.001f || !imageState.isImageDisplayed) {

@@ -10,6 +10,7 @@ import com.mudlej.mjgallery.preferences.AppPalette
 import com.mudlej.mjgallery.preferences.AppTheme
 import com.mudlej.mjgallery.preferences.AppToggle
 import com.mudlej.mjgallery.preferences.CollectionLayout
+import com.mudlej.mjgallery.preferences.DoubleTapZoom
 import com.mudlej.mjgallery.preferences.MediaGridDensity
 import com.mudlej.mjgallery.preferences.MediaGridSurface
 import com.mudlej.mjgallery.preferences.TimelineGridColumnChoice
@@ -81,6 +82,7 @@ data class SettingsPageCallbacks(
     val onSelectAlbumsLayout: (CollectionLayout) -> Unit = {},
     val onSetToggle: (AppToggle, Boolean) -> Unit = { _, _ -> },
     val onSelectChoice: (AppChoice, Enum<*>) -> Unit = { _, _ -> },
+    val onSetDoubleTap: (Boolean, DoubleTapZoom) -> Unit = { _, _ -> },
     val onRetry: () -> Unit = {},
 )
 @Immutable

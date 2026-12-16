@@ -43,10 +43,13 @@ import com.mudlej.mjgallery.design.MjLoadingState
 import com.mudlej.mjgallery.design.MjSpacing
 import com.mudlej.mjgallery.design.mjGroupPosition
 import com.mudlej.mjgallery.domain.navigation.SettingTarget
+import com.mudlej.mjgallery.preferences.AppChoice
 import com.mudlej.mjgallery.preferences.AppLocale
 import com.mudlej.mjgallery.preferences.AppPalette
 import com.mudlej.mjgallery.preferences.AppTheme
+import com.mudlej.mjgallery.preferences.AppToggle
 import com.mudlej.mjgallery.preferences.CollectionLayout
+import com.mudlej.mjgallery.preferences.DoubleTapZoom
 import com.mudlej.mjgallery.preferences.MediaGridDensity
 import com.mudlej.mjgallery.preferences.MediaGridSurface
 import com.mudlej.mjgallery.preferences.TimelineGridColumnChoice
@@ -315,7 +318,6 @@ private fun SettingItem(
         SettingTarget.VIDEO_START,
         SettingTarget.VIDEO_RESUME,
         SettingTarget.SEEK_STEP,
-        SettingTarget.DOUBLE_TAP_ZOOM,
         SettingTarget.MEMORY_PHOTO_TIME,
         SettingTarget.PINNED_MARKER,
         -> {
@@ -332,6 +334,15 @@ private fun SettingItem(
                 modifier = targetModifier,
             )
         }
+        SettingTarget.DOUBLE_TAP_ZOOM -> DoubleTapZoomSection(
+            title = stringResource(item.titleResource),
+            steps = state.toggles[AppToggle.DOUBLE_TAP_STEPS] ?: AppToggle.DOUBLE_TAP_STEPS.default,
+            zoom = (state.choices[AppChoice.DOUBLE_TAP_ZOOM] ?: AppChoice.DOUBLE_TAP_ZOOM.default) as DoubleTapZoom,
+            enabled = enabled,
+            onChange = callbacks.onSetDoubleTap,
+            position = position,
+            modifier = targetModifier,
+        )
         SettingTarget.ALBUMS_LAYOUT -> DialogChoiceSection(
             title = stringResource(item.titleResource),
             choices = CollectionLayout.entries,

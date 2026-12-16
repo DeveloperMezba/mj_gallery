@@ -170,7 +170,7 @@ class ViewerPlaybackSettingsTest {
         override val state = MutableStateFlow(ViewerGifState())
         val calls = mutableListOf<String>()
         override fun setAutoplay(enabled: Boolean) { calls += "autoplay=$enabled" }
-        override fun setDoubleTapZoom(scale: Float) { calls += "zoom=$scale" }
+        override fun setDoubleTapZoom(scale: Float, steps: Boolean) { calls += "zoom=$scale" }
         override fun select(source: MediaTile?) { calls += "select" }
         override fun setForeground(active: Boolean) = Unit
         override fun pause() = Unit

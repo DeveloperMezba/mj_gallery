@@ -377,6 +377,12 @@ internal class DataStorePreferenceStore(
         return update { it[stringPreferencesKey(choice.key)] = value.name }
     }
 
+    override suspend fun updateDoubleTapZoom(steps: Boolean, zoom: DoubleTapZoom): Either<PreferenceUpdateFailure, Unit> =
+        update {
+            it[booleanPreferencesKey(AppToggle.DOUBLE_TAP_STEPS.key)] = steps
+            it[stringPreferencesKey(AppChoice.DOUBLE_TAP_ZOOM.key)] = zoom.name
+        }
+
     override suspend fun recordHideTipShown(): Either<PreferenceUpdateFailure, Unit> = update {
         it[Keys.hideTipShown] = (it[Keys.hideTipShown] ?: 0).coerceAtLeast(0).let { shown ->
             if (shown == Int.MAX_VALUE) shown else shown + 1

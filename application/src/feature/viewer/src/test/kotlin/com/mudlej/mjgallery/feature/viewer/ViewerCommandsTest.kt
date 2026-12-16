@@ -13,6 +13,7 @@ import com.mudlej.mjgallery.feature.viewer.ViewerCommand.RESTORE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.SHARE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.TRASH
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.UNHIDE
+import com.mudlej.mjgallery.feature.viewer.ViewerCommand.WALLPAPER
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -28,6 +29,17 @@ class ViewerCommandsTest {
         }
         assertEquals(ViewerCommands(listOf(SHARE, TRASH), listOf(HIDE)),
             viewerCommands(MediaCollectionMembership.Timeline, details = false, transfers = false, playing = false))
+    }
+
+    @Test fun `a gallery photo can be set as wallpaper from the menu, but not from Hidden, Trash or Locked`() {
+        listOf(MediaCollectionMembership.Timeline, MediaCollectionMembership.Album(album)).forEach { membership ->
+            assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(WALLPAPER, COPY, MOVE, HIDE)),
+                viewerCommands(membership, details = true, transfers = true, playing = false, wallpaper = true))
+        }
+        listOf(MediaCollectionMembership.Hidden(), MediaCollectionMembership.Trash(), MediaCollectionMembership.Locked).forEach { membership ->
+            val commands = viewerCommands(membership, details = true, transfers = true, playing = false, wallpaper = true)
+            assertEquals(false, WALLPAPER in commands.island + commands.menu)
+        }
     }
 
     @Test fun `a gallery item can be locked from the menu, and a locked item offers no action at all`() {

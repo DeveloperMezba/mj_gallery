@@ -17,7 +17,7 @@ internal fun TimelineScreenState.Content.matches(library: LibraryState): Boolean
     libraryItemCount == library.itemCount && visibility == library.visibility && !contentOutdated
 
 internal fun LibraryState.toScreenState(): TimelineScreenState = when (this) {
-    LibraryState.Bootstrapping -> TimelineScreenState.Bootstrapping
+    LibraryState.Bootstrapping -> TimelineScreenState.Loading
     is LibraryState.Denied -> TimelineScreenState.PermissionRequired(scope)
     is LibraryState.Ready -> if (itemCount == 0) emptyTimelineState() else TimelineScreenState.Bootstrapping
     is LibraryState.Unavailable -> TimelineScreenState.Unavailable

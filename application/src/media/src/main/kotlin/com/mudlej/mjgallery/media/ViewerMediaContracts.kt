@@ -27,6 +27,7 @@ interface StillZoomRenderer {
         onClickLabel: String,
         description: String = frame.source.displayName,
         doubleTapZoom: Float = DOUBLE_TAP_ZOOM,
+        doubleTapSteps: Boolean = true,
         onFitted: (Boolean) -> Unit = {},
         onClick: () -> Unit,
     )
@@ -72,7 +73,7 @@ interface AnimatedMediaEngine {
         if (playing != state.value.playing) togglePlayback()
     }
     fun setAutoplay(enabled: Boolean) = Unit
-    fun setDoubleTapZoom(scale: Float) = Unit
+    fun setDoubleTapZoom(scale: Float, steps: Boolean = true) = Unit
     fun close(): Job
     fun trimMemory()
 

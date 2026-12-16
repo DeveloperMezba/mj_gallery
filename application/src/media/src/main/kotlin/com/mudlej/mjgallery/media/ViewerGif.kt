@@ -10,8 +10,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -26,6 +30,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaTile
@@ -47,8 +52,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import me.saket.telephoto.zoomable.DoubleClickToZoomListener
 import me.saket.telephoto.zoomable.ZoomSpec
+import me.saket.telephoto.zoomable.ZoomableContentLocation
 import me.saket.telephoto.zoomable.rememberZoomableState
 import me.saket.telephoto.zoomable.zoomable
 
@@ -116,6 +121,7 @@ internal class ViewerGif(
     private var foreground = false
     private val intent = AnimationPlayIntent()
     private var doubleTapZoom = DOUBLE_TAP_ZOOM
+    private var doubleTapSteps = true
     private var completedPlays = 0L
     private var closed = false
 
@@ -135,7 +141,10 @@ internal class ViewerGif(
 
     override fun setAutoplay(enabled: Boolean) { intent.autoplay = enabled }
 
-    override fun setDoubleTapZoom(scale: Float) { doubleTapZoom = scale }
+    override fun setDoubleTapZoom(scale: Float, steps: Boolean) {
+        doubleTapZoom = scale
+        doubleTapSteps = steps
+    }
 
     override fun setViewport(width: Int, height: Int) {
         if (closed || width <= 0 || height <= 0 || selected == null) return
@@ -299,6 +308,13 @@ internal class ViewerGif(
             setViewport(width, height)
         }
         val zoom = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = MAXIMUM_ZOOM), autoApplyTransformations = false)
+        var box by remember { mutableStateOf(IntSize.Zero) }
+        LaunchedEffect(zoom, source.width, source.height) {
+            if (source.width > 0 && source.height > 0) {
+                zoom.setContentLocation(ZoomableContentLocation.scaledToFitAndCenterAligned(
+                    androidx.compose.ui.geometry.Size(source.width.toFloat(), source.height.toFloat())))
+            }
+        }
         val scope = rememberCoroutineScope()
         val zoomIn = stringResource(R.string.media_zoom_in)
         val zoomOut = stringResource(R.string.media_zoom_out)
@@ -333,13 +349,10 @@ internal class ViewerGif(
                         this@ViewerGif.draw(this)
                     }
                 }
-                Box(Modifier.fillMaxSize().zoomable(
+                Box(Modifier.fillMaxSize().onSizeChanged { box = it }.zoomable(
                     state = zoom,
                     onClick = { onClick() },
-                    onDoubleClick = DoubleClickToZoomListener { state, centroid ->
-                        DoubleClickToZoomListener.cycle(maxZoomFactor = doubleTapTarget(doubleTapZoom))
-                            .onDoubleClick(state, centroid)
-                    },
+                    onDoubleClick = steppedDoubleTapZoom({ doubleTapZoom }, { doubleTapSteps }) { box },
                 ))
             }
         }

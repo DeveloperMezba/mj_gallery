@@ -129,6 +129,7 @@ internal class AndroidTransferStorage @Inject constructor(
     override suspend fun publish(item: TransferItemEntity, folder: FolderId) = call {
         val checked = checkOutput(item, folder)
         if (checked is Either.Left) return@call checked
+        val favorite = movedFavorite(item)
         val published = gates.withVolume(folder.volumeName) {
             val uri = Uri.parse(item.outputUri!!)
             val before = stable(key(uri, folder.volumeName, item.kind), item.outputVersion!!).getOrNull()
@@ -140,6 +141,7 @@ internal class AndroidTransferStorage @Inject constructor(
                         placement.directory(folder)))
                     put(MediaStore.MediaColumns.IS_PENDING, 0)
                     item.captureTime?.let { put(MediaStore.MediaColumns.DATE_TAKEN, it) }
+                    if (favorite) put(MediaStore.MediaColumns.IS_FAVORITE, 1)
                 }, null, null)
             }
             val row = stable(key(uri, folder.volumeName, item.kind), item.outputVersion!!).getOrNull()
@@ -301,6 +303,10 @@ internal class AndroidTransferStorage @Inject constructor(
 
     private fun modifiedSeconds(uri: Uri): Long? = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DATE_MODIFIED), null, null, null)
         ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+
+    private suspend fun movedFavorite(item: TransferItemEntity): Boolean =
+        database.transferDao().operation()?.takeIf { it.id == item.operationId }?.kind == TransferKind.MOVE.name &&
+            media.queryExact(item.key()).getOrNull()?.isFavorite == true
 
     private suspend fun fence(volume: String) = exact.fence(volume)
     private fun fullAccess(kind: MediaKind): Boolean = permissions.currentScope().let {

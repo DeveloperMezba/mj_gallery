@@ -122,6 +122,7 @@ internal fun StagedMedia.toMediaItem(epoch: Long) = MediaItemEntity(
     size = size,
     accessEpoch = epoch,
     dateTakenMillis = dateTakenMillis,
+    isFavorite = isFavorite,
 )
 
 private fun StagedMedia.toStaging(runId: String, epoch: Long) = ReconcileStagingEntity(
@@ -146,6 +147,7 @@ private fun StagedMedia.toStaging(runId: String, epoch: Long) = ReconcileStaging
     candidateAccessEpoch = epoch,
     dateTakenMillis = dateTakenMillis,
     fileDated = fileDated,
+    isFavorite = isFavorite,
 )
 
 internal fun StagedMedia.toTrashItem(epoch: Long, knownTrashedAtMillis: Long? = null) =

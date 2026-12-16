@@ -72,6 +72,11 @@ class AndroidTransferStorageTest {
         })).also(uris::add)
         write(source, bytes)
         resolver.update(source, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        snapshotSource()
+    }
+
+    private suspend fun snapshotSource() {
+        val media = AndroidMediaStoreGateway(context, Dispatchers.IO, fixture.database.captureDateDao())
         LibraryCoordinator(fixture.permission, fixture.volumes, media, FakeInvalidations(), fixture.database.libraryDao(),
             fixture.gates).refreshForTest()
         val key = key(target.volumeName, MediaKind.IMAGE, ContentUris.parseId(source))
@@ -186,6 +191,30 @@ class AndroidTransferStorageTest {
         assertArrayEquals(bytes, resolver.openInputStream(Uri.parse(output.uri))!!.use { it.readBytes() })
         return verified.copy(phase = "COPIED", outputName = published.displayName, outputGeneration = published.generationModified)
     }
+
+    @Test fun aFavoriteCopiedForAMoveStaysAFavorite() = runBlocking {
+        val output = copiedFavorite(TransferKind.MOVE)
+        assertEquals(1, favorite(output))
+        assertTrue(fixture.database.favoritesDao().favorite(target.volumeName, MediaKind.IMAGE, ContentUris.parseId(output))!!)
+    }
+
+    @Test fun aFavoriteCopiedAsACopyIsNotAFavorite() = runBlocking {
+        val output = copiedFavorite(TransferKind.COPY)
+        assertEquals(0, favorite(output))
+        assertFalse(fixture.database.favoritesDao().favorite(target.volumeName, MediaKind.IMAGE, ContentUris.parseId(output))!!)
+    }
+
+    private suspend fun copiedFavorite(kind: TransferKind): Uri {
+        assertEquals(1, resolver.update(source, ContentValues().apply { put(MediaStore.MediaColumns.IS_FAVORITE, 1) }, null, null))
+        snapshotSource()
+        assertTrue(fixture.database.favoritesDao().favorite(item.sourceVolume, MediaKind.IMAGE, item.sourceId)!!)
+        fixture.database.transferDao().put(TransferOperationEntity(id = token, kind = kind.name, phase = TransferPhase.RUNNING.name,
+            destinationVolume = target.volumeName, destinationPath = target.relativePath, openPicker = false))
+        return Uri.parse(copied().outputUri!!)
+    }
+
+    private fun favorite(uri: Uri): Int = resolver.query(uri, arrayOf(MediaStore.MediaColumns.IS_FAVORITE), null, null, null)!!
+        .use { assertTrue(it.moveToFirst()); it.getInt(0) }
 
     @Test fun sameVolumeMoveKeepsTimelineAndFolderPins() = runBlocking {
         pinSource()

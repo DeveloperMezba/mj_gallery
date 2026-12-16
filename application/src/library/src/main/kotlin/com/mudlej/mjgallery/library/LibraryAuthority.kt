@@ -123,6 +123,7 @@ data class StagedMedia(
     val generationAdded: Long? = null,
     val dateTakenMillis: Long? = null,
     val fileDated: Boolean = false,
+    val isFavorite: Boolean = false,
 )
 
 interface SnapshotRunSink {
@@ -161,6 +162,9 @@ interface MediaStoreGateway {
     ): Either<MediaStoreFailure, VolumeFence>
 
     suspend fun currentFence(volumeNames: Set<String>): Either<MediaStoreFailure, SnapshotFence>
+
+    suspend fun favoriteIds(volumeName: String, scope: MediaAccessScope): Either<MediaStoreFailure, Map<MediaKind, List<Long>>> =
+        Either.Right(emptyMap())
 }
 
 internal fun MediaAccessScope.allows(kind: MediaKind): Boolean = when (kind) {

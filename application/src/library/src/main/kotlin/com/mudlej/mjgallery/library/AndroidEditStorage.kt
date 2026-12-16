@@ -132,11 +132,13 @@ internal class AndroidEditStorage @Inject constructor(
             if (before.isPending) {
                 if (!owned(uri, row, pending = true)) return@withVolume Either.Left(EditCommitFailure.VERIFY_FAILED)
                 carryHidden(row, before.dateAdded)
+                val favorite = convertedFavorite(row)
                 resolver.update(uri, ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueTransferName(resolver, folder, row.copyName(), row.outputId,
                         placement.directory(folder)))
                     put(MediaStore.MediaColumns.IS_PENDING, 0)
                     if (row.policy == EditMetadataPolicy.KEEP) row.sourceDateTaken?.let { put(MediaStore.MediaColumns.DATE_TAKEN, it) }
+                    if (favorite) put(MediaStore.MediaColumns.IS_FAVORITE, 1)
                 }, null, null)
             }
             val after = exact.stable(key, version).getOrNull() ?: return@withVolume Either.Left(EditCommitFailure.VERIFY_FAILED)
@@ -341,6 +343,9 @@ internal class AndroidEditStorage @Inject constructor(
         dates { upsert(listOf(source.copy(volumeName = volume, mediaStoreId = ContentUris.parseId(output),
             dateModifiedSeconds = modified, size = row.stagedBytes))) }
     }
+
+    private suspend fun convertedFavorite(row: EditCommitEntity): Boolean =
+        row.mode == EditCommitMode.CONVERT.name && stableSource(row)?.isFavorite == true
 
     private suspend fun carryHidden(row: EditCommitEntity, dateAdded: Long) {
         if (row.mode != EditCommitMode.CONVERT.name) return

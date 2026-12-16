@@ -4,7 +4,10 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 internal val COLLECTION_PROJECTION_CALLBACK = object : RoomDatabase.Callback() {
-    override fun onCreate(db: SupportSQLiteDatabase) = installCollectionProjectionSchema(db)
+    override fun onCreate(db: SupportSQLiteDatabase) {
+        installCollectionProjectionSchema(db)
+        installPartialFavoriteIndex(db)
+    }
     override fun onOpen(db: SupportSQLiteDatabase) = installCollectionProjectionSchema(db)
 }
 
@@ -117,7 +120,7 @@ private fun mediaDeleteTrigger() = """
 
 private fun mediaUpdateTrigger() = """
     CREATE TRIGGER IF NOT EXISTS `media_item_collection_update`
-    AFTER UPDATE ON `media_item`
+    AFTER UPDATE OF $COLLECTION_COLUMNS ON `media_item`
     WHEN (SELECT triggersEnabled FROM collection_projection_control WHERE singletonId = 1) = 1
     BEGIN
         ${albumRemove("OLD")}
@@ -126,6 +129,10 @@ private fun mediaUpdateTrigger() = """
         ${folderInsert("NEW")}
     END
 """.trimIndent()
+
+internal const val COLLECTION_COLUMNS = "volumeName, kind, mediaStoreId, relativePath, displayName, mimeType, width, " +
+    "height, durationMillis, timelineInstant, dateAdded, generationModified, size, accessEpoch, timelineSortInstant, " +
+    "dateAddedSortValue, mediaStoreIdSortValue, nameSortKey, dateTakenMillis, displayNameSearch"
 
 private fun albumInsert(row: String) = """
     INSERT INTO `album_aggregate` (

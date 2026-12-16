@@ -169,13 +169,14 @@ abstract class LibraryProjectionDao : TrashProjectionDao() {
         INSERT INTO media_item (
             volumeName, kind, mediaStoreId, relativePath, displayName, mimeType, width, height,
             durationMillis, timelineInstant, dateAdded, generationModified, size, accessEpoch,
-            timelineSortInstant, dateAddedSortValue, mediaStoreIdSortValue, nameSortKey, dateTakenMillis, displayNameSearch
+            timelineSortInstant, dateAddedSortValue, mediaStoreIdSortValue, nameSortKey, dateTakenMillis, displayNameSearch,
+            isFavorite
         )
         SELECT volumeName, kind, mediaStoreId, relativePath, displayName, mimeType, width, height,
             durationMillis, timelineInstant, dateAdded, generationModified, size, candidateAccessEpoch,
             9223372036854775807 - timelineInstant,
             9223372036854775807 - dateAdded,
-            9223372036854775807 - mediaStoreId, nameSortKey, dateTakenMillis, displayNameSearch
+            9223372036854775807 - mediaStoreId, nameSortKey, dateTakenMillis, displayNameSearch, isFavorite
         FROM reconcile_staging
         WHERE runId = :runId AND isPending = 0 AND isTrashed = 0
         """,
@@ -431,6 +432,7 @@ abstract class LibraryProjectionDao : TrashProjectionDao() {
         remounting: Boolean = false,
         volumeFence: VolumeCheckpointEntity,
         activeIds: Map<MediaKind, Set<Long>>,
+        favoriteIds: Map<MediaKind, List<Long>>? = null,
     ): Boolean {
         val access = accessState()
         val checkpoint = checkpoint(volumeFence.volumeName)
@@ -482,10 +484,12 @@ abstract class LibraryProjectionDao : TrashProjectionDao() {
             }
         }
         if (stagedRowsChanged) copyVolumeRun(runId, volumeFence.volumeName)
+        favoriteIds?.let { backfillFavorites(volumeFence.volumeName, it, expectedEpoch, volumeFence.durableGeneration) }
         routeTrashRun(runId, volumeFence.volumeName, false)
         pruneExactTombstones(volumeFence.volumeName, volumeFence.durableGeneration)
         publishMissingFolderSortKeys()
-        if (checkpoint != volumeFence) insertVolumeCheckpoints(listOf(volumeFence))
+        val nextFence = volumeFence.copy(favoritesPending = checkpoint.favoritesPending && favoriteIds == null)
+        if (checkpoint != nextFence) insertVolumeCheckpoints(listOf(nextFence))
         discardRun(runId)
         if (
             rowsChanged ||

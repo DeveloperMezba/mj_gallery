@@ -315,6 +315,24 @@ class EditCommitDeviceTest {
         assertEquals(setOf(tile.key), pins.pinnedIn(directory, listOf(tile.key, converted)))
     }
 
+    @Test fun aConversionOfAFavoriteIsAFavoriteAndACopyIsNot() = runBlocking {
+        for (mode in listOf(EditCommitMode.CONVERT, EditCommitMode.SAVE_COPY)) {
+            val heic = mode == EditCommitMode.CONVERT
+            val uri = insert("mj-edit-fav-$mode-$token.${if (heic) "heic" else "jpg"}", if (heic) "image/heic" else "image/jpeg",
+                jpeg(0xff336699.toInt(), 64), MediaKind.IMAGE)
+            assertEquals(1, resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_FAVORITE, 1) }, null, null))
+            val tile = source(uri, MediaKind.IMAGE)
+            val done = run(coordinator(), request(tile, mode, jpeg(0xff996633.toInt(), 48)))
+            assertEquals(done.failure?.name, EditCommitPhase.DONE, done.phase)
+            val output = checkNotNull(done.result).also { owned += it.shareUri() }
+            val expected = mode == EditCommitMode.CONVERT
+            val stored = resolver.query(output.shareUri(), arrayOf(MediaStore.MediaColumns.IS_FAVORITE), null, null, null)!!
+                .use { assertTrue(it.moveToFirst()); it.getInt(0) == 1 }
+            assertEquals("$mode", expected, stored)
+            assertEquals("$mode", expected, fixture.database.favoritesDao().favorite(output.volumeName, output.kind, output.mediaStoreId))
+        }
+    }
+
     @Test fun saveCopyDoesNotCarryPins() = runBlocking {
         val original = jpeg(0xff336699.toInt(), 64)
         val tile = source(insert("mj-edit-pinned-$token.jpg", "image/jpeg", original, MediaKind.IMAGE), MediaKind.IMAGE)

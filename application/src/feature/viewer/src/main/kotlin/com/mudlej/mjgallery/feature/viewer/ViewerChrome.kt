@@ -59,7 +59,11 @@ import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
 import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.domain.media.offersFavorite
 
-internal enum class ViewerCommand { SHARE, EDIT, DETAILS, TRASH, RESTORE, DELETE_FOREVER, UNHIDE, COPY, MOVE, HIDE, LOCK, PIN, UNPIN, WALLPAPER, FAVORITE, UNFAVORITE }
+internal enum class ViewerCommand {
+    SHARE, RESTORE, EDIT, DETAILS, FAVORITE, UNFAVORITE, PIN, UNPIN, WALLPAPER, COPY, MOVE, HIDE, LOCK, UNHIDE, TRASH, DELETE_FOREVER
+}
+
+private val ROW_LEADS = setOf(ViewerCommand.SHARE, ViewerCommand.RESTORE, ViewerCommand.EDIT, ViewerCommand.DETAILS)
 
 internal enum class ViewerPinPlace { TIMELINE, ALBUM, FOLDER }
 
@@ -97,7 +101,7 @@ internal fun viewerCommands(
             ViewerCommand.HIDE, ViewerCommand.LOCK.takeIf { lock })
     }
     val place = pinned?.let { membership.pinPlace() }
-    return if (playing) ViewerCommands(emptyList(), primary + secondary, place) else ViewerCommands(primary, secondary, place)
+    return if (playing) ViewerCommands(emptyList(), (primary + secondary).sorted(), place) else ViewerCommands(primary, secondary, place)
 }
 
 private fun MediaCollectionMembership.pinPlace(): ViewerPinPlace = when (this) {
@@ -119,14 +123,7 @@ internal fun BoxScope.ViewerChrome(
 ) {
     val items = commands.menu.associateWith { command -> MjOverflowItem(command.label(commands.pinPlace), actionable,
         command.icon(), command == ViewerCommand.DELETE_FOREVER || command == ViewerCommand.TRASH) { onCommand(command) } }
-    val move = items[ViewerCommand.MOVE]
-    val menu = commands.menu.mapNotNull { command ->
-        when {
-            command == ViewerCommand.COPY && move != null -> items.getValue(command).copy(pairedWith = move)
-            command == ViewerCommand.MOVE && ViewerCommand.COPY in items -> null
-            else -> items.getValue(command)
-        }
-    }
+    val menu = menuRows(commands.menu).map { row -> items.getValue(row.first()).copy(alongside = row.drop(1).map(items::getValue)) }
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).testTag("viewer-title")
             .titleScrim(TITLE_FADE)
@@ -159,6 +156,16 @@ internal fun BoxScope.ViewerChrome(
                 Modifier.padding(horizontal = ISLAND_ACTION_GAP), enabled = actionable)
         }
     }
+}
+
+internal fun menuRows(menu: List<ViewerCommand>): List<List<ViewerCommand>> {
+    val rows = mutableListOf<List<ViewerCommand>>()
+    menu.filter { it in ROW_LEADS }.takeIf { it.isNotEmpty() }?.let(rows::add)
+    menu.filterNot { it in ROW_LEADS }.forEach { command ->
+        if (command == ViewerCommand.MOVE && rows.lastOrNull() == listOf(ViewerCommand.COPY)) rows[rows.lastIndex] = listOf(ViewerCommand.COPY, ViewerCommand.MOVE)
+        else rows += listOf(command)
+    }
+    return rows
 }
 
 private fun Modifier.titleScrim(fade: Dp) = drawBehind {

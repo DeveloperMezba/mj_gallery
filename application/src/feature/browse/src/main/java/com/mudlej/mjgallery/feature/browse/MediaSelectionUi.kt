@@ -120,7 +120,7 @@ internal fun MediaSelectionBar(state: MediaSelectionState, onClear: () -> Unit, 
                     val move = MjOverflowItem(stringResource(R.string.browse_transfer_move), enabled, Icons.AutoMirrored.Rounded.DriveFileMove) {
                         onTransfer(TransferKind.MOVE, state.items.values.toList(), onClear)
                     }
-                    add(MjOverflowItem(stringResource(R.string.browse_transfer_copy), enabled, Icons.Rounded.ContentCopy, pairedWith = move) {
+                    add(MjOverflowItem(stringResource(R.string.browse_transfer_copy), enabled, Icons.Rounded.ContentCopy, alongside = listOf(move)) {
                         onTransfer(TransferKind.COPY, state.items.values.toList(), onClear)
                     })
                 }

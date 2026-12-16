@@ -85,6 +85,9 @@ class ViewerChromeTest {
         show(MediaCollectionMembership.Album(AlbumId("external_primary", "Movies/")), playing = true, edit = true)
         compose.onAllNodes(hasTestTag("viewer-actions")).assertCountEquals(0)
         assertMenu(shown = listOf("Share", "Edit", "Details", "Move to Trash"), absent = emptyList())
+        val bounds = listOf("Share", "Edit", "Details", "Hide", "Move to Trash").map { compose.onNode(hasText(it)).fetchSemanticsNode().boundsInRoot }
+        bounds.take(3).forEach { assertEquals("Share, Edit and Details share one row", bounds[0].center.y, it.center.y, 1f) }
+        assertTrue("Move to Trash comes last", bounds[4].top > bounds[3].bottom && bounds[3].top > bounds[0].bottom)
     }
 
     @Test fun aHiddenItemNeverOffersEdit() {

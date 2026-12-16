@@ -12,6 +12,7 @@ import com.mudlej.mjgallery.feature.viewer.ViewerCommand.FAVORITE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.HIDE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.LOCK
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.MOVE
+import com.mudlej.mjgallery.feature.viewer.ViewerCommand.PIN
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.RESTORE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.SHARE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.TRASH
@@ -28,7 +29,7 @@ class ViewerCommandsTest {
         listOf(MediaCollectionMembership.Timeline, MediaCollectionMembership.Album(album)).forEach { membership ->
             assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(COPY, MOVE, HIDE)),
                 viewerCommands(membership, details = true, transfers = true, playing = false))
-            assertEquals(ViewerCommands(emptyList(), listOf(SHARE, DETAILS, TRASH, COPY, MOVE, HIDE)),
+            assertEquals(ViewerCommands(emptyList(), listOf(SHARE, DETAILS, COPY, MOVE, HIDE, TRASH)),
                 viewerCommands(membership, details = true, transfers = true, playing = true))
         }
         assertEquals(ViewerCommands(listOf(SHARE, TRASH), listOf(HIDE)),
@@ -63,7 +64,7 @@ class ViewerCommandsTest {
         listOf(MediaCollectionMembership.Timeline, MediaCollectionMembership.Album(album)).forEach { membership ->
             assertEquals(ViewerCommands(listOf(SHARE, EDIT, DETAILS, TRASH), listOf(COPY, MOVE, HIDE)),
                 viewerCommands(membership, details = true, transfers = true, playing = false, edit = true))
-            assertEquals(ViewerCommands(emptyList(), listOf(SHARE, EDIT, DETAILS, TRASH, COPY, MOVE, HIDE)),
+            assertEquals(ViewerCommands(emptyList(), listOf(SHARE, EDIT, DETAILS, COPY, MOVE, HIDE, TRASH)),
                 viewerCommands(membership, details = true, transfers = true, playing = true, edit = true))
         }
         assertEquals(ViewerCommands(listOf(SHARE, EDIT, TRASH), listOf(HIDE)),
@@ -118,7 +119,7 @@ class ViewerCommandsTest {
                 viewerCommands(membership, details = true, transfers = true, playing = false, favorite = false))
             assertEquals(ViewerCommands(listOf(SHARE, EDIT, DETAILS, UNFAVORITE, TRASH), listOf(COPY, MOVE, HIDE)),
                 viewerCommands(membership, details = true, transfers = true, playing = false, edit = true, favorite = true))
-            assertEquals(ViewerCommands(emptyList(), listOf(SHARE, DETAILS, UNFAVORITE, TRASH, COPY, MOVE, HIDE)),
+            assertEquals(ViewerCommands(emptyList(), listOf(SHARE, DETAILS, UNFAVORITE, COPY, MOVE, HIDE, TRASH)),
                 viewerCommands(membership, details = true, transfers = true, playing = true, favorite = true))
             assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(COPY, MOVE, HIDE)),
                 viewerCommands(membership, details = true, transfers = true, playing = false, favorite = null))
@@ -139,5 +140,18 @@ class ViewerCommandsTest {
         }
         assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(COPY, MOVE, HIDE)),
             viewerCommands(MediaCollectionMembership.Search("cat"), details = true, transfers = true, playing = false, favorite = true))
+    }
+
+    @Test fun `while a video plays, the menu reads from looking at the item to removing it, with short actions sharing rows`() {
+        val menu = viewerCommands(MediaCollectionMembership.Timeline, details = true, transfers = true, playing = true, edit = true,
+            lock = true, pinned = false, favorite = false).menu
+        assertEquals(listOf(SHARE, EDIT, DETAILS, FAVORITE, PIN, COPY, MOVE, HIDE, LOCK, TRASH), menu)
+        assertEquals(listOf(listOf(SHARE, EDIT, DETAILS), listOf(FAVORITE), listOf(PIN), listOf(COPY, MOVE), listOf(HIDE), listOf(LOCK),
+            listOf(TRASH)), menuRows(menu))
+        assertEquals(listOf(listOf(RESTORE, DETAILS), listOf(DELETE_FOREVER)),
+            menuRows(viewerCommands(MediaCollectionMembership.Trash(), details = true, transfers = true, playing = true).menu))
+        assertEquals(listOf(listOf(PIN), listOf(WALLPAPER), listOf(COPY, MOVE), listOf(HIDE)),
+            menuRows(viewerCommands(MediaCollectionMembership.Timeline, details = true, transfers = true, playing = false, pinned = false,
+                wallpaper = true).menu))
     }
 }

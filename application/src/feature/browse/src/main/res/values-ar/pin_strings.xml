@@ -1,8 +1,8 @@
 <resources>
     <string name="browse_pin_album">تثبيت الألبوم</string>
     <string name="browse_unpin_album">إلغاء تثبيت الألبوم</string>
-    <string name="browse_pin_timeline">تثبيت في المخطط الزمني</string>
-    <string name="browse_unpin_timeline">إلغاء التثبيت من المخطط الزمني</string>
+    <string name="browse_pin_timeline">تثبيت في الصفحة</string>
+    <string name="browse_unpin_timeline">إلغاء التثبيت من الصفحة</string>
     <string name="browse_pin_in_album">تثبيت في الألبوم</string>
     <string name="browse_unpin_from_album">إلغاء التثبيت من الألبوم</string>
     <string name="browse_pin_in_folder">تثبيت في المجلد</string>

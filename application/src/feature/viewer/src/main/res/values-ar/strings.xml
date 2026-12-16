@@ -49,8 +49,8 @@
     <string name="viewer_restore">استعادة</string>
     <string name="viewer_unhide">إظهار</string>
     <string name="viewer_hide">إخفاء</string>
-    <string name="viewer_pin_timeline">تثبيت في المخطط الزمني</string>
-    <string name="viewer_unpin_timeline">إلغاء التثبيت من المخطط الزمني</string>
+    <string name="viewer_pin_timeline">تثبيت في الصفحة</string>
+    <string name="viewer_unpin_timeline">إلغاء التثبيت من الصفحة</string>
     <string name="viewer_pin_album">تثبيت في الألبوم</string>
     <string name="viewer_unpin_album">إلغاء التثبيت من الألبوم</string>
     <string name="viewer_pin_folder">تثبيت في المجلد</string>

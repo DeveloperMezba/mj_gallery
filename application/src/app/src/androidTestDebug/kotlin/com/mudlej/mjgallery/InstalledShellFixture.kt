@@ -74,7 +74,7 @@ internal class InstalledShellFixture(
     fun openBrowsingFromSettingsHub() {
         ui.waitForAnyActionableText("Browsing", "التصفح").click()
         ui.device.waitForIdle()
-        ui.waitForAnyText("Compact grid size", "حجم الشبكة المدمجة")
+        ui.waitForAnyText("Swipe between pages", "السحب بين الصفحات")
     }
 
     fun openTroubleshooting() {
@@ -281,16 +281,25 @@ internal class InstalledShellFixture(
             throw AssertionError("Grid setting '$title' was not reachable")
         }
         stableEnabledNode(title, ui::clickableAncestor).click()
-        ui.waitForText("Cancel")
+        ui.waitForText("Done")
     }
 
-    fun selectGridDialogOption(label: String) {
-        assertTrue("Grid dialog was not open before selecting '$label'", ui.device.hasObject(By.text("Cancel")))
-        stableEnabledNode(label, ui::selectableAncestor).click()
-        assertTrue(
-            "Grid dialog did not settle after selecting '$label'",
-            ui.device.wait(Until.gone(By.text("Cancel")), CONTROL_TIMEOUT_MILLIS),
-        )
+    fun setGridSlider(label: String, fraction: Float, expected: String) {
+        repeat(10) {
+            ui.device.waitForIdle()
+            val slider = ui.device.wait(Until.findObject(By.descStartsWith(label)), CONTROL_TIMEOUT_MILLIS)
+                ?: throw AssertionError("Grid slider '$label' did not appear")
+            if (slider.contentDescription.endsWith(expected)) return
+            val bounds = slider.visibleBounds
+            ui.device.click((bounds.left + SLIDER_EDGE + (bounds.width() - 2 * SLIDER_EDGE) * fraction).toInt(), bounds.centerY())
+            SystemClock.sleep(300)
+        }
+        throw AssertionError("Grid slider '$label' did not reach '$expected'")
+    }
+
+    fun closeGridDialog() {
+        stableEnabledNode("Done", ui::clickableAncestor).click()
+        assertTrue("Grid dialog did not close", ui.device.wait(Until.gone(By.text("Done")), CONTROL_TIMEOUT_MILLIS))
     }
 
     fun clickSettingsBackButton(description: String) {
@@ -500,3 +509,5 @@ internal class InstalledShellFixture(
     private fun hasPermission(permission: String): Boolean =
         ui.instrumentation.targetContext.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 }
+
+private const val SLIDER_EDGE = 8

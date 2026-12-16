@@ -50,10 +50,8 @@ import com.mudlej.mjgallery.preferences.AppTheme
 import com.mudlej.mjgallery.preferences.AppToggle
 import com.mudlej.mjgallery.preferences.CollectionLayout
 import com.mudlej.mjgallery.preferences.DoubleTapZoom
-import com.mudlej.mjgallery.preferences.MediaGridDensity
+import com.mudlej.mjgallery.preferences.GridSetting
 import com.mudlej.mjgallery.preferences.MediaGridSurface
-import com.mudlej.mjgallery.preferences.TimelineGridColumnChoice
-import com.mudlej.mjgallery.preferences.TimelineGridProfile
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -73,7 +71,7 @@ fun SettingsPageScreen(
     var deepLinkFocusPending by rememberSaveable {
         mutableStateOf(state.target != null)
     }
-    val target = state.target
+    val target = state.target?.row
     LaunchedEffect(target, deepLinkFocusPending) {
         if (target == null || !deepLinkFocusPending) return@LaunchedEffect
         val targetIndex = items.indexOfFirst { it.target == target }
@@ -123,7 +121,7 @@ fun SettingsPageScreen(
                         .onFocusChanged { focusState ->
                             if (
                                 focusState.isFocused &&
-                                state.target == item.target &&
+                                state.target?.row == item.target &&
                                 deepLinkFocusPending
                             ) {
                                 deepLinkFocusPending = false
@@ -188,20 +186,14 @@ fun SettingsPageScreen(
 
 private fun settingGroupTitle(target: SettingTarget): Int? = when (target) {
     SettingTarget.START_PAGE -> R.string.settings_section_navigation
-    SettingTarget.COMPACT_GRID -> R.string.settings_section_timeline
-    SettingTarget.ALBUMS_LAYOUT -> R.string.settings_section_collections
+    SettingTarget.COMPACT_GRID -> R.string.settings_section_grids
+    SettingTarget.PINNED_MARKER -> R.string.settings_section_collections
     SettingTarget.MEDIA_BADGES -> R.string.settings_section_thumbnails
     SettingTarget.VIDEO_START -> R.string.settings_section_videos
     SettingTarget.DOUBLE_TAP_ZOOM -> R.string.settings_section_photos
     SettingTarget.MEMORY_PHOTO_TIME -> R.string.settings_section_memories
     else -> null
 }
-
-private fun MjGroupPosition.head(): MjGroupPosition =
-    if (this == MjGroupPosition.FIRST || this == MjGroupPosition.SINGLE) MjGroupPosition.FIRST else MjGroupPosition.MIDDLE
-
-private fun MjGroupPosition.tail(): MjGroupPosition =
-    if (this == MjGroupPosition.LAST || this == MjGroupPosition.SINGLE) MjGroupPosition.LAST else MjGroupPosition.MIDDLE
 
 @Composable
 private fun SettingItem(
@@ -212,7 +204,6 @@ private fun SettingItem(
     targetModifier: Modifier,
 ) {
     val enabled = !state.updateInProgress
-    val rows = Arrangement.spacedBy(MjGroupRowGap)
     when (item.target) {
         SettingTarget.APP_LANGUAGE -> DialogChoiceSection(
             title = stringResource(item.titleResource),
@@ -343,59 +334,30 @@ private fun SettingItem(
             position = position,
             modifier = targetModifier,
         )
-        SettingTarget.ALBUMS_LAYOUT -> DialogChoiceSection(
-            title = stringResource(item.titleResource),
-            choices = CollectionLayout.entries,
-            selected = state.albumsLayout,
-            enabled = enabled,
-            itemKey = CollectionLayout::name,
-            label = {
-                stringResource(
-                    if (it == CollectionLayout.GRID) R.string.settings_layout_grid else R.string.settings_layout_list,
-                )
-            },
-            onSelect = callbacks.onSelectAlbumsLayout,
-            position = position,
-            modifier = targetModifier,
+        SettingTarget.COMPACT_GRID -> GridSizeSection(
+            stringResource(item.titleResource),
+            GridSetting(null, state.compactTimelineGridColumns.columns, state.expandedTimelineGridColumns.columns),
+            enabled, callbacks.onSetGrid, position, targetModifier,
         )
-        SettingTarget.ALBUMS_GRID -> Column(targetModifier, verticalArrangement = rows) {
-            MediaGridChoiceSection(
-                stringResource(R.string.settings_albums_compact_grid),
-                state.albumsGridDensity, enabled, position.head(),
-            ) { callbacks.onSelectMediaGridDensity(MediaGridSurface.ALBUMS, TimelineGridProfile.COMPACT, it) }
-            MediaGridChoiceSection(
-                stringResource(R.string.settings_albums_expanded_grid),
-                state.expandedAlbumsGridDensity, enabled, position.tail(),
-            ) { callbacks.onSelectMediaGridDensity(MediaGridSurface.ALBUMS, TimelineGridProfile.EXPANDED, it) }
-        }
-        SettingTarget.COMPACT_GRID -> GridChoiceSection(
-            item, TimelineGridProfile.COMPACT, state.compactTimelineGridColumns,
-            enabled, position, targetModifier,
-        ) { callbacks.onSelectTimelineGridColumns(TimelineGridProfile.COMPACT, it) }
-        SettingTarget.EXPANDED_GRID -> GridChoiceSection(
-            item, TimelineGridProfile.EXPANDED, state.expandedTimelineGridColumns,
-            enabled, position, targetModifier,
-        ) { callbacks.onSelectTimelineGridColumns(TimelineGridProfile.EXPANDED, it) }
-        SettingTarget.ALBUM_CONTENT_GRID -> Column(targetModifier, verticalArrangement = rows) {
-            MediaGridChoiceSection(
-                stringResource(R.string.settings_album_content_compact_grid),
-                state.albumContentGridDensity, enabled, position.head(),
-            ) { callbacks.onSelectMediaGridDensity(MediaGridSurface.ALBUM_CONTENT, TimelineGridProfile.COMPACT, it) }
-            MediaGridChoiceSection(
-                stringResource(R.string.settings_album_content_expanded_grid),
-                state.expandedAlbumContentGridDensity, enabled, position.tail(),
-            ) { callbacks.onSelectMediaGridDensity(MediaGridSurface.ALBUM_CONTENT, TimelineGridProfile.EXPANDED, it) }
-        }
-        SettingTarget.FOLDER_MEDIA_GRID -> Column(targetModifier, verticalArrangement = rows) {
-            MediaGridChoiceSection(
-                stringResource(R.string.settings_folder_media_compact_grid),
-                state.folderMediaGridDensity, enabled, position.head(),
-            ) { callbacks.onSelectMediaGridDensity(MediaGridSurface.FOLDER_MEDIA, TimelineGridProfile.COMPACT, it) }
-            MediaGridChoiceSection(
-                stringResource(R.string.settings_folder_media_expanded_grid),
-                state.expandedFolderMediaGridDensity, enabled, position.tail(),
-            ) { callbacks.onSelectMediaGridDensity(MediaGridSurface.FOLDER_MEDIA, TimelineGridProfile.EXPANDED, it) }
-        }
+        SettingTarget.ALBUMS_GRID -> GridSizeSection(
+            stringResource(item.titleResource),
+            GridSetting(MediaGridSurface.ALBUMS, state.albumsGridDensity.columns, state.expandedAlbumsGridDensity.columns,
+                state.albumsLayout),
+            enabled, callbacks.onSetGrid, position, targetModifier,
+        )
+        SettingTarget.ALBUM_CONTENT_GRID -> GridSizeSection(
+            stringResource(item.titleResource),
+            GridSetting(MediaGridSurface.ALBUM_CONTENT, state.albumContentGridDensity.columns,
+                state.expandedAlbumContentGridDensity.columns),
+            enabled, callbacks.onSetGrid, position, targetModifier,
+        )
+        SettingTarget.FOLDER_MEDIA_GRID -> GridSizeSection(
+            stringResource(item.titleResource),
+            GridSetting(MediaGridSurface.FOLDER_MEDIA, state.folderMediaGridDensity.columns,
+                state.expandedFolderMediaGridDensity.columns),
+            enabled, callbacks.onSetGrid, position, targetModifier,
+        )
+        SettingTarget.EXPANDED_GRID, SettingTarget.ALBUMS_LAYOUT -> Unit
     }
 }
 
@@ -416,51 +378,3 @@ private fun paletteLabel(palette: AppPalette): String = stringResource(
         AppPalette.ROSE -> R.string.settings_palette_rose
     },
 )
-
-@Composable
-private fun GridChoiceSection(
-    item: SettingCatalogItem,
-    profile: TimelineGridProfile,
-    selected: TimelineGridColumnChoice,
-    enabled: Boolean,
-    position: MjGroupPosition,
-    modifier: Modifier,
-    onSelect: (TimelineGridColumnChoice) -> Unit,
-) {
-    DialogChoiceSection(
-        title = stringResource(item.titleResource),
-        choices = TimelineGridColumnChoice.entries.filter { it.isValidFor(profile) },
-        selected = selected,
-        enabled = enabled,
-        itemKey = TimelineGridColumnChoice::name,
-        label = { choice -> columnsLabel(choice.columns) },
-        onSelect = onSelect,
-        position = position,
-        modifier = modifier,
-    )
-}
-
-@Composable
-private fun MediaGridChoiceSection(
-    title: String,
-    selected: MediaGridDensity,
-    enabled: Boolean,
-    position: MjGroupPosition,
-    onSelect: (MediaGridDensity) -> Unit,
-) {
-    DialogChoiceSection(
-        title = title,
-        choices = MediaGridDensity.entries,
-        selected = selected,
-        enabled = enabled,
-        itemKey = MediaGridDensity::name,
-        label = { choice -> columnsLabel(choice.columns) },
-        onSelect = onSelect,
-        position = position,
-    )
-}
-
-@Composable
-private fun columnsLabel(columns: Int?): String =
-    columns?.let { pluralStringResource(R.plurals.settings_columns, it, it) }
-        ?: stringResource(R.string.settings_automatic)

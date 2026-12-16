@@ -29,6 +29,7 @@ import com.mudlej.mjgallery.preferences.PreferenceLoadState
 import com.mudlej.mjgallery.preferences.PreferenceReadFailure
 import com.mudlej.mjgallery.preferences.PreferenceStore
 import com.mudlej.mjgallery.preferences.PreferenceUpdateFailure
+import com.mudlej.mjgallery.preferences.GridSetting
 import com.mudlej.mjgallery.preferences.MediaGridDensity
 import com.mudlej.mjgallery.preferences.MediaGridSurface
 import com.mudlej.mjgallery.preferences.TimelineGridColumnChoice
@@ -48,20 +49,11 @@ internal sealed interface SettingsPageAction {
     data class Locale(val value: AppLocale) : SettingsPageAction
     data class Theme(val value: AppTheme) : SettingsPageAction
     data class Palette(val value: AppPalette) : SettingsPageAction
-    data class TimelineGrid(
-        val profile: TimelineGridProfile,
-        val value: TimelineGridColumnChoice,
-    ) : SettingsPageAction
-    data class MediaGrid(
-        val surface: MediaGridSurface,
-        val profile: TimelineGridProfile,
-        val value: MediaGridDensity,
-    ) : SettingsPageAction
+    data class Grid(val grid: GridSetting) : SettingsPageAction
     data class NavigationAnimations(val enabled: Boolean) : SettingsPageAction
     data class ConfirmTrash(val enabled: Boolean) : SettingsPageAction
     data object AskHowToShare : SettingsPageAction
     data class CleanSharedVideos(val enabled: Boolean) : SettingsPageAction
-    data class AlbumsLayout(val value: CollectionLayout) : SettingsPageAction
     data class Toggle(val toggle: AppToggle, val enabled: Boolean) : SettingsPageAction
     data class Choice(val choice: AppChoice, val value: Enum<*>) : SettingsPageAction
     data class DoubleTap(val steps: Boolean, val zoom: DoubleTapZoom) : SettingsPageAction
@@ -120,22 +112,13 @@ internal class SettingsPageViewModel @Inject constructor(
 
     fun selectPalette(value: AppPalette) = admit(SettingsPageAction.Palette(value))
 
-    fun selectGrid(profile: TimelineGridProfile, value: TimelineGridColumnChoice) =
-        admit(SettingsPageAction.TimelineGrid(profile, value))
-
-    fun selectMediaGrid(
-        surface: MediaGridSurface,
-        profile: TimelineGridProfile,
-        value: MediaGridDensity,
-    ) = admit(SettingsPageAction.MediaGrid(surface, profile, value))
+    fun setGrid(grid: GridSetting) = admit(SettingsPageAction.Grid(grid))
 
     fun setNavigationAnimations(enabled: Boolean) = admit(SettingsPageAction.NavigationAnimations(enabled))
 
     fun setConfirmTrash(enabled: Boolean) = admit(SettingsPageAction.ConfirmTrash(enabled))
 
     fun setCleanSharedVideos(enabled: Boolean) = admit(SettingsPageAction.CleanSharedVideos(enabled))
-
-    fun selectAlbumsLayout(value: CollectionLayout) = admit(SettingsPageAction.AlbumsLayout(value))
 
     fun setToggle(toggle: AppToggle, enabled: Boolean) = admit(SettingsPageAction.Toggle(toggle, enabled))
 
@@ -169,13 +152,11 @@ internal class SettingsPageViewModel @Inject constructor(
                 is SettingsPageAction.Locale -> persistAndApplyLocale(action.value, store, localeAdapter)
                 is SettingsPageAction.Theme -> store.updateTheme(action.value)
                 is SettingsPageAction.Palette -> store.updatePalette(action.value)
-                is SettingsPageAction.TimelineGrid -> store.updateTimelineGridColumns(action.profile, action.value)
-                is SettingsPageAction.MediaGrid -> store.updateMediaGridDensity(action.surface, action.profile, action.value)
+                is SettingsPageAction.Grid -> store.updateGrid(action.grid)
                 is SettingsPageAction.NavigationAnimations -> store.updateNavigationAnimations(action.enabled)
                 is SettingsPageAction.ConfirmTrash -> store.updateConfirmTrash(action.enabled)
                 SettingsPageAction.AskHowToShare -> store.updateShareChoice(null)
                 is SettingsPageAction.CleanSharedVideos -> store.updateCleanSharedVideos(action.enabled)
-                is SettingsPageAction.AlbumsLayout -> store.updateAlbumsLayout(action.value)
                 is SettingsPageAction.Toggle -> store.updateToggle(action.toggle, action.enabled)
                 is SettingsPageAction.Choice -> store.updateChoice(action.choice, action.value)
                 is SettingsPageAction.DoubleTap -> store.updateDoubleTapZoom(action.steps, action.zoom)
@@ -266,13 +247,11 @@ fun SettingsPageRoute(
             onSelectLocale = model::selectLocale,
             onSelectTheme = model::selectTheme,
             onSelectPalette = model::selectPalette,
-            onSelectTimelineGridColumns = model::selectGrid,
-            onSelectMediaGridDensity = model::selectMediaGrid,
+            onSetGrid = model::setGrid,
             onSetNavigationAnimations = model::setNavigationAnimations,
             onSetConfirmTrash = model::setConfirmTrash,
             onSetAskHowToShare = model::setAskHowToShare,
             onSetCleanSharedVideos = model::setCleanSharedVideos,
-            onSelectAlbumsLayout = model::selectAlbumsLayout,
             onSetToggle = model::setToggle,
             onSelectChoice = model::selectChoice,
             onSetDoubleTap = model::setDoubleTap,

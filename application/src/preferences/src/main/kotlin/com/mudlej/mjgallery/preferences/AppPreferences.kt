@@ -69,6 +69,21 @@ enum class TimelineGridColumnChoice(val columns: Int?) {
     }
 }
 
+data class GridSetting(
+    val surface: MediaGridSurface?,
+    val compact: Int?,
+    val expanded: Int?,
+    val layout: CollectionLayout? = null,
+) {
+    fun columns(profile: TimelineGridProfile): Int? = if (profile == TimelineGridProfile.COMPACT) compact else expanded
+
+    fun timelineChoice(profile: TimelineGridProfile): TimelineGridColumnChoice =
+        columns(profile)?.let(TimelineGridColumnChoice::fixed) ?: TimelineGridColumnChoice.AUTOMATIC
+
+    fun density(profile: TimelineGridProfile): MediaGridDensity =
+        columns(profile)?.let(MediaGridDensity::fixed) ?: MediaGridDensity.AUTOMATIC
+}
+
 @Serializable
 enum class MediaGridDensity(val columns: Int?) {
     AUTOMATIC(columns = null),
@@ -305,6 +320,15 @@ interface PreferenceStore {
     suspend fun updateToggle(toggle: AppToggle, enabled: Boolean): Either<PreferenceUpdateFailure, Unit>
 
     suspend fun updateChoice(choice: AppChoice, value: Enum<*>): Either<PreferenceUpdateFailure, Unit>
+
+    suspend fun updateGrid(grid: GridSetting): Either<PreferenceUpdateFailure, Unit> {
+        TimelineGridProfile.entries.forEach { profile ->
+            val result = grid.surface?.let { updateMediaGridDensity(it, profile, grid.density(profile)) }
+                ?: updateTimelineGridColumns(profile, grid.timelineChoice(profile))
+            if (result is Either.Left) return result
+        }
+        return grid.layout?.let { updateAlbumsLayout(it) } ?: Either.Right(Unit)
+    }
 
     suspend fun updateDoubleTapZoom(steps: Boolean, zoom: DoubleTapZoom): Either<PreferenceUpdateFailure, Unit> =
         updateToggle(AppToggle.DOUBLE_TAP_STEPS, steps).let {

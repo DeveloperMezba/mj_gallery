@@ -102,7 +102,7 @@ internal class LicensesViewModel @Inject constructor(
         mutableContent.value = LicensesContent.Loading
         loadJob = viewModelScope.launch {
             mutableContent.value = when (val loaded = inventory.load()) {
-                is Either.Right -> LicensesContent.Ready(loaded.value)
+                is Either.Right -> LicensesContent.Ready(licenseProjects(loaded.value))
                 is Either.Left -> LicensesContent.Error
             }
         }
@@ -140,7 +140,7 @@ internal class LicenseDetailsViewModel @Inject constructor(
         loadJob = viewModelScope.launch {
             mutableContent.value = when (val loaded = inventory.load()) {
                 is Either.Left -> LicenseDetailsContent.Error
-                is Either.Right -> loaded.value.singleOrNull { it.stableId == requestedStableId }
+                is Either.Right -> licenseProjects(loaded.value).firstOrNull { it.contains(requestedStableId) }
                     ?.let { LicenseDetailsContent.Ready(it) }
                     ?: LicenseDetailsContent.Error
             }

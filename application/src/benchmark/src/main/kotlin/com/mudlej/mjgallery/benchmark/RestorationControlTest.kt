@@ -294,7 +294,7 @@ class RestorationControlTest {
         val SETTINGS = LocalizedText("Settings", "الإعدادات")
         val APPEARANCE = LocalizedText("Appearance", "المظهر")
         val SEARCH_SETTINGS = LocalizedText("Search settings", "البحث في الإعدادات")
-        val COMPACT_GRID_SIZE = LocalizedText("Compact grid size", "حجم الشبكة المدمجة")
+        val COMPACT_GRID_SIZE = LocalizedText("Photos in folders", "الصور داخل المجلدات")
         val QUERY_TEXT = LocalizedText(QUERY, QUERY)
         val GENERAL = LocalizedText("General", "عام")
         val ABOUT = LocalizedText("About", "حول التطبيق")

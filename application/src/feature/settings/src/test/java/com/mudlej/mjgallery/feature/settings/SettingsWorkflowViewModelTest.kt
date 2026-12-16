@@ -25,6 +25,7 @@ import com.mudlej.mjgallery.preferences.AppChoice
 import com.mudlej.mjgallery.preferences.AppTheme
 import com.mudlej.mjgallery.preferences.CollectionLayout
 import com.mudlej.mjgallery.preferences.DoubleTapZoom
+import com.mudlej.mjgallery.preferences.GridSetting
 import com.mudlej.mjgallery.preferences.MediaGridDensity
 import com.mudlej.mjgallery.preferences.MediaGridSurface
 import com.mudlej.mjgallery.preferences.PreferenceLoadState
@@ -177,21 +178,14 @@ class SettingsWorkflowViewModelTest {
             val model = SettingsPageViewModel(store, FakeLocaleAdapter())
             runCurrent()
 
-            model.selectMediaGrid(
-                MediaGridSurface.ALBUM_CONTENT,
-                TimelineGridProfile.EXPANDED,
-                MediaGridDensity.NINE,
-            )
+            model.setGrid(GridSetting(MediaGridSurface.ALBUM_CONTENT, 3, 9))
             runCurrent()
-            model.selectMediaGrid(MediaGridSurface.ALBUM_CONTENT, TimelineGridProfile.COMPACT, MediaGridDensity.THREE)
-            runCurrent()
-            model.selectMediaGrid(MediaGridSurface.FOLDER_MEDIA, TimelineGridProfile.EXPANDED, MediaGridDensity.SEVEN)
+            model.setGrid(GridSetting(MediaGridSurface.ALBUMS, null, 4, CollectionLayout.LIST))
             runCurrent()
 
             assertEquals(listOf(
-                "media-grid:ALBUM_CONTENT:EXPANDED:NINE",
-                "media-grid:ALBUM_CONTENT:COMPACT:THREE",
-                "media-grid:FOLDER_MEDIA:EXPANDED:SEVEN",
+                "grid:GridSetting(surface=ALBUM_CONTENT, compact=3, expanded=9, layout=null)",
+                "grid:GridSetting(surface=ALBUMS, compact=null, expanded=4, layout=LIST)",
             ), store.calls)
         }
 
@@ -227,7 +221,7 @@ class SettingsWorkflowViewModelTest {
         runTest(main.dispatcher.scheduler) {
             val reader = FakeLicenseReader()
             reader.results += LicenseInventoryFailure.UNAVAILABLE.left()
-            reader.results += listOf(license("group:first:1"), license("group:second:2")).right()
+            reader.results += listOf(license("a.group:first:1"), license("b.group:second:2")).right()
             val list = LicensesViewModel(reader)
             runCurrent()
             assertEquals(LicensesContent.Error, list.content.value)
@@ -236,23 +230,23 @@ class SettingsWorkflowViewModelTest {
             list.retry()
             runCurrent()
             val ready = assertInstanceOf(LicensesContent.Ready::class.java, list.content.value)
-            assertEquals(listOf("group:first:1", "group:second:2"), ready.entries.map { it.stableId })
+            assertEquals(listOf("a.group", "b.group"), ready.projects.map { it.stableId })
             assertEquals(2, reader.calls)
 
             val details = LicenseDetailsViewModel(reader)
             reader.results += LicenseInventoryFailure.UNAVAILABLE.left()
-            details.show("group:second:2")
-            details.show("group:first:1")
+            details.show("b.group")
+            details.show("a.group")
             runCurrent()
             assertEquals(LicenseDetailsContent.Error, details.content.value)
-            details.show("group:second:2")
+            details.show("b.group")
             assertEquals(3, reader.calls, "route recreation must not retry failed I/O")
 
-            reader.results += listOf(license("group:first:1"), license("group:second:2")).right()
+            reader.results += listOf(license("a.group:first:1"), license("b.group:second:2")).right()
             details.retry()
             runCurrent()
             val detail = assertInstanceOf(LicenseDetailsContent.Ready::class.java, details.content.value)
-            assertEquals("group:second:2", detail.entry.stableId)
+            assertEquals("b.group", detail.project.stableId)
 
             details.sourceOpenFailed(LicenseSourceFailure.NO_HANDLER)
             val sourceFailed = assertInstanceOf(
@@ -343,6 +337,11 @@ class SettingsWorkflowViewModelTest {
         override suspend fun updateAlbumsLayout(
             layout: CollectionLayout,
         ): Either<PreferenceUpdateFailure, Unit> = nextWrite.await()
+
+        override suspend fun updateGrid(grid: GridSetting): Either<PreferenceUpdateFailure, Unit> {
+            calls += "grid:$grid"
+            return nextWrite.await()
+        }
 
         override suspend fun updateFoldersLayout(
             layout: CollectionLayout,

@@ -108,6 +108,10 @@ internal fun MemoryStoryEnd(
             state.cohort?.let {
                 Text(formats.targetDate(it.targetDate), style = MaterialTheme.typography.bodyLarge, color = Secondary, textAlign = TextAlign.Center)
             }
+            if (state.favorites) {
+                Text(stringResource(R.string.memories_favorites), style = MaterialTheme.typography.bodyLarge, color = Secondary,
+                    textAlign = TextAlign.Center)
+            }
             Spacer(Modifier.size(12.dp))
             if (earlier != null || later != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

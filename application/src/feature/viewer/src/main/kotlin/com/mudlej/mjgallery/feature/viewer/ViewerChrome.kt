@@ -19,6 +19,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PushPin
@@ -54,10 +56,22 @@ import com.mudlej.mjgallery.design.MjSizes
 import com.mudlej.mjgallery.design.MjToolbarAction
 import com.mudlej.mjgallery.design.MjTooltip
 import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
+import com.mudlej.mjgallery.domain.media.PinScope
+import com.mudlej.mjgallery.domain.media.offersFavorite
 
-internal enum class ViewerCommand { SHARE, EDIT, DETAILS, TRASH, RESTORE, DELETE_FOREVER, UNHIDE, COPY, MOVE, HIDE, LOCK, PIN, UNPIN, WALLPAPER }
+internal enum class ViewerCommand {
+    SHARE, RESTORE, EDIT, DETAILS, FAVORITE, UNFAVORITE, PIN, UNPIN, WALLPAPER, COPY, MOVE, HIDE, LOCK, UNHIDE, TRASH, DELETE_FOREVER
+}
 
-internal data class ViewerCommands(val island: List<ViewerCommand>, val menu: List<ViewerCommand>)
+private val ROW_LEADS = setOf(ViewerCommand.SHARE, ViewerCommand.RESTORE, ViewerCommand.EDIT, ViewerCommand.DETAILS)
+
+internal enum class ViewerPinPlace { TIMELINE, ALBUM, FOLDER }
+
+internal data class ViewerCommands(
+    val island: List<ViewerCommand>,
+    val menu: List<ViewerCommand>,
+    val pinPlace: ViewerPinPlace? = null,
+)
 
 internal fun viewerCommands(
     membership: MediaCollectionMembership,
@@ -68,6 +82,7 @@ internal fun viewerCommands(
     lock: Boolean = false,
     pinned: Boolean? = null,
     wallpaper: Boolean = false,
+    favorite: Boolean? = null,
 ): ViewerCommands {
     if (membership == MediaCollectionMembership.Locked) return ViewerCommands(emptyList(), emptyList())
     val info = ViewerCommand.DETAILS.takeIf { details }
@@ -75,7 +90,9 @@ internal fun viewerCommands(
         is MediaCollectionMembership.Trash -> listOfNotNull(ViewerCommand.RESTORE, info, ViewerCommand.DELETE_FOREVER)
         is MediaCollectionMembership.Hidden ->
             listOfNotNull(ViewerCommand.SHARE, info, ViewerCommand.UNHIDE.takeIf { membership.unhidesItems() })
-        else -> listOfNotNull(ViewerCommand.SHARE, ViewerCommand.EDIT.takeIf { edit }, info, ViewerCommand.TRASH)
+        else -> listOfNotNull(ViewerCommand.SHARE, ViewerCommand.EDIT.takeIf { edit }, info,
+            favorite?.takeIf { membership.offersFavorite }?.let { if (it) ViewerCommand.UNFAVORITE else ViewerCommand.FAVORITE },
+            ViewerCommand.TRASH)
     }
     val secondary = when (membership) {
         is MediaCollectionMembership.Trash, is MediaCollectionMembership.Hidden -> emptyList()
@@ -83,7 +100,15 @@ internal fun viewerCommands(
             ViewerCommand.WALLPAPER.takeIf { wallpaper }, ViewerCommand.COPY.takeIf { transfers }, ViewerCommand.MOVE.takeIf { transfers },
             ViewerCommand.HIDE, ViewerCommand.LOCK.takeIf { lock })
     }
-    return if (playing) ViewerCommands(emptyList(), primary + secondary) else ViewerCommands(primary, secondary)
+    val place = pinned?.let { membership.pinPlace() }
+    return if (playing) ViewerCommands(emptyList(), (primary + secondary).sorted(), place) else ViewerCommands(primary, secondary, place)
+}
+
+private fun MediaCollectionMembership.pinPlace(): ViewerPinPlace = when (this) {
+    MediaCollectionMembership.Timeline -> ViewerPinPlace.TIMELINE
+    is MediaCollectionMembership.Folder -> ViewerPinPlace.FOLDER
+    is MediaCollectionMembership.Pinned -> if (scope == PinScope.Timeline) ViewerPinPlace.TIMELINE else ViewerPinPlace.ALBUM
+    else -> ViewerPinPlace.ALBUM
 }
 
 @Composable
@@ -96,8 +121,9 @@ internal fun BoxScope.ViewerChrome(
     onClose: () -> Unit,
     onCommand: (ViewerCommand) -> Unit,
 ) {
-    val menu = commands.menu.map { command -> MjOverflowItem(command.label(), actionable, command.icon(),
-        command == ViewerCommand.DELETE_FOREVER || command == ViewerCommand.TRASH) { onCommand(command) } }
+    val items = commands.menu.associateWith { command -> MjOverflowItem(command.label(commands.pinPlace), actionable,
+        command.icon(), command == ViewerCommand.DELETE_FOREVER || command == ViewerCommand.TRASH) { onCommand(command) } }
+    val menu = menuRows(commands.menu).map { row -> items.getValue(row.first()).copy(alongside = row.drop(1).map(items::getValue)) }
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).testTag("viewer-title")
             .titleScrim(TITLE_FADE)
@@ -125,11 +151,21 @@ internal fun BoxScope.ViewerChrome(
         .padding(bottom = ISLAND_MARGIN).testTag("viewer-actions")) {
         commands.island.forEach { command ->
             val icon = command.icon() ?: return@forEach
-            if (command == ViewerCommand.DELETE_FOREVER) DestructiveAction(icon, command.label(), actionable) { onCommand(command) }
-            else MjToolbarAction(icon, command.label(), { onCommand(command) },
+            if (command == ViewerCommand.DELETE_FOREVER) DestructiveAction(icon, command.label(commands.pinPlace), actionable) { onCommand(command) }
+            else MjToolbarAction(icon, command.label(commands.pinPlace), { onCommand(command) },
                 Modifier.padding(horizontal = ISLAND_ACTION_GAP), enabled = actionable)
         }
     }
+}
+
+internal fun menuRows(menu: List<ViewerCommand>): List<List<ViewerCommand>> {
+    val rows = mutableListOf<List<ViewerCommand>>()
+    menu.filter { it in ROW_LEADS }.takeIf { it.isNotEmpty() }?.let(rows::add)
+    menu.filterNot { it in ROW_LEADS }.forEach { command ->
+        if (command == ViewerCommand.MOVE && rows.lastOrNull() == listOf(ViewerCommand.COPY)) rows[rows.lastIndex] = listOf(ViewerCommand.COPY, ViewerCommand.MOVE)
+        else rows += listOf(command)
+    }
+    return rows
 }
 
 private fun Modifier.titleScrim(fade: Dp) = drawBehind {
@@ -138,7 +174,7 @@ private fun Modifier.titleScrim(fade: Dp) = drawBehind {
 }
 
 @Composable
-private fun ViewerCommand.label(): String = stringResource(when (this) {
+private fun ViewerCommand.label(place: ViewerPinPlace?): String = stringResource(when (this) {
     ViewerCommand.SHARE -> R.string.viewer_share
     ViewerCommand.EDIT -> R.string.viewer_edit
     ViewerCommand.DETAILS -> R.string.viewer_details
@@ -150,9 +186,19 @@ private fun ViewerCommand.label(): String = stringResource(when (this) {
     ViewerCommand.MOVE -> R.string.viewer_move
     ViewerCommand.HIDE -> R.string.viewer_hide
     ViewerCommand.LOCK -> R.string.viewer_lock
-    ViewerCommand.PIN -> R.string.viewer_pin
-    ViewerCommand.UNPIN -> R.string.viewer_unpin
+    ViewerCommand.PIN -> when (place) {
+        ViewerPinPlace.TIMELINE -> R.string.viewer_pin_timeline
+        ViewerPinPlace.FOLDER -> R.string.viewer_pin_folder
+        else -> R.string.viewer_pin_album
+    }
+    ViewerCommand.UNPIN -> when (place) {
+        ViewerPinPlace.TIMELINE -> R.string.viewer_unpin_timeline
+        ViewerPinPlace.FOLDER -> R.string.viewer_unpin_folder
+        else -> R.string.viewer_unpin_album
+    }
     ViewerCommand.WALLPAPER -> R.string.viewer_wallpaper
+    ViewerCommand.FAVORITE -> R.string.viewer_favorite_add
+    ViewerCommand.UNFAVORITE -> R.string.viewer_favorite_remove
 })
 
 private fun ViewerCommand.icon(): ImageVector? = when (this) {
@@ -170,6 +216,8 @@ private fun ViewerCommand.icon(): ImageVector? = when (this) {
     ViewerCommand.PIN -> Icons.Rounded.PushPin
     ViewerCommand.UNPIN -> Icons.Outlined.PushPin
     ViewerCommand.WALLPAPER -> Icons.Rounded.Wallpaper
+    ViewerCommand.FAVORITE -> Icons.Rounded.FavoriteBorder
+    ViewerCommand.UNFAVORITE -> Icons.Rounded.Favorite
 }
 
 @Composable
@@ -185,7 +233,7 @@ private fun DestructiveAction(icon: ImageVector, label: String, enabled: Boolean
     }
 }
 
-internal val ISLAND_CLEARANCE = 96.dp
+val ISLAND_CLEARANCE = 96.dp
 private val ISLAND_MARGIN = 16.dp
 private val ISLAND_ACTION_GAP = 4.dp
 private val TITLE_FADE = 28.dp

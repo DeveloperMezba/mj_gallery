@@ -1,15 +1,20 @@
 package com.mudlej.mjgallery.feature.settings
 
 import android.text.BidiFormatter
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -20,11 +25,12 @@ import androidx.compose.material.icons.automirrored.rounded.LibraryBooks
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Gavel
-import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.material3.AlertDialog
@@ -36,14 +42,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -57,6 +67,7 @@ import com.mudlej.mjgallery.design.MjShapeIcon
 import com.mudlej.mjgallery.design.MjSizes
 import com.mudlej.mjgallery.design.MjSpacing
 import com.mudlej.mjgallery.design.mjGroupPosition
+import androidx.core.graphics.drawable.toBitmap
 
 @Composable
 fun AboutScreen(
@@ -66,8 +77,16 @@ fun AboutScreen(
 ) {
     val scheme = MaterialTheme.colorScheme
     var privacyVisible by rememberSaveable { mutableStateOf(false) }
+    var whatsNewVisible by rememberSaveable { mutableStateOf(false) }
     val appTitle = stringResource(R.string.settings_about_section_app)
     val appRows = listOf(
+        AboutRow(
+            tag = "about-whats-new",
+            icon = Icons.Rounded.NewReleases,
+            title = stringResource(R.string.settings_whats_new),
+            supporting = stringResource(R.string.settings_whats_new_summary),
+            onClick = { whatsNewVisible = true },
+        ),
         AboutRow(
             tag = "about-privacy",
             icon = Icons.Rounded.Shield,
@@ -136,7 +155,7 @@ fun AboutScreen(
         ),
         AboutRow(
             tag = "about-gitlab",
-            icon = Icons.Rounded.Hub,
+            icon = ImageVector.vectorResource(R.drawable.settings_gitlab),
             title = GITLAB,
             supporting = AboutLink.GITLAB.shownAddress,
             external = true,
@@ -144,7 +163,7 @@ fun AboutScreen(
         ),
         AboutRow(
             tag = "about-github",
-            icon = Icons.Rounded.Hub,
+            icon = ImageVector.vectorResource(R.drawable.settings_github),
             title = GITHUB,
             supporting = AboutLink.GITHUB.shownAddress,
             external = true,
@@ -153,7 +172,9 @@ fun AboutScreen(
     )
     Column(modifier = modifier.fillMaxSize()) {
         SettingsHeader(stringResource(R.string.settings_about), callbacks.onBack)
-        LazyColumn(contentPadding = SettingsPagePadding) {
+        val list = rememberLazyListState()
+        LaunchedEffect(state.linkFailure) { if (state.linkFailure != null) list.animateScrollToItem(0) }
+        LazyColumn(state = list, contentPadding = SettingsPagePadding) {
             state.linkFailure?.let { link ->
                 item(key = "link-failure") {
                     SettingsPanel(
@@ -168,10 +189,34 @@ fun AboutScreen(
                 }
             }
             item(key = "identity") { AboutIdentity(state, callbacks.onCopyVersion) }
+            item(key = "gallery-page") {
+                AboutCard(
+                    tag = "about-gallery-page",
+                    icon = Icons.Rounded.Language,
+                    title = stringResource(R.string.settings_about_gallery_page),
+                    supporting = stringResource(R.string.settings_about_gallery_page_summary),
+                    onClick = { callbacks.onOpenLink(AboutLink.GALLERY_PAGE) },
+                )
+            }
+            item(key = "author") {
+                AboutCard(
+                    tag = "about-author",
+                    icon = Icons.Rounded.Person,
+                    title = stringResource(R.string.settings_about_author),
+                    supporting = stringResource(R.string.settings_about_author_summary),
+                    onClick = { callbacks.onOpenLink(AboutLink.AUTHOR) },
+                )
+            }
             aboutGroup("app", appTitle, appRows)
             aboutGroup("help", helpTitle, helpRows)
             aboutGroup("developer", developerTitle, developerRows)
         }
+    }
+    if (whatsNewVisible) {
+        WhatsNewDialog(state.versionName, {
+            whatsNewVisible = false
+            callbacks.onOpenLink(AboutLink.RELEASES)
+        }) { whatsNewVisible = false }
     }
     if (privacyVisible) {
         AlertDialog(
@@ -204,53 +249,78 @@ fun AboutScreen(
 @Composable
 private fun AboutIdentity(state: AboutState, onCopyVersion: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    SettingsPanel(container = scheme.primaryContainer) {
-        Column(
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = MjSpacing.md, bottom = MjSpacing.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(MjSpacing.sm),
+    ) {
+        AppIcon()
+        Text(
+            text = isolate(state.appName),
+            style = MaterialTheme.typography.headlineSmallEmphasized,
+            color = scheme.onSurface,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = MjSpacing.sm),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(MjSpacing.sm),
+                .testTag("about-version")
+                .clip(CircleShape)
+                .background(scheme.surfaceContainerHigh)
+                .clickable(
+                    onClickLabel = stringResource(R.string.settings_about_copy_version),
+                    role = Role.Button,
+                    onClick = onCopyVersion,
+                )
+                .heightIn(min = MjSizes.minimumTouchTarget)
+                .padding(horizontal = MjSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MjSpacing.sm),
         ) {
-            MjShapeIcon(
-                icon = Icons.Rounded.PhotoLibrary,
-                shape = MjShape.COOKIE12,
-                container = scheme.onPrimaryContainer,
-                content = scheme.primaryContainer,
-                size = 96.dp,
-                iconSize = 44.dp,
-            )
-            Text(
-                text = isolate(state.appName),
-                style = MaterialTheme.typography.headlineMediumEmphasized,
-                color = scheme.onPrimaryContainer,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
-            )
+            Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp))
             Text(
                 text = stringResource(R.string.settings_about_version_value, isolate(state.versionName)),
                 style = MaterialTheme.typography.labelLargeEmphasized,
-                color = scheme.primaryContainer,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .testTag("about-version")
-                    .clip(CircleShape)
-                    .background(scheme.onPrimaryContainer)
-                    .clickable(
-                        onClickLabel = stringResource(R.string.settings_about_copy_version),
-                        role = Role.Button,
-                        onClick = onCopyVersion,
-                    )
-                    .heightIn(min = MjSizes.minimumTouchTarget)
-                    .padding(horizontal = MjSpacing.md, vertical = MjSpacing.sm),
-            )
-            Text(
-                text = isolate(state.buildIdentifier),
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onPrimaryContainer,
-                textAlign = TextAlign.Center,
+                color = scheme.onSurface,
             )
         }
+    }
+}
+
+@Composable
+private fun AppIcon() {
+    val context = LocalContext.current
+    val icon = remember(context) {
+        context.packageManager.getApplicationIcon(context.packageName).toBitmap(APP_ICON_PIXELS, APP_ICON_PIXELS).asImageBitmap()
+    }
+    Image(icon, contentDescription = null, modifier = Modifier.size(72.dp))
+}
+
+@Composable
+private fun AboutCard(tag: String, icon: ImageVector, title: String, supporting: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .padding(top = MjSpacing.sm)
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(scheme.secondaryContainer)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(MjSpacing.md)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(MjSpacing.md),
+    ) {
+        MjShapeIcon(icon = icon, shape = MjShape.COOKIE7, container = scheme.onSecondaryContainer,
+            content = scheme.secondaryContainer, size = 48.dp)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMediumEmphasized, color = scheme.onSecondaryContainer)
+            Text(supporting, style = MaterialTheme.typography.bodyMedium, color = scheme.onSecondaryContainer)
+        }
+        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = scheme.onSecondaryContainer)
     }
 }
 
@@ -304,6 +374,7 @@ internal val AboutLink.shownAddress: String
 
 private val AboutShapes = listOf(MjShape.COOKIE6, MjShape.CLOVER4, MjShape.COOKIE7, MjShape.PENTAGON)
 private const val GITHUB = "GitHub"
+private const val APP_ICON_PIXELS = 256
 private const val GITLAB = "GitLab"
 
 private fun isolate(value: String): String = BidiFormatter.getInstance().unicodeWrap(value)

@@ -129,6 +129,10 @@ internal class AndroidTransferStorage @Inject constructor(
     override suspend fun publish(item: TransferItemEntity, folder: FolderId) = call {
         val checked = checkOutput(item, folder)
         if (checked is Either.Left) return@call checked
+        val favorite = when (val read = movedFavorite(item)) {
+            is Either.Left -> return@call read
+            is Either.Right -> read.value
+        }
         val published = gates.withVolume(folder.volumeName) {
             val uri = Uri.parse(item.outputUri!!)
             val before = stable(key(uri, folder.volumeName, item.kind), item.outputVersion!!).getOrNull()
@@ -140,6 +144,7 @@ internal class AndroidTransferStorage @Inject constructor(
                         placement.directory(folder)))
                     put(MediaStore.MediaColumns.IS_PENDING, 0)
                     item.captureTime?.let { put(MediaStore.MediaColumns.DATE_TAKEN, it) }
+                    if (favorite) put(MediaStore.MediaColumns.IS_FAVORITE, 1)
                 }, null, null)
             }
             val row = stable(key(uri, folder.volumeName, item.kind), item.outputVersion!!).getOrNull()
@@ -198,6 +203,13 @@ internal class AndroidTransferStorage @Inject constructor(
                 output.relativePath != folder.relativePath || output.displayName != item.outputName) {
                 return@withVolume left(TransferFailure.VERIFY)
             }
+            val destination = Uri.parse(item.outputUri!!)
+            if (row.isFavorite != output.isFavorite && resolver.update(destination,
+                    ContentValues().apply { put(MediaStore.MediaColumns.IS_FAVORITE, if (row.isFavorite) 1 else 0) }, null, null) != 1) {
+                return@withVolume left(TransferFailure.VERIFY)
+            }
+            database.favoritesDao().setFavorite(folder.volumeName, MediaKind.valueOf(item.kind),
+                listOf(ContentUris.parseId(destination)), row.isFavorite)
             resolver.delete(item.key().shareUri(), null, null)
             removed(item).map { output }
         }
@@ -301,6 +313,11 @@ internal class AndroidTransferStorage @Inject constructor(
 
     private fun modifiedSeconds(uri: Uri): Long? = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DATE_MODIFIED), null, null, null)
         ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
+
+    private suspend fun movedFavorite(item: TransferItemEntity): Either<TransferFailure, Boolean> {
+        if (database.transferDao().operation()?.takeIf { it.id == item.operationId }?.kind != TransferKind.MOVE.name) return Either.Right(false)
+        return media.queryExact(item.key()).fold({ left(TransferFailure.UNAVAILABLE) }, { Either.Right(it?.isFavorite == true) })
+    }
 
     private suspend fun fence(volume: String) = exact.fence(volume)
     private fun fullAccess(kind: MediaKind): Boolean = permissions.currentScope().let {

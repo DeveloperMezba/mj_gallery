@@ -37,4 +37,6 @@ internal class SelectionPinViewModel @Inject constructor(private val pins: Pins)
     }
 }
 
-internal class SelectionPin(val lookup: SelectionPinLookup, val toggle: () -> Unit)
+internal enum class SelectionPinPlace { TIMELINE, ALBUM, FOLDER }
+
+internal class SelectionPin(val lookup: SelectionPinLookup, val place: SelectionPinPlace, val toggle: () -> Unit)

@@ -108,7 +108,7 @@ internal class ViewerReturnViewModel(private val saved: SavedStateHandle) : View
 
 private fun MediaCollectionMembership.identityFields(): Pair<String, String> = when (this) {
     is MediaCollectionMembership.Trash, is MediaCollectionMembership.Search -> "" to ""
-    MediaCollectionMembership.Timeline, MediaCollectionMembership.Locked -> "" to ""
+    MediaCollectionMembership.Timeline, MediaCollectionMembership.Locked, MediaCollectionMembership.Favorites -> "" to ""
     is MediaCollectionMembership.Hidden -> album?.volumeName.orEmpty() to album?.relativePath.orEmpty()
     is MediaCollectionMembership.Album -> album.volumeName to album.relativePath
     is MediaCollectionMembership.Folder -> folder.volumeName to folder.relativePath
@@ -134,4 +134,5 @@ private fun decodeMembership(
         MediaCollectionMembership.Folder(FolderId(it, path))
     }
     MediaCollectionSurface.PINNED -> pinnedMembership(volume, path)
+    MediaCollectionSurface.FAVORITES -> MediaCollectionMembership.Favorites.takeIf { volume.isEmpty() && path.isEmpty() }
 }

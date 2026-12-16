@@ -47,7 +47,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MediaPinEntity::class,
         PinSequenceEntity::class,
     ],
-    version = 28,
+    version = 29,
     exportSchema = true,
 )
 @TypeConverters(LibraryTypeConverters::class)
@@ -70,6 +70,7 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun orderedMediaDao(): OrderedMediaDao
     abstract fun nameSortKeyDao(): NameSortKeyDao
     abstract fun searchDao(): SearchDao
+    abstract fun favoritesDao(): FavoritesDao
 }
 
 val MIGRATION_1_2 = object : Migration(1, 2) {

@@ -142,13 +142,14 @@ abstract class TrashProjectionDao {
         INSERT INTO media_item (
             volumeName, kind, mediaStoreId, relativePath, displayName, mimeType, width, height,
             durationMillis, timelineInstant, dateAdded, generationModified, size, accessEpoch,
-            timelineSortInstant, dateAddedSortValue, mediaStoreIdSortValue, nameSortKey, dateTakenMillis, displayNameSearch
+            timelineSortInstant, dateAddedSortValue, mediaStoreIdSortValue, nameSortKey, dateTakenMillis, displayNameSearch,
+            isFavorite
         )
         SELECT volumeName, kind, mediaStoreId, relativePath, displayName, mimeType, width, height,
             durationMillis, timelineInstant, dateAdded, generationModified, size, candidateAccessEpoch,
             9223372036854775807 - timelineInstant,
             9223372036854775807 - dateAdded,
-            9223372036854775807 - mediaStoreId, nameSortKey, dateTakenMillis, displayNameSearch
+            9223372036854775807 - mediaStoreId, nameSortKey, dateTakenMillis, displayNameSearch, isFavorite
         FROM reconcile_staging
         WHERE runId = :runId AND volumeName = :volumeName
           AND isPending = 0 AND isTrashed = 0
@@ -163,7 +164,8 @@ abstract class TrashProjectionDao {
             mediaStoreIdSortValue = excluded.mediaStoreIdSortValue,
             nameSortKey = CASE WHEN media_item.displayName = excluded.displayName AND excluded.nameSortKey = ''
                 THEN media_item.nameSortKey ELSE excluded.nameSortKey END,
-            dateTakenMillis = excluded.dateTakenMillis, displayNameSearch = excluded.displayNameSearch
+            dateTakenMillis = excluded.dateTakenMillis, displayNameSearch = excluded.displayNameSearch,
+            isFavorite = excluded.isFavorite
         WHERE media_item.relativePath IS NOT excluded.relativePath
            OR media_item.dateTakenMillis IS NOT excluded.dateTakenMillis
            OR media_item.displayName != excluded.displayName OR media_item.mimeType != excluded.mimeType
@@ -171,7 +173,7 @@ abstract class TrashProjectionDao {
            OR media_item.durationMillis != excluded.durationMillis
            OR media_item.timelineInstant != excluded.timelineInstant OR media_item.dateAdded != excluded.dateAdded
            OR media_item.generationModified != excluded.generationModified OR media_item.size != excluded.size
-           OR media_item.accessEpoch != excluded.accessEpoch
+           OR media_item.accessEpoch != excluded.accessEpoch OR media_item.isFavorite != excluded.isFavorite
         """,
     )
     protected abstract suspend fun copyVolumeRun(runId: String, volumeName: String)
@@ -180,10 +182,10 @@ abstract class TrashProjectionDao {
         INSERT OR REPLACE INTO reconcile_staging (
             runId, volumeName, kind, mediaStoreId, relativePath, displayName, mimeType, width,
             height, durationMillis, timelineInstant, dateAdded, generationModified, size,
-            isPending, isTrashed, candidateAccessEpoch, seenInFinalFence, nameSortKey, dateTakenMillis, displayNameSearch
+            isPending, isTrashed, candidateAccessEpoch, seenInFinalFence, nameSortKey, dateTakenMillis, displayNameSearch, isFavorite
         ) SELECT :runId, volumeName, kind, mediaStoreId, relativePath, displayName, mimeType, width,
             height, durationMillis, timelineInstant, dateAdded, generationModified, size,
-            0, 0, accessEpoch, 1, nameSortKey, dateTakenMillis, displayNameSearch FROM media_item WHERE volumeName = :volumeName
+            0, 0, accessEpoch, 1, nameSortKey, dateTakenMillis, displayNameSearch, isFavorite FROM media_item WHERE volumeName = :volumeName
         """,
     )
     abstract suspend fun stageVolumeBackup(runId: String, volumeName: String)
@@ -193,4 +195,11 @@ abstract class TrashProjectionDao {
         AND m.accessEpoch=:epoch AND (s.isPending=1 OR s.isTrashed=1) $NOT_HIDDEN $NOT_IN_HIDDEN_ALBUM
     """)
     protected abstract suspend fun stagedRemovedInstants(run: String, volume: String, epoch: Long): List<Long>
+    @Query("""
+        UPDATE media_item SET isFavorite = 1 WHERE volumeName = :volume AND kind = :kind AND mediaStoreId IN (:ids)
+          AND isFavorite = 0 AND accessEpoch = :epoch AND generationModified <= :generation
+    """)
+    protected abstract suspend fun backfillFavorites(volume: String, kind: MediaKind, ids: List<Long>, epoch: Long, generation: Long): Int
+    protected suspend fun backfillFavorites(volume: String, favorites: Map<MediaKind, List<Long>>, epoch: Long, generation: Long) =
+        favorites.forEach { (kind, ids) -> ids.chunked(900).forEach { backfillFavorites(volume, kind, it, epoch, generation) } }
 }

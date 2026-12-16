@@ -16,7 +16,7 @@
 ## Features
 - **Fast:** smooth with tens of thousands of photos; new ones show up almost instantly.
 - **Private:** no Internet permission, no ads, no tracking; hide items behind your lock.
-- **Browse:** Timeline, Albums, Folders, Memories, Search and Trash.
+- **Browse:** Timeline, Albums, Folders, Memories, Search and Trash, with favorites and pinned albums, folders and photos.
 - **View:** photos, videos, GIFs and animated WebP in one viewer, with HDR where your phone supports it.
 - **Edit:** crop, looks, color, markup and blur for photos; trim, cut and speed for videos.
 - **For everyone:** English and Arabic with right-to-left layout, TalkBack, large text, tablets and foldables.

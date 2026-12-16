@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -74,6 +79,7 @@ internal data class SearchCallbacks(
     val onOpenAlbum: (AlbumId) -> Unit = {},
     val onOpenFolder: (FolderId) -> Unit = {},
     val onRequestAccess: () -> Unit = {},
+    val onOpenFavorites: (() -> Unit)? = null,
 )
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -90,6 +96,7 @@ internal fun SearchScreen(
     permissionRequired: Boolean = false,
     layoutRegions: List<MjRootLayoutRegion> = emptyList(),
     modifier: Modifier = Modifier,
+    favoritesCount: Int = 0,
 ) {
     val snapshot = presentation.snapshot
     val limited = snapshot?.limitedAccess == true
@@ -122,8 +129,15 @@ internal fun SearchScreen(
                 permissionRequired -> MjPermissionState(MjPermissionScope.IMAGES_AND_VIDEOS, callbacks.onRequestAccess, bodyModifier)
                 presentation.failed -> MjErrorState(stringResource(R.string.browse_search_unavailable), callbacks.onRetry,
                     bodyModifier)
-                !presentation.started -> MjEmptyState(stringResource(R.string.browse_search_start_title),
-                    stringResource(R.string.browse_search_start_message), bodyModifier)
+                !presentation.started -> {
+                    val openFavorites = callbacks.onOpenFavorites
+                    if (openFavorites != null && favoritesCount > 0) Column(bodyModifier) {
+                        SearchFavoritesChip(openFavorites)
+                        MjEmptyState(stringResource(R.string.browse_search_start_title),
+                            stringResource(R.string.browse_search_start_message), Modifier.weight(1f))
+                    } else MjEmptyState(stringResource(R.string.browse_search_start_title),
+                        stringResource(R.string.browse_search_start_message), bodyModifier)
+                }
                 presentation.waiting || presentation.noMatch && typing ->
                     MjLoadingState(stringResource(com.mudlej.mjgallery.design.R.string.design_loading_title), bodyModifier)
                 presentation.noMatch -> MjEmptyState(stringResource(R.string.browse_empty_search_title),
@@ -192,6 +206,13 @@ private fun SearchResultAnnouncement(presentation: SearchPresentation) {
         liveRegion = LiveRegionMode.Polite
         contentDescription = message
     })
+}
+
+@Composable
+private fun SearchFavoritesChip(onClick: () -> Unit) {
+    AssistChip(onClick = onClick, label = { Text(stringResource(R.string.browse_favorites)) },
+        leadingIcon = { Icon(Icons.Rounded.Favorite, null, Modifier.size(AssistChipDefaults.IconSize)) },
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("search-favorites"))
 }
 
 @Composable

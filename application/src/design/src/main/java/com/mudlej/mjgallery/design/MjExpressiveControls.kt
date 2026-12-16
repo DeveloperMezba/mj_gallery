@@ -65,8 +65,8 @@ fun mjGroupPosition(joinsPrevious: Boolean, joinsNext: Boolean): MjGroupPosition
     else -> MjGroupPosition.SINGLE
 }
 
-private val GroupOuter = 28.dp
-private val GroupInner = 8.dp
+internal val GroupOuter = 28.dp
+internal val GroupInner = 8.dp
 
 fun MjGroupPosition.shape(): Shape = when (this) {
     MjGroupPosition.SINGLE -> RoundedCornerShape(GroupOuter)

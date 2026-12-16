@@ -66,6 +66,18 @@
     <string name="memories_story_previous_day">اليوم السابق</string>
     <string name="memories_story_next_day">اليوم التالي</string>
     <string name="memories_story_day_description">%1$s، %2$s</string>
+    <string name="memories_favorites">المفضلة</string>
+    <string name="memories_play_favorites">تشغيل المفضلة</string>
+    <string name="memories_open_favorites">فتح المفضلة</string>
+    <string name="memories_favorites_description">%1$s، %2$s</string>
+    <plurals name="memories_favorites_count">
+        <item quantity="zero">%1$s عنصر</item>
+        <item quantity="one">عنصر واحد</item>
+        <item quantity="two">عنصران</item>
+        <item quantity="few">%1$s عناصر</item>
+        <item quantity="many">%1$s عنصرًا</item>
+        <item quantity="other">%1$s عنصر</item>
+    </plurals>
     <string name="memories_choose_albums">اختيار الألبومات</string>
     <string name="memories_albums_title">الألبومات في الذكريات</string>
     <string name="memories_albums_message">تستخدم الذكريات هذه الألبومات.</string>

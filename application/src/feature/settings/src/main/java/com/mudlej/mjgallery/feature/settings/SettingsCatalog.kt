@@ -77,26 +77,20 @@ internal object SettingsCatalog {
         ),
         SettingCatalogItem(
             target = SettingTarget.COMPACT_GRID,
-            titleResource = R.string.settings_compact_grid,
-            summaryResource = R.string.settings_compact_grid_summary,
-            keywordsResource = R.string.settings_keywords_grid,
-        ),
-        SettingCatalogItem(
-            target = SettingTarget.EXPANDED_GRID,
-            titleResource = R.string.settings_expanded_grid,
-            summaryResource = R.string.settings_expanded_grid_summary,
+            titleResource = R.string.settings_grid_timeline,
+            summaryResource = R.string.settings_grid_summary,
             keywordsResource = R.string.settings_keywords_grid,
         ),
         SettingCatalogItem(
             target = SettingTarget.ALBUM_CONTENT_GRID,
-            titleResource = R.string.settings_album_content_grid,
-            summaryResource = R.string.settings_media_grid_summary,
+            titleResource = R.string.settings_grid_album_photos,
+            summaryResource = R.string.settings_grid_summary,
             keywordsResource = R.string.settings_keywords_grid,
         ),
         SettingCatalogItem(
             target = SettingTarget.FOLDER_MEDIA_GRID,
-            titleResource = R.string.settings_folder_media_grid,
-            summaryResource = R.string.settings_media_grid_summary,
+            titleResource = R.string.settings_grid_folder_photos,
+            summaryResource = R.string.settings_grid_summary,
             keywordsResource = R.string.settings_keywords_grid,
         ),
         SettingCatalogItem(
@@ -124,12 +118,6 @@ internal object SettingsCatalog {
             keywordsResource = R.string.settings_keywords_browsing_extras,
         ),
         SettingCatalogItem(
-            target = SettingTarget.ALBUMS_LAYOUT,
-            titleResource = R.string.settings_albums_layout,
-            summaryResource = R.string.settings_albums_layout_summary,
-            keywordsResource = R.string.settings_keywords_grid,
-        ),
-        SettingCatalogItem(
             target = SettingTarget.PINNED_MARKER,
             titleResource = R.string.settings_pinned_marker,
             summaryResource = R.string.settings_pinned_marker_summary,
@@ -137,8 +125,8 @@ internal object SettingsCatalog {
         ),
         SettingCatalogItem(
             target = SettingTarget.ALBUMS_GRID,
-            titleResource = R.string.settings_albums_grid,
-            summaryResource = R.string.settings_albums_grid_summary,
+            titleResource = R.string.settings_grid_albums,
+            summaryResource = R.string.settings_grid_albums_summary,
             keywordsResource = R.string.settings_keywords_grid,
         ),
         SettingCatalogItem(
@@ -226,12 +214,10 @@ internal object SettingsCatalog {
             SettingTarget.START_PAGE,
             SettingTarget.ROOT_SWIPE,
             SettingTarget.COMPACT_GRID,
-            SettingTarget.EXPANDED_GRID,
-            SettingTarget.ALBUMS_LAYOUT,
             SettingTarget.ALBUMS_GRID,
-            SettingTarget.PINNED_MARKER,
             SettingTarget.ALBUM_CONTENT_GRID,
             SettingTarget.FOLDER_MEDIA_GRID,
+            SettingTarget.PINNED_MARKER,
             SettingTarget.ALBUM_JUMP_BACK,
             SettingTarget.MEDIA_BADGES,
             SettingTarget.LAST_VIEWED_LABEL,
@@ -338,3 +324,10 @@ internal fun filterSettingsCatalog(
         terms.all(searchable::contains)
     }
 }
+
+internal val SettingTarget.row: SettingTarget
+    get() = when (this) {
+        SettingTarget.EXPANDED_GRID -> SettingTarget.COMPACT_GRID
+        SettingTarget.ALBUMS_LAYOUT -> SettingTarget.ALBUMS_GRID
+        else -> this
+    }

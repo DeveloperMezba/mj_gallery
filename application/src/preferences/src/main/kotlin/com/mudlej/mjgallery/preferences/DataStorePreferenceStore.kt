@@ -377,6 +377,23 @@ internal class DataStorePreferenceStore(
         return update { it[stringPreferencesKey(choice.key)] = value.name }
     }
 
+    override suspend fun updateGrid(grid: GridSetting): Either<PreferenceUpdateFailure, Unit> {
+        val surface = grid.surface
+        if (surface == null && TimelineGridProfile.entries.any { !grid.timelineChoice(it).isValidFor(it) }) {
+            return writeFailure().left()
+        }
+        return update { stored ->
+            TimelineGridProfile.entries.forEach { profile ->
+                if (surface == null) {
+                    stored[Keys.timelineGridColumns(profile)] = grid.timelineChoice(profile).name
+                } else {
+                    stored[Keys.mediaGridDensity(surface, profile)] = grid.density(profile).name
+                }
+            }
+            grid.layout?.let { stored[Keys.albumsLayout] = it.name }
+        }
+    }
+
     override suspend fun updateDoubleTapZoom(steps: Boolean, zoom: DoubleTapZoom): Either<PreferenceUpdateFailure, Unit> =
         update {
             it[booleanPreferencesKey(AppToggle.DOUBLE_TAP_STEPS.key)] = steps
@@ -391,6 +408,9 @@ internal class DataStorePreferenceStore(
 
     override suspend fun disableHideTip(): Either<PreferenceUpdateFailure, Unit> =
         update { it[Keys.hideTipEnabled] = false }
+
+    override suspend fun recordFirstFavoriteShown(): Either<PreferenceUpdateFailure, Unit> =
+        update { it[Keys.firstFavoriteShown] = true }
 
     private suspend fun update(
         mutate: (MutablePreferences) -> Unit,
@@ -463,6 +483,7 @@ internal class DataStorePreferenceStore(
             cleanSharedVideos = stored[Keys.cleanSharedVideos] ?: false,
             hideTipShown = (stored[Keys.hideTipShown] ?: 0).coerceAtLeast(0),
             hideTipEnabled = stored[Keys.hideTipEnabled] ?: true,
+            firstFavoriteShown = stored[Keys.firstFavoriteShown] ?: false,
             secondaryRoutes = secondaryRoutes,
             toggles = AppToggle.entries.mapNotNull { toggle ->
                 stored[booleanPreferencesKey(toggle.key)]?.let { toggle to it }
@@ -528,6 +549,7 @@ internal class DataStorePreferenceStore(
         val cleanSharedVideos = booleanPreferencesKey("clean_shared_videos")
         val hideTipShown = intPreferencesKey("hide_tip_shown")
         val hideTipEnabled = booleanPreferencesKey("hide_tip_enabled")
+        val firstFavoriteShown = booleanPreferencesKey("first_favorite_shown")
 
         fun timelineGridColumns(
             profile: TimelineGridProfile,

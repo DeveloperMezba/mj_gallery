@@ -33,6 +33,7 @@ import com.mudlej.mjgallery.navigation.SettingsPageKey
 import com.mudlej.mjgallery.navigation.DiagnosticExportReviewKey
 import com.mudlej.mjgallery.navigation.HiddenKey
 import com.mudlej.mjgallery.navigation.DiagnosticsKey
+import com.mudlej.mjgallery.navigation.FavoritesKey
 import com.mudlej.mjgallery.navigation.FolderKey
 import com.mudlej.mjgallery.navigation.LicenseDetailsKey
 import com.mudlej.mjgallery.navigation.LicensesKey
@@ -68,6 +69,7 @@ internal class AppRouteInputs(
     val onHideAlbum: com.mudlej.mjgallery.feature.browse.AlbumHideAction? = null,
     val onDetails: ((com.mudlej.mjgallery.domain.media.MediaTile) -> Unit)? = null,
     val onLock: com.mudlej.mjgallery.feature.browse.MediaLockAction? = null,
+    val onFavorite: com.mudlej.mjgallery.feature.browse.MediaFavoriteAction? = null,
     val proposedFolder: FolderId? = null,
     val newFolderAction: @Composable (FolderId) -> Unit = {},
 )
@@ -99,6 +101,7 @@ internal fun appRouteEntries(backStack: List<AppNavKey>, inputs: AppRouteInputs)
                 onHide = inputs.onHide,
                 onDetails = inputs.onDetails,
                 onLock = inputs.onLock,
+                onFavorite = inputs.onFavorite,
                         viewerReturn = inputs.viewer.returned.value.takeIf { inputs.visible(root) },
                         onViewerReturnPlaced = inputs.viewer.returnPlaced,
                         onOpenSearch = { inputs.navigate(SearchKey) },
@@ -142,6 +145,7 @@ internal fun appRouteEntries(backStack: List<AppNavKey>, inputs: AppRouteInputs)
                 onHide = inputs.onHide,
                 onDetails = inputs.onDetails,
                 onLock = inputs.onLock,
+                onFavorite = inputs.onFavorite,
                         viewerReturn = inputs.viewer.returned.value.takeIf { inputs.visible(root) },
                         onViewerReturnPlaced = inputs.viewer.returnPlaced,
                         onOpenSearch = { inputs.navigate(SearchKey) },
@@ -163,10 +167,13 @@ internal fun appRouteEntries(backStack: List<AppNavKey>, inputs: AppRouteInputs)
                     )
                 },
                 memoriesContent = {
+                    val stories = rememberMemoryStoryNavigation(inputs.activity, inputs.factory)
                     MemoriesRoute(
                         hiltViewModelFactory = inputs.factory,
                         previewRenderer = inputs.preview,
-                        onOpenMemory = rememberMemoryStoryNavigation(inputs.activity, inputs.factory),
+                        onOpenMemory = stories.openMemory,
+                        onOpenFavorites = { inputs.navigate(FavoritesKey) },
+                        onPlayFavorites = stories.playFavorites,
                         onOpenSettings = { inputs.navigate(SettingsKey) },
                         layoutRegions = inputs.rootRegions,
                     )
@@ -195,6 +202,7 @@ internal fun appRouteEntries(backStack: List<AppNavKey>, inputs: AppRouteInputs)
                 onHide = inputs.onHide,
                 onDetails = inputs.onDetails,
                 onLock = inputs.onLock,
+                onFavorite = inputs.onFavorite,
                 viewerReturn = inputs.viewer.returned.value.takeIf { inputs.visible(key) },
                 onViewerReturnPlaced = inputs.viewer.returnPlaced,
                 album = key.album,
@@ -225,6 +233,7 @@ internal fun appRouteEntries(backStack: List<AppNavKey>, inputs: AppRouteInputs)
                 onHide = inputs.onHide,
                 onDetails = inputs.onDetails,
                 onLock = inputs.onLock,
+                onFavorite = inputs.onFavorite,
                 viewerReturn = inputs.viewer.returned.value.takeIf { inputs.visible(key) },
                 onViewerReturnPlaced = inputs.viewer.returnPlaced,
                 layoutRegions = inputs.folderRegions,
@@ -250,6 +259,29 @@ internal fun appRouteEntries(backStack: List<AppNavKey>, inputs: AppRouteInputs)
                 onHide = inputs.onHide,
                 onDetails = inputs.onDetails,
                 onLock = inputs.onLock,
+                onOpenFavorites = { inputs.navigate(FavoritesKey) },
+                onFavorite = inputs.onFavorite,
+            )
+        }
+        entry<FavoritesKey> { key ->
+            com.mudlej.mjgallery.feature.browse.FavoritesRoute(
+                hiltViewModelFactory = inputs.factory,
+                initialPreferences = inputs.initialPreferences,
+                preferenceStore = inputs.preferences,
+                previewRenderer = inputs.preview,
+                onBack = { inputs.pop(null) },
+                onOpenMedia = inputs.viewer.open,
+                viewerReturn = inputs.viewer.returned.value.takeIf { inputs.visible(key) },
+                onViewerReturnPlaced = inputs.viewer.returnPlaced,
+                visible = inputs.visible(key),
+                onSelectionChanged = { inputs.onSelectionChanged(key, it) },
+                onShare = inputs.onShare,
+                onTrash = { inputs.onMutation(com.mudlej.mjgallery.library.MutationAction.TRASH, it) },
+                onTransfer = inputs.onTransfer,
+                onHide = inputs.onHide,
+                onDetails = inputs.onDetails,
+                onLock = inputs.onLock,
+                onFavorite = inputs.onFavorite,
             )
         }
         entry<HiddenKey> { key ->

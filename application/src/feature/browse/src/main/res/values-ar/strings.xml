@@ -28,7 +28,6 @@
     <string name="browse_show_list">قائمة</string>
     <string name="browse_sort_group">الفرز والتجميع</string>
     <string name="browse_favorites">المفضلة</string>
-    <string name="browse_all_media">كل الوسائط</string>
     <string name="browse_empty_library_title">لا توجد وسائط يمكن الوصول إليها</string>
     <string name="browse_empty_library_message">لا توجد صور أو فيديوهات يمكن الوصول إليها.</string>
     <string name="browse_empty_selection_title">المجموعة المحددة فارغة</string>

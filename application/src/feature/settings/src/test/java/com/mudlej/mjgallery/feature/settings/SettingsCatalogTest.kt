@@ -31,12 +31,10 @@ class SettingsCatalogTest {
                 SettingTarget.START_PAGE,
                 SettingTarget.ROOT_SWIPE,
                 SettingTarget.COMPACT_GRID,
-                SettingTarget.EXPANDED_GRID,
-                SettingTarget.ALBUMS_LAYOUT,
                 SettingTarget.ALBUMS_GRID,
-                SettingTarget.PINNED_MARKER,
                 SettingTarget.ALBUM_CONTENT_GRID,
                 SettingTarget.FOLDER_MEDIA_GRID,
+                SettingTarget.PINNED_MARKER,
                 SettingTarget.ALBUM_JUMP_BACK,
                 SettingTarget.MEDIA_BADGES,
                 SettingTarget.LAST_VIEWED_LABEL,
@@ -57,7 +55,9 @@ class SettingsCatalogTest {
         SettingsPage.entries.forEach { page ->
             assertEquals(expected.getValue(page), SettingsCatalog.page(page).items.map(SettingCatalogItem::target))
         }
-        assertEquals(SettingTarget.entries.toSet(), expected.values.flatten().toSet())
+        val folded = setOf(SettingTarget.EXPANDED_GRID, SettingTarget.ALBUMS_LAYOUT)
+        assertEquals(SettingTarget.entries.toSet() - folded, expected.values.flatten().toSet())
+        assertEquals(listOf(SettingTarget.COMPACT_GRID, SettingTarget.ALBUMS_GRID), folded.map { it.row })
     }
 
     @Test

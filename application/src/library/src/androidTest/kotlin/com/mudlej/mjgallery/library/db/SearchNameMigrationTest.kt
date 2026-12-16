@@ -132,7 +132,7 @@ class SearchNameMigrationTest {
         val started = SystemClock.elapsedRealtime()
         val database = Room.databaseBuilder(context, LibraryDatabase::class.java, name)
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addCallback(COLLECTION_PROJECTION_CALLBACK).addMigrations(timed, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28).build()
+            .addCallback(COLLECTION_PROJECTION_CALLBACK).addMigrations(timed, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29).build()
         try {
             val db = database.openHelper.writableDatabase
             val opened = SystemClock.elapsedRealtime() - started

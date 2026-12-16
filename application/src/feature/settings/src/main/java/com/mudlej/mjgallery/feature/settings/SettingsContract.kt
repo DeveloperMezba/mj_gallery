@@ -11,6 +11,7 @@ import com.mudlej.mjgallery.preferences.AppTheme
 import com.mudlej.mjgallery.preferences.AppToggle
 import com.mudlej.mjgallery.preferences.CollectionLayout
 import com.mudlej.mjgallery.preferences.DoubleTapZoom
+import com.mudlej.mjgallery.preferences.GridSetting
 import com.mudlej.mjgallery.preferences.MediaGridDensity
 import com.mudlej.mjgallery.preferences.MediaGridSurface
 import com.mudlej.mjgallery.preferences.TimelineGridColumnChoice
@@ -72,14 +73,11 @@ data class SettingsPageCallbacks(
     val onSelectLocale: (AppLocale) -> Unit,
     val onSelectTheme: (AppTheme) -> Unit,
     val onSelectPalette: (AppPalette) -> Unit,
-    val onSelectTimelineGridColumns: (TimelineGridProfile, TimelineGridColumnChoice) -> Unit,
-    val onSelectMediaGridDensity:
-        (MediaGridSurface, TimelineGridProfile, MediaGridDensity) -> Unit = { _, _, _ -> },
+    val onSetGrid: (GridSetting) -> Unit = {},
     val onSetNavigationAnimations: (Boolean) -> Unit = {},
     val onSetConfirmTrash: (Boolean) -> Unit = {},
     val onSetAskHowToShare: (Boolean) -> Unit = {},
     val onSetCleanSharedVideos: (Boolean) -> Unit = {},
-    val onSelectAlbumsLayout: (CollectionLayout) -> Unit = {},
     val onSetToggle: (AppToggle, Boolean) -> Unit = { _, _ -> },
     val onSelectChoice: (AppChoice, Enum<*>) -> Unit = { _, _ -> },
     val onSetDoubleTap: (Boolean, DoubleTapZoom) -> Unit = { _, _ -> },
@@ -101,6 +99,9 @@ enum class AboutLink(val address: String) {
     EMAIL("mailto:mudlej@proton.me"),
     GITLAB("https://gitlab.com/mudlej"),
     GITHUB("https://github.com/mudlej"),
+    GALLERY_PAGE("https://mudlej.com/projects/mj-gallery/"),
+    AUTHOR("https://mudlej.com/about"),
+    RELEASES("https://github.com/mudlej/mj_gallery/releases"),
 }
 
 @Immutable
@@ -115,7 +116,7 @@ data class AboutCallbacks(
 sealed interface LicensesContent {
     data object Loading : LicensesContent
     data object Error : LicensesContent
-    @Immutable data class Ready(val entries: List<LicenseEntry>) : LicensesContent
+    @Immutable data class Ready(val projects: List<LicenseProject>) : LicensesContent
 }
 
 @Immutable
@@ -150,7 +151,7 @@ sealed interface LicenseDetailsContent {
     data object Loading : LicenseDetailsContent
     data object Error : LicenseDetailsContent
     @Immutable data class Ready(
-        val entry: LicenseEntry,
+        val project: LicenseProject,
         val sourceFailure: LicenseSourceFailure? = null,
     ) : LicenseDetailsContent
 }

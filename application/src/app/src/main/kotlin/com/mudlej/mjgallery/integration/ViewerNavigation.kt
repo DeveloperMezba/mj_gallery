@@ -36,6 +36,7 @@ import com.mudlej.mjgallery.navigation.HiddenKey
 import com.mudlej.mjgallery.navigation.FolderKey
 import com.mudlej.mjgallery.navigation.RootKey
 import com.mudlej.mjgallery.navigation.SearchKey
+import com.mudlej.mjgallery.navigation.FavoritesKey
 import com.mudlej.mjgallery.domain.navigation.RootDestination
 import com.mudlej.mjgallery.feature.viewer.ViewerOpeningViewModel
 import com.mudlej.mjgallery.feature.viewer.ViewerOpening
@@ -56,6 +57,7 @@ internal data class ViewerNavigation(
 internal fun rememberViewerNavigation(
     activity: ComponentActivity,
     factory: ViewModelProvider.Factory,
+    onOpenFavorites: () -> Unit = {},
     onViewed: (MediaKey) -> Unit = {},
 ): ViewerNavigation {
     val opening: ViewerOpeningViewModel = viewModel(viewModelStoreOwner = activity, factory = factory)
@@ -87,10 +89,14 @@ internal fun rememberViewerNavigation(
     DisposableEffect(drawGate) { onDispose { drawGate.release() } }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode == Activity.RESULT_OK) {
+            val favorites = it.data?.getBooleanExtra(ViewerActivity.EXTRA_OPEN_FAVORITES, false) == true
             it.data?.getBundleExtra(ViewerActivity.EXTRA_REQUEST)?.viewerRequest()?.let { result ->
                 if (result.collection.membership !is MediaCollectionMembership.Hidden) onViewed(result.item.key)
-                returns.delivered(result)
-                drawGate.block(fresh = true)
+                if (favorites) onOpenFavorites()
+                else {
+                    returns.delivered(result)
+                    drawGate.block(fresh = true)
+                }
             }
         }
         opening.cancel()
@@ -148,6 +154,7 @@ internal fun ViewerReturnRequest.matches(route: AppNavKey?): Boolean = when (val
     is MediaCollectionMembership.Hidden -> route == HiddenKey
     MediaCollectionMembership.Locked -> route == null
     is MediaCollectionMembership.Search -> route == SearchKey
+    MediaCollectionMembership.Favorites -> route == FavoritesKey
     is MediaCollectionMembership.Album -> route is AlbumKey && route.album == membership.album
     is MediaCollectionMembership.Folder -> when (route) {
         is FolderKey -> membership.folder == route.folder

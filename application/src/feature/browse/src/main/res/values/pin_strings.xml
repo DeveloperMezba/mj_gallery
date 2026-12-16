@@ -1,7 +1,11 @@
 <resources>
     <string name="browse_pin_album">Pin album</string>
     <string name="browse_unpin_album">Unpin album</string>
-    <string name="browse_pin">Pin</string>
-    <string name="browse_unpin">Unpin</string>
+    <string name="browse_pin_timeline">Pin to Timeline</string>
+    <string name="browse_unpin_timeline">Unpin from Timeline</string>
+    <string name="browse_pin_in_album">Pin in album</string>
+    <string name="browse_unpin_from_album">Unpin from album</string>
+    <string name="browse_pin_in_folder">Pin in folder</string>
+    <string name="browse_unpin_from_folder">Unpin from folder</string>
     <string name="browse_pin_write_failed">Couldn\'t save this change. Try again.</string>
 </resources>

@@ -198,6 +198,21 @@ internal class FakeMediaStore : MediaStoreGateway {
         fenceFailure?.let { return it.left() }
         return SnapshotFence(fence.volumes.filterKeys { it in volumeNames }).right()
     }
+
+    val favoriteCalls = mutableListOf<String>()
+    var favoriteFailure: MediaStoreFailure? = null
+    var favoriteSet: (() -> List<StagedMedia>)? = null
+
+    override suspend fun favoriteIds(
+        volumeName: String,
+        scope: MediaAccessScope,
+    ): Either<MediaStoreFailure, Map<MediaKind, List<Long>>> {
+        favoriteCalls += volumeName
+        favoriteFailure?.let { return it.left() }
+        return (favoriteSet?.invoke() ?: rows).filter { it.volumeName == volumeName && it.isFavorite && scope.allows(it.kind) &&
+            !it.isPending && !it.isTrashed }.groupBy(StagedMedia::kind).mapValues { (_, values) -> values.map(StagedMedia::mediaStoreId) }
+            .right()
+    }
 }
 
 internal class FakeInvalidations : LibraryInvalidationSource {

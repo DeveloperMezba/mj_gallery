@@ -88,6 +88,7 @@ fun FoldersRoute(
     retainEmpty: Boolean = false,
     onOpenSearch: (() -> Unit)? = null,
     onLock: MediaLockAction? = null,
+    onFavorite: MediaFavoriteAction? = null,
 ) {
     val model: FoldersViewModel = viewModel(factory = hiltViewModelFactory)
     val covers: CollectionCoverViewModel = viewModel(factory = hiltViewModelFactory)
@@ -182,8 +183,9 @@ fun FoldersRoute(
         else selectionPins.lookup(stripScope, selectedKeys.toSet())
     }.collectAsStateWithLifecycle(SelectionPinLookup.Pending)
     val selectionPin = stripScope?.takeIf { selectedKeys.isNotEmpty() }?.let { scope ->
-        SelectionPin(pinLookup) { selectionPins.setPinned(scope, selectedKeys.toList(), pinLookup == SelectionPinLookup.Mixed); selection.clear() }
+        SelectionPin(pinLookup, SelectionPinPlace.FOLDER) { selectionPins.setPinned(scope, selectedKeys.toList(), pinLookup == SelectionPinLookup.Mixed); selection.clear() }
     }
+    val selectionFavorite = rememberSelectionFavorite(hiltViewModelFactory, selectionState, onFavorite, selection::clear)
     val identityParents = remember(folder, shortcuts) {
         (listOf(folder, folder?.parent) + shortcuts.map { it.id.parent }).distinct()
     }
@@ -223,7 +225,7 @@ fun FoldersRoute(
                 pagingIdentity = paging.identity,
                 preview = preview,
                 additionalActions = additionalActions,
-                selectionBar = if (selectionState.active) { { MediaSelectionBar(selectionState, selection::clear, selection::retry, onShare, onTrash, onTransfer, onHide, onDetails, onLock, pin = selectionPin) } } else null,
+                selectionBar = if (selectionState.active) { { MediaSelectionBar(selectionState, selection::clear, selection::retry, onShare, onTrash, onTransfer, onHide, onDetails, onLock, pin = selectionPin, favorite = selectionFavorite) } } else null,
                 coverPreview = coverPreview,
                 prefetch = previewPrefetchLifecycle,
                 onOpenFolder = onOpenFolder,

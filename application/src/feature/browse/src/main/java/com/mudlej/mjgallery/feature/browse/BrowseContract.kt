@@ -23,7 +23,6 @@ data class BrowseState<K : Any>(
     val content: BrowseContent<K>,
     val focusAnchor: BrowseFocusAnchor? = null,
     val gridColumns: Int = 3,
-    val favoritesOnly: Boolean = false,
     val searchActive: Boolean = false,
 ) {
     init { require(gridColumns >= 1) }
@@ -102,7 +101,6 @@ data class BrowseCallbacks<K : Any>(
     val onSearch: () -> Unit,
     val onToggleLayout: () -> Unit,
     val onSortOrGroup: () -> Unit,
-    val onToggleFavoritesFilter: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onOpenMedia: (K) -> Unit,
     val onOpenCollection: (BrowseCollection) -> Unit,

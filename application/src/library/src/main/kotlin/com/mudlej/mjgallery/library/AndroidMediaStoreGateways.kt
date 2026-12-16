@@ -230,6 +230,37 @@ class AndroidMediaStoreGateway @Inject constructor(
         captureFence(volumeNames)
     }
 
+    override suspend fun favoriteIds(
+        volumeName: String,
+        scope: MediaAccessScope,
+    ): Either<MediaStoreFailure, Map<MediaKind, List<Long>>> = withContext(ioDispatcher) {
+        var activeKind: MediaKind? = null
+        try {
+            val favorites = LinkedHashMap<MediaKind, List<Long>>()
+            for (kind in scope.inScopeKinds()) {
+                activeKind = kind
+                val ids = withCursor(volumeName, kind, ID_PROJECTION, "${MediaStore.MediaColumns.IS_FAVORITE} = 1", null) { cursor ->
+                    val column = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+                    buildList { while (cursor.moveToNext()) add(cursor.getLong(column)) }.right()
+                }
+                if (ids is Either.Left) return@withContext ids
+                favorites[kind] = (ids as Either.Right).value
+            }
+            favorites.right()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (cancelled: OperationCanceledException) {
+            currentCoroutineContext().ensureActive()
+            MediaStoreFailure.QueryUnavailable(volumeName, activeKind).left()
+        } catch (_: SecurityException) {
+            MediaStoreFailure.PermissionDenied(volumeName, activeKind).left()
+        } catch (_: IllegalArgumentException) {
+            MediaStoreFailure.QueryUnavailable(volumeName, activeKind).left()
+        } catch (_: SQLiteException) {
+            MediaStoreFailure.ProviderUnavailable(volumeName).left()
+        }
+    }
+
     private fun captureFence(volumeNames: Set<String>): Either<MediaStoreFailure, SnapshotFence> {
         val facts = LinkedHashMap<String, VolumeFence>(volumeNames.size)
         for (volume in volumeNames.sorted()) {
@@ -435,6 +466,7 @@ class AndroidMediaStoreGateway @Inject constructor(
                 getInt(getColumnIndexOrThrow(MediaStore.MediaColumns.IS_PENDING)) != 0,
             isTrashed =
                 getInt(getColumnIndexOrThrow(MediaStore.MediaColumns.IS_TRASHED)) != 0,
+            isFavorite = getInt(getColumnIndexOrThrow(MediaStore.MediaColumns.IS_FAVORITE)) != 0,
         )
     }
 
@@ -470,6 +502,7 @@ class AndroidMediaStoreGateway @Inject constructor(
             MediaStore.MediaColumns.IS_TRASHED,
             MediaStore.MediaColumns.DATE_EXPIRES,
             MediaStore.MediaColumns.GENERATION_ADDED,
+            MediaStore.MediaColumns.IS_FAVORITE,
         )
     }
 }

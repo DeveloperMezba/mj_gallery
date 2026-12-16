@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -27,7 +28,9 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -48,10 +51,11 @@ import com.mudlej.mjgallery.domain.navigation.SettingsPage
 import com.mudlej.mjgallery.preferences.AppLocale
 import com.mudlej.mjgallery.preferences.AppPalette
 import com.mudlej.mjgallery.preferences.AppTheme
+import com.mudlej.mjgallery.preferences.CollectionLayout
+import com.mudlej.mjgallery.preferences.GridSetting
 import com.mudlej.mjgallery.preferences.MediaGridDensity
 import com.mudlej.mjgallery.preferences.MediaGridSurface
 import com.mudlej.mjgallery.preferences.TimelineGridColumnChoice
-import com.mudlej.mjgallery.preferences.TimelineGridProfile
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -93,8 +97,8 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun albumAndFolderSettingsOfferIndependentNarrowAndWideChoices() {
-        val selected = CopyOnWriteArrayList<Triple<MediaGridSurface, TimelineGridProfile, MediaGridDensity>>()
+    fun eachGridRowSavesItsNarrowAndWideColumnsAndAlbumsLayoutTogetherWhenTheDialogCloses() {
+        val saved = CopyOnWriteArrayList<GridSetting>()
         compose.setContent {
             MjGalleryTheme {
                 SettingsPageScreen(
@@ -104,35 +108,38 @@ class SettingsScreenTest {
                         folderMediaGridDensity = MediaGridDensity.FOUR,
                         expandedFolderMediaGridDensity = MediaGridDensity.EIGHT,
                     ),
-                    callbacks = pageCallbacks().copy(onSelectMediaGridDensity = { surface, profile, density ->
-                        selected += Triple(surface, profile, density)
-                    }),
+                    callbacks = pageCallbacks().copy(onSetGrid = { saved += it }),
                 )
             }
         }
-        for ((target, surface, titles) in listOf(
-            Triple(SettingTarget.ALBUM_CONTENT_GRID, MediaGridSurface.ALBUM_CONTENT,
-                R.string.settings_album_content_compact_grid to R.string.settings_album_content_expanded_grid),
-            Triple(SettingTarget.FOLDER_MEDIA_GRID, MediaGridSurface.FOLDER_MEDIA,
-                R.string.settings_folder_media_compact_grid to R.string.settings_folder_media_expanded_grid),
-        )) {
+        val narrow = compose.activity.getString(R.string.settings_grid_narrow)
+        val wide = compose.activity.getString(R.string.settings_grid_wide)
+        val done = compose.activity.getString(R.string.settings_done)
+        listOf(
+            SettingTarget.ALBUM_CONTENT_GRID to R.string.settings_grid_album_photos,
+            SettingTarget.FOLDER_MEDIA_GRID to R.string.settings_grid_folder_photos,
+        ).forEach { (target, title) ->
             compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(tag(target)))
-            compose.onNodeWithText(compose.activity.getString(titles.first)).performClick()
-            compose.onNodeWithText(compose.activity.resources.getQuantityString(R.plurals.settings_columns, 2, 2)).performClick()
-            compose.onNodeWithText(compose.activity.getString(titles.second)).performClick()
-            compose.onNode(
-                hasText(compose.activity.resources.getQuantityString(R.plurals.settings_columns, 4, 4))
-                    .and(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)),
-            ).performClick()
-            assertEquals(surface, selected[selected.size - 2].first)
-            assertEquals(surface, selected.last().first)
+            compose.onNodeWithText(compose.activity.getString(title)).performClick()
+            compose.onNode(hasContentDescription(narrow, substring = true))
+                .performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+            compose.onNode(hasContentDescription(wide, substring = true))
+                .performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+            compose.onNodeWithText(done).performClick()
         }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(tag(SettingTarget.ALBUMS_GRID)))
+        compose.onNodeWithText(compose.activity.getString(R.string.settings_grid_albums)).performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.settings_layout_list)).performClick()
+        compose.onNode(hasContentDescription(narrow, substring = true)).assertDoesNotExist()
+        compose.onNodeWithText(done).performClick()
+
         assertEquals(
             listOf(
-                TimelineGridProfile.COMPACT, TimelineGridProfile.EXPANDED,
-                TimelineGridProfile.COMPACT, TimelineGridProfile.EXPANDED,
+                GridSetting(MediaGridSurface.ALBUM_CONTENT, 2, null),
+                GridSetting(MediaGridSurface.FOLDER_MEDIA, 2, null),
+                GridSetting(MediaGridSurface.ALBUMS, null, null, CollectionLayout.LIST),
             ),
-            selected.map { it.second },
+            saved,
         )
     }
 
@@ -310,13 +317,13 @@ class SettingsScreenTest {
 
         SettingsPage.entries.forEach { page ->
             compose.runOnIdle { shown = page to null }
-            val targets = SettingTarget.entries.filter { it.page == page }
+            val targets = SettingTarget.entries.filter { it.page == page }.map { it.row }.distinct()
             assertTrue(targets.isNotEmpty())
             targets.forEach { target ->
                 compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(tag(target)))
                 compose.onNodeWithTag(tag(target)).assertExists()
             }
-            SettingTarget.entries.filterNot { it.page == page }.forEach { target ->
+            SettingTarget.entries.filterNot { it.page == page || it.row != it }.forEach { target ->
                 compose.onNodeWithTag(tag(target)).assertDoesNotExist()
             }
         }
@@ -324,7 +331,7 @@ class SettingsScreenTest {
             compose.runOnIdle { shown = expected.page to expected }
             compose.waitUntil(timeoutMillis = 5_000) {
                 runCatching {
-                    compose.onNode(focusedTarget(expected)).assertExists()
+                    compose.onNode(focusedTarget(expected.row)).assertExists()
                     true
                 }.getOrDefault(false)
             }
@@ -358,6 +365,8 @@ class SettingsScreenTest {
             }
         }
         val rows = listOf(
+            "about-gallery-page" to AboutLink.GALLERY_PAGE,
+            "about-author" to AboutLink.AUTHOR,
             "about-license" to AboutLink.LICENSE,
             "about-issues" to AboutLink.ISSUES,
             "about-source" to AboutLink.SOURCE_CODE,
@@ -383,7 +392,15 @@ class SettingsScreenTest {
                 compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(rowTag))
                 compose.onNodeWithTag(rowTag).performClick()
             }
-            assertEquals(rows.map { it.second }, links.toList())
+            compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag("about-whats-new"))
+            compose.onNodeWithTag("about-whats-new").performClick()
+            compose.onNodeWithTag("whats-new").assertIsDisplayed()
+            val releases = hasText(context.getString(R.string.settings_whats_new_releases))
+                .or(hasText(compose.activity.getString(R.string.settings_whats_new_releases)))
+            compose.onNodeWithTag("whats-new-list").performScrollToNode(releases)
+            compose.onNode(releases).performClick()
+            compose.onNodeWithTag("whats-new").assertDoesNotExist()
+            assertEquals(rows.map { it.second } + AboutLink.RELEASES, links.toList())
             assertEquals(listOf("copy", "licenses", "diagnostics"), events.toList())
 
             compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag("about-privacy"))
@@ -501,7 +518,7 @@ class SettingsScreenTest {
         restoration.setContent {
             MjGalleryTheme {
                 SettingsPageScreen(
-                    state = pageState(SettingsPage.BROWSING, SettingTarget.EXPANDED_GRID),
+                    state = pageState(SettingsPage.BROWSING, SettingTarget.FOLDER_MEDIA_GRID),
                     callbacks = pageCallbacks(),
                     modifier = Modifier.height(300.dp),
                 )
@@ -509,7 +526,7 @@ class SettingsScreenTest {
         }
         compose.waitUntil(timeoutMillis = 5_000) {
             runCatching {
-                compose.onNode(focusedTarget(SettingTarget.EXPANDED_GRID)).assertExists()
+                compose.onNode(focusedTarget(SettingTarget.FOLDER_MEDIA_GRID)).assertExists()
                 true
             }.getOrDefault(false)
         }
@@ -528,7 +545,7 @@ class SettingsScreenTest {
             .boundsInRoot.top
 
         assertEquals(before, after, 1f)
-        compose.onNode(focusedTarget(SettingTarget.EXPANDED_GRID)).assertDoesNotExist()
+        compose.onNode(focusedTarget(SettingTarget.FOLDER_MEDIA_GRID)).assertDoesNotExist()
     }
 
     private fun resolvedSearchItems(context: Context): List<ResolvedSettingsSearchItem> =
@@ -564,7 +581,6 @@ class SettingsScreenTest {
         onSelectLocale = {},
         onSelectTheme = {},
         onSelectPalette = {},
-        onSelectTimelineGridColumns = { _, _ -> },
     )
     private fun focusedTarget(target: SettingTarget): SemanticsMatcher =
         isFocused().and(

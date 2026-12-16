@@ -120,6 +120,8 @@ fun ViewerScreen(
     pinned: Boolean? = null,
     onTogglePin: (() -> Unit)? = null,
     onWallpaper: ((com.mudlej.mjgallery.domain.media.MediaTile) -> Unit)? = null,
+    favorite: Boolean? = null,
+    onToggleFavorite: (() -> Unit)? = null,
     guardHide: (com.mudlej.mjgallery.domain.media.MediaTile, hide: (onHidden: () -> Unit) -> Unit) -> Unit = { _, hide -> hide {} },
 ) {
     val state by model.state.collectAsStateWithLifecycle()
@@ -342,7 +344,7 @@ fun ViewerScreen(
                 }
             }
         }
-        val actionable = state.confirmed && !pager.isScrollInProgress &&
+        val actionable = state.confirmed && !pager.isScrollInProgress && onSelectedPage &&
             state.pages.any { it.media.key == request.item.key && it.available }
         val video = model.video
         val gif = model.gif
@@ -366,7 +368,8 @@ fun ViewerScreen(
                     viewerCommands(request.collection.membership, onDetails != null, onTransfer != null, playing,
                         edit = onEdit != null && (if (request.item.mayAnimate()) trimmable else editable(request.item)),
                         lock = onLock != null, pinned = pinned.takeIf { onTogglePin != null },
-                        wallpaper = onWallpaper != null && request.item.key.kind == MediaKind.IMAGE),
+                        wallpaper = onWallpaper != null && request.item.key.kind == MediaKind.IMAGE,
+                        favorite = favorite.takeIf { onToggleFavorite != null }),
                     actionable, chromeInsets, onClose = close) { command ->
                     val item = request.item
                     when (command) {
@@ -383,6 +386,7 @@ fun ViewerScreen(
                         ViewerCommand.LOCK -> onLock?.invoke(item)
                         ViewerCommand.PIN, ViewerCommand.UNPIN -> onTogglePin?.invoke()
                         ViewerCommand.WALLPAPER -> onWallpaper?.invoke(item)
+                        ViewerCommand.FAVORITE, ViewerCommand.UNFAVORITE -> onToggleFavorite?.invoke()
                     }
                 }
             }

@@ -23,6 +23,7 @@ import com.mudlej.mjgallery.feature.editor.R as EditorR
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -31,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.mudlej.mjgallery.design.MjGalleryTheme
@@ -45,6 +47,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.mudlej.mjgallery.domain.media.MediaViewingRequest
 import com.mudlej.mjgallery.domain.media.pinScope
+import com.mudlej.mjgallery.domain.media.offersFavorite
 import com.mudlej.mjgallery.integration.DRAW_GATE_LIMIT_MS
 import com.mudlej.mjgallery.integration.HiddenAccess
 import com.mudlej.mjgallery.integration.secureForHidden
@@ -75,6 +78,7 @@ class ViewerActivity : AppCompatActivity() {
     @Inject lateinit var stills: StillZoomRenderer
     private val model: ViewerViewModel by viewModels()
     private val pinModel: com.mudlej.mjgallery.feature.viewer.ViewerPinViewModel by viewModels()
+    private val favoriteModel: com.mudlej.mjgallery.feature.browse.MediaFavoriteViewModel by viewModels()
     private val pinGuard: com.mudlej.mjgallery.feature.browse.PinGuardViewModel by viewModels()
     private val sharing: com.mudlej.mjgallery.feature.browse.MediaShareViewModel by viewModels()
     private val details: com.mudlej.mjgallery.feature.browse.MediaDetailsViewModel by viewModels()
@@ -179,6 +183,29 @@ class ViewerActivity : AppCompatActivity() {
                     val current = pinned
                     if (target == null || current == null) null else { { pinModel.setPinned(target.first, target.second, !current) } }
                 }
+                val favoriteTarget by remember {
+                    model.state.map { state -> state.request?.takeIf { it.collection.membership.offersFavorite }?.item?.key }
+                        .distinctUntilChanged()
+                }.collectAsState(null)
+                var favoriteState by remember { mutableStateOf<Pair<com.mudlej.mjgallery.domain.media.MediaKey, Boolean>?>(null) }
+                LaunchedEffect(favoriteTarget) {
+                    val key = favoriteTarget ?: return@LaunchedEffect
+                    favoriteModel.favorite(key).collect { favoriteState = key to it }
+                }
+                val favorite = favoriteTarget?.let { key -> favoriteState?.takeIf { it.first == key }?.second ?: false }
+                val toggleFavorite = remember(favoriteTarget, favoriteState) {
+                    val key = favoriteTarget
+                    val current = favoriteState?.takeIf { it.first == key }?.second
+                    val viewer = model
+                    if (key == null) null
+                    else { { if (current != null) favoriteModel.set(listOf(key), !current) { if (current) viewer.favoriteRemoved(key) } } }
+                }
+                val favoritesToOpen by favoriteModel.favoritesToOpen.collectAsState()
+                LaunchedEffect(favoritesToOpen) {
+                    if (!favoritesToOpen) return@LaunchedEffect
+                    favoriteModel.favoritesOpened()
+                    closeViewer(checkNotNull(model.state.value.request), openFavorites = true)
+                }
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                     com.mudlej.mjgallery.feature.browse.MediaManagementGate(mediaManagement,
                         contentRegion = { w, h -> com.mudlej.mjgallery.integration.hingeSafeContentRegion(this@ViewerActivity, w, h) }) {
@@ -200,10 +227,13 @@ class ViewerActivity : AppCompatActivity() {
                                     pinned = pinned,
                                     onTogglePin = togglePin,
                                     onWallpaper = ::setAsWallpaper,
+                                    favorite = favorite,
+                                    onToggleFavorite = toggleFavorite,
                                     guardHide = { item, hide -> pinGuard.items(listOf(item.key)) { removal ->
                                         hide { removal?.let(pinGuard::removePins) }
                                     } })
-                                MjSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+                                MjSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                                    .padding(bottom = com.mudlej.mjgallery.feature.viewer.ISLAND_CLEARANCE))
                             }
                             com.mudlej.mjgallery.feature.browse.MediaTransferBar(transfers, destination = null)
                         }
@@ -213,6 +243,8 @@ class ViewerActivity : AppCompatActivity() {
                         }
                         com.mudlej.mjgallery.feature.browse.PinGuardDialog(pinGuard, snackbar)
                         com.mudlej.mjgallery.feature.viewer.ViewerPinMessages(pinModel, snackbar)
+                        com.mudlej.mjgallery.feature.browse.MediaFavoriteFeedback(favoriteModel, snackbar,
+                            offersView = callingActivity != null)
                         com.mudlej.mjgallery.feature.browse.UnpinAfterTrash(pinGuard, mutations)
                         com.mudlej.mjgallery.feature.browse.MediaMutationDialogs(mutations, previews,
                             onCompleted = model::mutationCompleted)
@@ -281,10 +313,13 @@ class ViewerActivity : AppCompatActivity() {
         }
     }
 
-    private fun closeViewer(request: MediaViewingRequest) {
+    private fun closeViewer(request: MediaViewingRequest) = closeViewer(request, openFavorites = false)
+
+    private fun closeViewer(request: MediaViewingRequest, openFavorites: Boolean) {
         model.close()
         if (model.closedByHide) hideTips.request()
-        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_REQUEST, request.toViewerBundle()))
+        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_REQUEST, request.toViewerBundle())
+            .apply { if (openFavorites) putExtra(EXTRA_OPEN_FAVORITES, true) })
         finish()
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)
@@ -298,6 +333,7 @@ class ViewerActivity : AppCompatActivity() {
     companion object {
         private const val EDITING = "com.mudlej.mjgallery.VIEWER_EDITING"
         const val EXTRA_REQUEST = "com.mudlej.mjgallery.VIEWER_REQUEST"
+        const val EXTRA_OPEN_FAVORITES = "com.mudlej.mjgallery.VIEWER_OPEN_FAVORITES"
         private const val EXTRA_HANDOFF = "com.mudlej.mjgallery.VIEWER_FRAME"
         fun intent(context: Context, request: MediaViewingRequest, handoff: String? = null): Intent =
             Intent(context, ViewerActivity::class.java).putExtra(EXTRA_REQUEST, request.toViewerBundle())

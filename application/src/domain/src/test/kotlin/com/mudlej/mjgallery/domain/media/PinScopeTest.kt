@@ -14,8 +14,9 @@ class PinScopeTest {
         assertEquals(PinScope.Timeline, MediaCollectionMembership.Timeline.pinScope)
     }
 
-    @Test fun `Search, Hidden, Trash and Locked have no pin scope`() {
+    @Test fun `Search, Hidden, Trash, Locked and Favorites have no pin scope`() {
         assertNull(MediaCollectionMembership.Search("cat").pinScope)
+        assertNull(MediaCollectionMembership.Favorites.pinScope)
         assertNull(MediaCollectionMembership.Hidden().pinScope)
         assertNull(MediaCollectionMembership.Trash().pinScope)
         assertNull(MediaCollectionMembership.Locked.pinScope)

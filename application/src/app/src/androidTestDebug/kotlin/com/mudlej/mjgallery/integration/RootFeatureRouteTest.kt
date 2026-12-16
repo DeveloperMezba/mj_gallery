@@ -69,7 +69,7 @@ class RootFeatureRouteTest {
                     BrowseContent.PermissionRequired(com.mudlej.mjgallery.design.MjPermissionScope.IMAGES_AND_VIDEOS),
                 ),
                 BrowseCallbacks(
-                    {}, {}, {}, {}, { settingsRequests.incrementAndGet() }, {}, {}, {}, {}, {},
+                    {}, {}, {}, { settingsRequests.incrementAndGet() }, {}, {}, {}, {}, {},
                     { requests.incrementAndGet() }, {},
                 ),
             )

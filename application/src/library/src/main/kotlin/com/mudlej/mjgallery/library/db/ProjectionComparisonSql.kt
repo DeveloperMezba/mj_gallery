@@ -4,7 +4,7 @@ internal const val REPLACEMENT_ROWS_DIFFER = """
     WITH active_rows AS (
         SELECT m.volumeName, m.kind, m.mediaStoreId, m.relativePath, m.displayName, m.mimeType,
                m.width, m.height, m.durationMillis, m.timelineInstant, m.dateAdded,
-               m.generationModified, m.size
+               m.generationModified, m.size, m.isFavorite
         FROM media_item AS m
         JOIN access_state AS a
           ON a.singletonId = 1 AND a.phase = 'READY'
@@ -18,7 +18,7 @@ internal const val REPLACEMENT_ROWS_DIFFER = """
     ), staged_rows AS (
         SELECT s.volumeName, s.kind, s.mediaStoreId, s.relativePath, s.displayName, s.mimeType,
                s.width, s.height, s.durationMillis, s.timelineInstant, s.dateAdded,
-               s.generationModified, s.size
+               s.generationModified, s.size, s.isFavorite
         FROM reconcile_staging AS s
         WHERE s.runId = :runId AND s.candidateAccessEpoch = :expectedEpoch
           AND s.isPending = 0 AND s.isTrashed = 0
@@ -54,6 +54,7 @@ internal const val STAGED_VOLUME_ROWS_DIFFER = """
                 AND m.dateAdded = s.dateAdded
                 AND m.generationModified = s.generationModified
                 AND m.size = s.size
+                AND m.isFavorite = s.isFavorite
           )
     )
 """

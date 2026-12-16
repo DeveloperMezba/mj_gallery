@@ -50,6 +50,14 @@
     <string name="memories_story_previous_day">Previous day</string>
     <string name="memories_story_next_day">Next day</string>
     <string name="memories_story_day_description">%1$s, %2$s</string>
+    <string name="memories_favorites">Favorites</string>
+    <string name="memories_play_favorites">Play favorites</string>
+    <string name="memories_open_favorites">Open favorites</string>
+    <string name="memories_favorites_description">%1$s, %2$s</string>
+    <plurals name="memories_favorites_count">
+        <item quantity="one">%1$s item</item>
+        <item quantity="other">%1$s items</item>
+    </plurals>
     <string name="memories_choose_albums">Choose albums</string>
     <string name="memories_albums_title">Albums in Memories</string>
     <string name="memories_albums_message">Memories use these albums.</string>

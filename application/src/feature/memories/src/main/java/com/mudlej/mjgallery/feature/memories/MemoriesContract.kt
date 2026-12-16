@@ -1,11 +1,19 @@
 package com.mudlej.mjgallery.feature.memories
 
 import androidx.compose.runtime.Immutable
+import com.mudlej.mjgallery.domain.media.MediaTile
 import com.mudlej.mjgallery.library.MemoryCard
 import java.time.LocalDate
 import java.time.ZoneId
 
 data class MemoryDay(val today: LocalDate, val zone: ZoneId)
+
+@Immutable
+data class MemoryFavorites(val count: Int, val covers: List<MediaTile>) {
+    init {
+        require(count > 0)
+    }
+}
 
 sealed interface MemoriesScreenState {
     data object Opening : MemoriesScreenState

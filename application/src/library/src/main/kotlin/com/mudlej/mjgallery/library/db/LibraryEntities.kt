@@ -67,6 +67,8 @@ data class VolumeCheckpointEntity(
     val mounted: Boolean,
     val reconcileState: ReconcileState,
     val committedAccessEpoch: Long,
+    @ColumnInfo(defaultValue = "0")
+    val favoritesPending: Boolean = false,
 ) {
     internal fun isTimelineReady(accessEpoch: Long): Boolean =
         committedAccessEpoch == accessEpoch && mounted && reconcileState == ReconcileState.READY
@@ -136,6 +138,11 @@ internal data class CheckpointPresentation(
                 "mediaStoreIdSortValue",
             ],
         ),
+        Index(
+            name = MEDIA_FAVORITE_INDEX,
+            value = ["isFavorite", "accessEpoch", "timelineSortInstant", "dateAddedSortValue", "volumeName", "kind",
+                "mediaStoreIdSortValue"],
+        ),
     ],
 )
 data class MediaItemEntity(
@@ -164,6 +171,8 @@ data class MediaItemEntity(
     val dateTakenMillis: Long? = null,
     @ColumnInfo(defaultValue = "''")
     val displayNameSearch: String = searchFold(displayName),
+    @ColumnInfo(defaultValue = "0")
+    val isFavorite: Boolean = false,
 ) {
     init {
         require(timelineSortInstant == descendingTimelineComponent(timelineInstant))
@@ -277,6 +286,7 @@ data class ReconcileStagingEntity(
     @ColumnInfo(defaultValue = "''") val nameSortKey: String = mediaNameSortKey(displayName),
     val dateTakenMillis: Long? = null,
     @ColumnInfo(defaultValue = "0") val fileDated: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false,
 )
 
 data class PublishedProjection(

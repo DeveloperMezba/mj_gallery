@@ -3,6 +3,8 @@ package com.mudlej.mjgallery.feature.memories
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import arrow.core.Either
+import com.mudlej.mjgallery.domain.media.MediaTile
+import com.mudlej.mjgallery.library.Favorites
 import com.mudlej.mjgallery.library.LibraryCoordinator
 import com.mudlej.mjgallery.library.LibraryState
 import com.mudlej.mjgallery.library.MemoriesReader
@@ -14,6 +16,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -33,14 +37,21 @@ internal class MemoriesViewModel(
     private val progress: MemoryProgressStore,
     private val retryLibrary: () -> Unit,
     private val requestRefresh: (RefreshTrigger) -> Unit,
+    favoriteCovers: Flow<MemoryFavorites?> = flowOf(null),
 ) : ViewModel() {
     @Inject
-    constructor(coordinator: LibraryCoordinator, reader: MemoriesReader, progress: MemoryProgressStore) : this(
+    constructor(
+        coordinator: LibraryCoordinator,
+        reader: MemoriesReader,
+        progress: MemoryProgressStore,
+        favorites: Favorites,
+    ) : this(
         coordinator.state,
         reader,
         progress,
         coordinator::retry,
         coordinator::requestRefresh,
+        memoryFavoritesSummary(favorites.observeCount(), favorites.observeNewest(FAVORITE_COVERS)),
     )
 
     private val day = MutableStateFlow<MemoryDay?>(null)
@@ -55,6 +66,9 @@ internal class MemoriesViewModel(
     ) { access, day, _ -> access to day }
         .transformLatest { (access, day) -> present(access, day) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), MemoriesScreenState.Opening)
+
+    val favorites: StateFlow<MemoryFavorites?> = favoriteCovers.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     fun updateDay(today: LocalDate, zone: ZoneId) {
         day.value = MemoryDay(today, zone)
@@ -111,8 +125,12 @@ internal class MemoriesViewModel(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+        const val FAVORITE_COVERS = 4
     }
 }
+
+internal fun memoryFavoritesSummary(counts: Flow<Int>, newest: Flow<List<MediaTile>>): Flow<MemoryFavorites?> =
+    combine(counts, newest) { count, covers -> if (count > 0) MemoryFavorites(count, covers) else null }
 
 internal fun TimelineReaderFailure.isTransient() =
     this == TimelineReaderFailure.NOT_READY || this == TimelineReaderFailure.STALE_GENERATION

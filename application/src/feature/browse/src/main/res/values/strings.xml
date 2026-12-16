@@ -28,7 +28,6 @@
     <string name="browse_show_list">List</string>
     <string name="browse_sort_group">Sort and group</string>
     <string name="browse_favorites">Favorites</string>
-    <string name="browse_all_media">All media</string>
     <string name="browse_empty_library_title">No accessible media</string>
     <string name="browse_empty_library_message">No accessible photos or videos.</string>
     <string name="browse_empty_selection_title">Your selected set is empty</string>

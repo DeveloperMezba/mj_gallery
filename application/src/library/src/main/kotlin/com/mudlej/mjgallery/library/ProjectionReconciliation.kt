@@ -149,6 +149,7 @@ internal class ProjectionReconciliation(
             if (!checkpoint.compatibleWith(fence, projection.accessEpoch)) {
                 return@staged ReconciliationOutcome.RESET_REQUIRED
             }
+            val favorites = if (checkpoint.favoritesPending) mediaStore.favoriteIds(volume, projection.scope).getOrNull() else null
             gates.withVolume(volume) {
                 val validation = validate(
                     projection.scope, setOf(volume), SnapshotFence(mapOf(volume to fence)),
@@ -161,6 +162,7 @@ internal class ProjectionReconciliation(
                         expectedScope = projection.scope,
                         volumeFence = checkpoint.copy(durableGeneration = fence.generation),
                         activeIds = run.activeIds(),
+                        favoriteIds = favorites,
                     )
                 }
                 if (if (run.idSweepAfterGeneration == null) afterFullSweep(setOf(volume), commit) else commit()) {

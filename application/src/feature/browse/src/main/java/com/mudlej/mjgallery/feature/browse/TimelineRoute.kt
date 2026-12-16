@@ -111,6 +111,7 @@ fun TimelineRoute(
     onOpenSearch: (() -> Unit)? = null,
     pick: MediaPick? = null,
     onLock: MediaLockAction? = null,
+    onFavorite: MediaFavoriteAction? = null,
 ) {
     val legacyState: LegacyTimelineSavedState? = legacyViewModelStoreOwner?.let { owner ->
         viewModel(viewModelStoreOwner = owner, key = LEGACY_TIMELINE_ACTIVITY_VIEW_MODEL_KEY) {
@@ -300,8 +301,9 @@ fun TimelineRoute(
         else selectionPins.lookup(stripScope, selectedKeys.toSet())
     }.collectAsStateWithLifecycle(SelectionPinLookup.Pending)
     val selectionPin = stripScope?.takeIf { selectedKeys.isNotEmpty() }?.let { scope ->
-        SelectionPin(pinLookup) { selectionPins.setPinned(scope, selectedKeys.toList(), pinLookup == SelectionPinLookup.Mixed); selection.clear() }
+        SelectionPin(pinLookup, if (album != null) SelectionPinPlace.ALBUM else SelectionPinPlace.TIMELINE) { selectionPins.setPinned(scope, selectedKeys.toList(), pinLookup == SelectionPinLookup.Mixed); selection.clear() }
     }
+    val selectionFavorite = rememberSelectionFavorite(hiltViewModelFactory, selectionState, onFavorite, selection::clear)
     val pinnedStrip: (@Composable () -> Unit)? = if (pinnedItems.isEmpty()) null else {
         { PinnedStrip(pinnedItems, stripPreview, pinnedReturn.glowKey, expanded = stripExpanded, returnTarget = pinnedReturn.target) }
     }
@@ -320,7 +322,7 @@ fun TimelineRoute(
             ),
             callbacks = callbacks,
             preview = preview,
-            selectionBar = if (selectionState.active) { { MediaSelectionBar(selectionState, selection::clear, selection::retry, onShare, onTrash, onTransfer, onHide, onDetails, onLock, pin = selectionPin) } } else null,
+            selectionBar = if (selectionState.active) { { MediaSelectionBar(selectionState, selection::clear, selection::retry, onShare, onTrash, onTransfer, onHide, onDetails, onLock, pin = selectionPin, favorite = selectionFavorite) } } else null,
             previewPrefetchLifecycle = previewPrefetchLifecycle,
             neighborLookup = content?.let { displayed ->
                 { anchor, direction, limit -> model.warmupNeighbors(displayed.generationIdentity.query,

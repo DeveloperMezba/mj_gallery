@@ -16,6 +16,8 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.SwipeDown
 import androidx.compose.material.icons.rounded.Wallpaper
@@ -51,12 +53,14 @@ import com.mudlej.mjgallery.design.mjGroupPosition
 private class WhatsNewChange(val icon: ImageVector, val title: Int, val body: Int)
 
 private val CurrentChanges = listOf(
+    WhatsNewChange(Icons.Rounded.Favorite, R.string.settings_whats_new_favorites_title, R.string.settings_whats_new_favorites_body),
     WhatsNewChange(Icons.Rounded.PushPin, R.string.settings_whats_new_pins_title, R.string.settings_whats_new_pins_body),
     WhatsNewChange(Icons.Rounded.CreateNewFolder, R.string.settings_whats_new_shortcuts_title, R.string.settings_whats_new_shortcuts_body),
     WhatsNewChange(Icons.Rounded.SwipeDown, R.string.settings_whats_new_swipe_title, R.string.settings_whats_new_swipe_body),
     WhatsNewChange(Icons.Rounded.Wallpaper, R.string.settings_whats_new_wallpaper_title, R.string.settings_whats_new_wallpaper_body),
     WhatsNewChange(Icons.Rounded.ZoomIn, R.string.settings_whats_new_zoom_title, R.string.settings_whats_new_zoom_body),
     WhatsNewChange(Icons.Rounded.GridView, R.string.settings_whats_new_grids_title, R.string.settings_whats_new_grids_body),
+    WhatsNewChange(Icons.Rounded.MoreVert, R.string.settings_whats_new_menus_title, R.string.settings_whats_new_menus_body),
     WhatsNewChange(Icons.Rounded.Build, R.string.settings_whats_new_fixes_title, R.string.settings_whats_new_fixes_body),
 )
 

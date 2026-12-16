@@ -294,6 +294,8 @@
     <string name="settings_whats_new_summary">ما الذي تغيّر في هذا الإصدار</string>
     <string name="settings_whats_new_section">في هذا التحديث</string>
     <string name="settings_whats_new_releases">كل الإصدارات</string>
+    <string name="settings_whats_new_favorites_title">المفضلة</string>
+    <string name="settings_whats_new_favorites_body">انقر على القلب في العارض لإضافة صورة إلى المفضلة. تجد مفضلتك في بطاقة أعلى الذكريات، ويمكنك تشغيلها كقصة أو فتحها من البحث.</string>
     <string name="settings_whats_new_pins_title">تثبيت الألبومات والمجلدات والصور</string>
     <string name="settings_whats_new_pins_body">أبقِ الألبومات والمجلدات التي تستخدمها أكثر في الأعلى، وثبّت الصور ومقاطع الفيديو في صف المثبّتة أعلى المخطط الزمني أو الألبوم أو المجلد.</string>
     <string name="settings_whats_new_shortcuts_title">اختصارات المجلدات</string>
@@ -306,6 +308,8 @@
     <string name="settings_whats_new_zoom_body">النقرة المزدوجة الأولى تملأ الشاشة، والتالية تكبّر أكثر. اختر الطريقة والمستوى من الإعدادات.</string>
     <string name="settings_whats_new_grids_title">إعدادات شبكة أبسط</string>
     <string name="settings_whats_new_grids_body">إعداد واحد لكل صفحة لحجم الشبكة على الشاشات الضيقة والعريضة.</string>
+    <string name="settings_whats_new_menus_title">قوائم أقصر</string>
+    <string name="settings_whats_new_menus_body">صار النسخ والنقل في صف واحد، ويذكر التثبيت أين تُثبَّت الصورة، وتنتهي قائمة العارض بالنقل إلى المهملات.</string>
     <string name="settings_whats_new_fixes_title">إصلاحات</string>
     <string name="settings_whats_new_fixes_body">يعرض المخطط الزمني مؤشر تحميل عند تحميل مكتبتك أول مرة، ولم تعد المجلدات تبقى على التحميل بعد تشغيل الشاشة من جديد.</string>
 </resources>

@@ -282,6 +282,8 @@
     <string name="settings_whats_new_summary">What changed in this version</string>
     <string name="settings_whats_new_section">In this update</string>
     <string name="settings_whats_new_releases">All releases</string>
+    <string name="settings_whats_new_favorites_title">Favorites</string>
+    <string name="settings_whats_new_favorites_body">Tap the heart in the viewer to add a favorite. Find your favorites on a card at the top of Memories, play them as a story, or open them from Search.</string>
     <string name="settings_whats_new_pins_title">Pin albums, folders and photos</string>
     <string name="settings_whats_new_pins_body">Keep the albums and folders you use most at the top, and pin photos and videos in a Pinned row at the top of the Timeline, an album or a folder.</string>
     <string name="settings_whats_new_shortcuts_title">Folder shortcuts</string>
@@ -294,6 +296,8 @@
     <string name="settings_whats_new_zoom_body">The first double tap fills the screen, the next one zooms closer. Choose the style and level in Settings.</string>
     <string name="settings_whats_new_grids_title">Simpler grid settings</string>
     <string name="settings_whats_new_grids_body">One setting per page for the grid size on narrow and wide screens.</string>
+    <string name="settings_whats_new_menus_title">Shorter menus</string>
+    <string name="settings_whats_new_menus_body">Copy and Move share one row, Pin says where the photo is pinned, and the viewer menu ends with Move to Trash.</string>
     <string name="settings_whats_new_fixes_title">Fixes</string>
     <string name="settings_whats_new_fixes_body">The Timeline shows a loading indicator the first time your library loads, and Folders no longer stay on loading after the screen turns back on.</string>
 </resources>

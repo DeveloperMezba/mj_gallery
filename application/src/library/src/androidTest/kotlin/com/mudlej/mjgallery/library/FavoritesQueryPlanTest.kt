@@ -41,8 +41,8 @@ class FavoritesQueryPlanTest {
         for ((label, query) in listOf("count" to sql.count(), "ordinal" to sql.countBefore(anchor), "start" to sql.start(60),
             "after" to sql.after(anchor, 60), "atOrAfter" to sql.atOrAfter(anchor, 60), "before" to sql.before(anchor, 60))) {
             val plan = database.plan(query)
-            assertTrue("$label $plan", plan.any { it.startsWith("SEARCH m USING") && MEDIA_FAVORITE_INDEX in it })
-            assertFalse("$label $plan", plan.any { "TEMP B-TREE" in it || it.startsWith("SCAN m") })
+            assertTrue("$label $plan", plan.any { SEARCH_M.containsMatchIn(it) && MEDIA_FAVORITE_INDEX in it })
+            assertFalse("$label $plan", plan.any { "TEMP B-TREE" in it || SCAN_M.containsMatchIn(it) })
         }
         val exact = database.plan(sql.exact(key(5)))
         assertTrue("$exact", exact.any { "sqlite_autoindex_media_item_1" in it || "PRIMARY KEY" in it })
@@ -129,3 +129,6 @@ class FavoritesQueryPlanTest {
         val PATHS = listOf("DCIM/Camera/", "Pictures/Trips/2024/", "Download/")
     }
 }
+
+private val SEARCH_M = Regex("^SEARCH (TABLE \\w+ AS )?m USING")
+private val SCAN_M = Regex("^SCAN (TABLE \\w+ AS )?m\\b")

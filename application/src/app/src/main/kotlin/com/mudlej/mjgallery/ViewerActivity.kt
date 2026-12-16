@@ -192,7 +192,7 @@ class ViewerActivity : AppCompatActivity() {
                     val key = favoriteTarget ?: return@LaunchedEffect
                     favoriteModel.favorite(key).collect { favoriteState = key to it }
                 }
-                val favorite = favoriteTarget?.let { favoriteState?.second ?: false }
+                val favorite = favoriteTarget?.let { key -> favoriteState?.takeIf { it.first == key }?.second ?: false }
                 val toggleFavorite = remember(favoriteTarget, favoriteState) {
                     val key = favoriteTarget
                     val current = favoriteState?.takeIf { it.first == key }?.second

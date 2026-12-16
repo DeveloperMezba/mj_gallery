@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.Dispatchers
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -156,8 +158,19 @@ class MediaFavoriteViewModelTest {
 
     private fun key(id: Long) = requireNotNull(MediaKey.create("external_primary", MediaKind.IMAGE, id).getOrNull())
 
+    @Test
+    fun `the selection lookup follows a favorite swapped in another app that leaves the count unchanged`() = runBlocking {
+        val favorites = FakeFavorites(favorite = setOf(key(1)))
+        val seen = mutableListOf<SelectionFavoriteLookup>()
+        val job = launch(Dispatchers.Unconfined) { SelectionFavoriteViewModel(favorites).lookup(setOf(key(1))).toList(seen) }
+        favorites.favorite = setOf(key(2))
+        favorites.changes.value++
+        job.cancel()
+        assertEquals(listOf(SelectionFavoriteLookup.Pending, SelectionFavoriteLookup.AllFavorite, SelectionFavoriteLookup.Mixed), seen)
+    }
+
     private class FakeFavorites(
-        private val favorite: Set<MediaKey> = emptySet(),
+        var favorite: Set<MediaKey> = emptySet(),
         private val refuse: Boolean = false,
         private val failApply: Boolean = false,
         private val failLookup: Boolean = false,
@@ -168,6 +181,8 @@ class MediaFavoriteViewModelTest {
 
         override fun observeCount(): Flow<Int> = if (silent) emptyFlow() else MutableStateFlow(favorite.size)
         override fun observeNewest(limit: Int): Flow<List<MediaTile>> = emptyFlow()
+        val changes = MutableStateFlow(0)
+        override fun observeChanges(): Flow<Unit> = if (silent) emptyFlow() else changes.map { }
         override fun observeFavorite(key: MediaKey): Flow<Boolean> = MutableStateFlow(key in favorite)
         override suspend fun favoritesAmong(keys: Collection<MediaKey>): Set<MediaKey> {
             if (failLookup) throw SQLiteException("busy")

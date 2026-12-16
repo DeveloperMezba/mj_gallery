@@ -131,8 +131,11 @@ internal class AndroidEditStorage @Inject constructor(
             val before = exact.stable(key, version).getOrNull() ?: return@withVolume Either.Left(EditCommitFailure.VERIFY_FAILED)
             if (before.isPending) {
                 if (!owned(uri, row, pending = true)) return@withVolume Either.Left(EditCommitFailure.VERIFY_FAILED)
+                val favorite = when (val read = convertedFavorite(row)) {
+                    is Either.Left -> return@withVolume read
+                    is Either.Right -> read.value
+                }
                 carryHidden(row, before.dateAdded)
-                val favorite = convertedFavorite(row)
                 resolver.update(uri, ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueTransferName(resolver, folder, row.copyName(), row.outputId,
                         placement.directory(folder)))
@@ -344,8 +347,11 @@ internal class AndroidEditStorage @Inject constructor(
             dateModifiedSeconds = modified, size = row.stagedBytes))) }
     }
 
-    private suspend fun convertedFavorite(row: EditCommitEntity): Boolean =
-        row.mode == EditCommitMode.CONVERT.name && stableSource(row)?.isFavorite == true
+    private suspend fun convertedFavorite(row: EditCommitEntity): Either<EditCommitFailure, Boolean> {
+        if (row.mode != EditCommitMode.CONVERT.name) return Either.Right(false)
+        return exact.stable(row.key, row.originalVersion)
+            .fold({ Either.Left(EditCommitFailure.PROVIDER_FAILED) }, { Either.Right(it?.isFavorite == true) })
+    }
 
     private suspend fun carryHidden(row: EditCommitEntity, dateAdded: Long) {
         if (row.mode != EditCommitMode.CONVERT.name) return

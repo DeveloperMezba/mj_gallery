@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withContext
@@ -40,6 +41,7 @@ interface Favorites {
     fun observeNewest(limit: Int): Flow<List<MediaTile>>
     fun observeFavorite(key: MediaKey): Flow<Boolean>
     suspend fun favoritesAmong(keys: Collection<MediaKey>): Set<MediaKey>
+    fun observeChanges(): Flow<Unit>
     fun paging(anchor: TimelinePosition? = null): Flow<PagingData<MediaTile>>
     suspend fun window(anchor: TimelinePosition): Either<TimelineReaderFailure, ViewerWindow>
     suspend fun exact(key: MediaKey): Either<TimelineReaderFailure, MediaTile?>
@@ -75,6 +77,8 @@ class RoomFavorites @Inject constructor(
         .mapLatest { hiddenRead { dao.favorite(key.volumeName, key.kind, key.mediaStoreId) == true } }
         .mapNotNull { it.getOrNull() }
         .distinctUntilChanged()
+
+    override fun observeChanges(): Flow<Unit> = database.invalidationTracker.createFlow(*FAVORITE_TABLES).map { }
 
     override suspend fun favoritesAmong(keys: Collection<MediaKey>): Set<MediaKey> = logged {
         val favorites = HashSet<MediaKey>()

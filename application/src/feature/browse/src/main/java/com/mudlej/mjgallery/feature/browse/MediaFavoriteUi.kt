@@ -27,6 +27,7 @@ import com.mudlej.mjgallery.library.Favorites
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -75,7 +76,7 @@ internal class SelectionFavorite(val lookup: SelectionFavoriteLookup, val toggle
 internal class SelectionFavoriteViewModel @Inject constructor(private val favorites: Favorites) : ViewModel() {
     fun lookup(keys: Set<MediaKey>): Flow<SelectionFavoriteLookup> = flow {
         emit(SelectionFavoriteLookup.Pending)
-        favorites.observeCount().collect {
+        favorites.observeChanges().collect {
             emit(
                 try {
                     if (keys.isNotEmpty() && favorites.favoritesAmong(keys).size == keys.size) SelectionFavoriteLookup.AllFavorite
@@ -85,7 +86,7 @@ internal class SelectionFavoriteViewModel @Inject constructor(private val favori
                 },
             )
         }
-    }
+    }.distinctUntilChanged()
 
     val count: Flow<Int> get() = favorites.observeCount()
 }

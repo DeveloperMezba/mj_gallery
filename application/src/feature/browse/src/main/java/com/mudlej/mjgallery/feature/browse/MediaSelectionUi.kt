@@ -110,18 +110,18 @@ internal fun MediaSelectionBar(state: MediaSelectionState, onClear: () -> Unit, 
                 if (pin != null) {
                     when (pin.lookup) {
                         SelectionPinLookup.AllPinned ->
-                            add(MjOverflowItem(stringResource(R.string.browse_unpin), enabled, Icons.Outlined.PushPin) { pin.toggle() })
+                            add(MjOverflowItem(stringResource(pin.place.unpinLabel()), enabled, Icons.Outlined.PushPin) { pin.toggle() })
                         SelectionPinLookup.Mixed ->
-                            add(MjOverflowItem(stringResource(R.string.browse_pin), enabled, Icons.Rounded.PushPin) { pin.toggle() })
+                            add(MjOverflowItem(stringResource(pin.place.pinLabel()), enabled, Icons.Rounded.PushPin) { pin.toggle() })
                         else -> Unit
                     }
                 }
                 if (onTransfer != null) {
-                    add(MjOverflowItem(stringResource(R.string.browse_transfer_copy), enabled, Icons.Rounded.ContentCopy) {
-                        onTransfer(TransferKind.COPY, state.items.values.toList(), onClear)
-                    })
-                    add(MjOverflowItem(stringResource(R.string.browse_transfer_move), enabled, Icons.AutoMirrored.Rounded.DriveFileMove) {
+                    val move = MjOverflowItem(stringResource(R.string.browse_transfer_move), enabled, Icons.AutoMirrored.Rounded.DriveFileMove) {
                         onTransfer(TransferKind.MOVE, state.items.values.toList(), onClear)
+                    }
+                    add(MjOverflowItem(stringResource(R.string.browse_transfer_copy), enabled, Icons.Rounded.ContentCopy, pairedWith = move) {
+                        onTransfer(TransferKind.COPY, state.items.values.toList(), onClear)
                     })
                 }
                 if (onHide != null) add(MjOverflowItem(stringResource(R.string.browse_hide), enabled, Icons.Rounded.VisibilityOff) {
@@ -138,6 +138,18 @@ internal fun MediaSelectionBar(state: MediaSelectionState, onClear: () -> Unit, 
             if (overflow.isNotEmpty()) MjOverflowMenu(overflow, inTopAppBar = true)
         },
     )
+}
+
+private fun SelectionPinPlace.pinLabel(): Int = when (this) {
+    SelectionPinPlace.TIMELINE -> R.string.browse_pin_timeline
+    SelectionPinPlace.ALBUM -> R.string.browse_pin_in_album
+    SelectionPinPlace.FOLDER -> R.string.browse_pin_in_folder
+}
+
+private fun SelectionPinPlace.unpinLabel(): Int = when (this) {
+    SelectionPinPlace.TIMELINE -> R.string.browse_unpin_timeline
+    SelectionPinPlace.ALBUM -> R.string.browse_unpin_from_album
+    SelectionPinPlace.FOLDER -> R.string.browse_unpin_from_folder
 }
 
 internal fun MediaSelectionState.detailsTarget(): MediaTile? = items.values.singleOrNull()?.takeIf { verified }

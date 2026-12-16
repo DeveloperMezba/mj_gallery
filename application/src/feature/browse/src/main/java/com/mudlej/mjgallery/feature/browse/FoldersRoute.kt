@@ -183,7 +183,7 @@ fun FoldersRoute(
         else selectionPins.lookup(stripScope, selectedKeys.toSet())
     }.collectAsStateWithLifecycle(SelectionPinLookup.Pending)
     val selectionPin = stripScope?.takeIf { selectedKeys.isNotEmpty() }?.let { scope ->
-        SelectionPin(pinLookup) { selectionPins.setPinned(scope, selectedKeys.toList(), pinLookup == SelectionPinLookup.Mixed); selection.clear() }
+        SelectionPin(pinLookup, SelectionPinPlace.FOLDER) { selectionPins.setPinned(scope, selectedKeys.toList(), pinLookup == SelectionPinLookup.Mixed); selection.clear() }
     }
     val selectionFavorite = rememberSelectionFavorite(hiltViewModelFactory, selectionState, onFavorite, selection::clear)
     val identityParents = remember(folder, shortcuts) {

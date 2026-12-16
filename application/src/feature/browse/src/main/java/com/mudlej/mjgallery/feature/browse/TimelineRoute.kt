@@ -301,7 +301,7 @@ fun TimelineRoute(
         else selectionPins.lookup(stripScope, selectedKeys.toSet())
     }.collectAsStateWithLifecycle(SelectionPinLookup.Pending)
     val selectionPin = stripScope?.takeIf { selectedKeys.isNotEmpty() }?.let { scope ->
-        SelectionPin(pinLookup) { selectionPins.setPinned(scope, selectedKeys.toList(), pinLookup == SelectionPinLookup.Mixed); selection.clear() }
+        SelectionPin(pinLookup, if (album != null) SelectionPinPlace.ALBUM else SelectionPinPlace.TIMELINE) { selectionPins.setPinned(scope, selectedKeys.toList(), pinLookup == SelectionPinLookup.Mixed); selection.clear() }
     }
     val selectionFavorite = rememberSelectionFavorite(hiltViewModelFactory, selectionState, onFavorite, selection::clear)
     val pinnedStrip: (@Composable () -> Unit)? = if (pinnedItems.isEmpty()) null else {

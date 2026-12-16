@@ -116,7 +116,7 @@ internal fun FavoritesGrid(
         val cellPx = with(LocalDensity.current) {
             (constraints.maxWidth - padding.roundToPx() * 2 - gap.roundToPx() * (columns - 1)) / columns
         }.coerceAtLeast(1)
-        LaunchedEffect(presentation.generation, entries) {
+        LaunchedEffect(presentation.generation, entries, cellPx) {
             if (presentation.positioned || entries.isEmpty()) return@LaunchedEffect
             val target = presentation.anchor?.key
             val index = if (target == null) 0 else entries.mediaIndex(target)

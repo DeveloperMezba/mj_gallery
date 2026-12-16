@@ -215,6 +215,8 @@ class AndroidTransferStorageTest {
         val generation = checkNotNull(storage.verifyRemoval(published, target).getOrNull())
         assertEquals(Either.Right(Unit), withTimeout(10_000) { storage.removeSource(published.copy(sourceGeneration = generation), target) })
         assertEquals(1, favorite(output))
+        assertEquals(true, fixture.database.favoritesDao()
+            .favorite(target.volumeName, MediaKind.valueOf(published.kind), ContentUris.parseId(output)))
     }
 
     private suspend fun copiedFavorite(kind: TransferKind): Uri {

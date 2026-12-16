@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -170,7 +172,9 @@ fun AboutScreen(
     )
     Column(modifier = modifier.fillMaxSize()) {
         SettingsHeader(stringResource(R.string.settings_about), callbacks.onBack)
-        LazyColumn(contentPadding = SettingsPagePadding) {
+        val list = rememberLazyListState()
+        LaunchedEffect(state.linkFailure) { if (state.linkFailure != null) list.animateScrollToItem(0) }
+        LazyColumn(state = list, contentPadding = SettingsPagePadding) {
             state.linkFailure?.let { link ->
                 item(key = "link-failure") {
                     SettingsPanel(

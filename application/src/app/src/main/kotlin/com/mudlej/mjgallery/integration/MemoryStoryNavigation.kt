@@ -18,11 +18,16 @@ import com.mudlej.mjgallery.feature.memories.MemoryStoryOpeningViewModel
 import com.mudlej.mjgallery.library.MemoryCard
 import java.time.LocalDate
 
+internal class MemoryStoryNavigation(
+    val openMemory: (MemoryCard, LocalDate) -> Unit,
+    val playFavorites: () -> Unit,
+)
+
 @Composable
 internal fun rememberMemoryStoryNavigation(
     activity: ComponentActivity,
     factory: ViewModelProvider.Factory,
-): (MemoryCard, LocalDate) -> Unit {
+): MemoryStoryNavigation {
     val opening: MemoryStoryOpeningViewModel = viewModel(viewModelStoreOwner = activity, factory = factory)
     val bars = remember(activity) { WindowCompat.getInsetsController(activity.window, activity.window.decorView) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -39,10 +44,16 @@ internal fun rememberMemoryStoryNavigation(
         launcher.launch(MemoryStoryActivity.intent(activity, launch))
     }
     return remember(activity, opening, bars) {
-        { card, today ->
-            if (opening.open(card, today, activity.window.decorView.width, activity.window.decorView.height)) {
-                bars.hide(WindowInsetsCompat.Type.statusBars())
-            }
-        }
+        MemoryStoryNavigation(
+            openMemory = { card, today ->
+                if (opening.open(card, today, activity.window.decorView.width, activity.window.decorView.height)) {
+                    bars.hide(WindowInsetsCompat.Type.statusBars())
+                }
+            },
+            playFavorites = {
+                val view = activity.window.decorView
+                if (opening.openFavorites(LocalDate.now(), view.width, view.height)) bars.hide(WindowInsetsCompat.Type.statusBars())
+            },
+        )
     }
 }

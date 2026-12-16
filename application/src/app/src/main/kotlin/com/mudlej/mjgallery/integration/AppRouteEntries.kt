@@ -167,10 +167,13 @@ internal fun appRouteEntries(backStack: List<AppNavKey>, inputs: AppRouteInputs)
                     )
                 },
                 memoriesContent = {
+                    val stories = rememberMemoryStoryNavigation(inputs.activity, inputs.factory)
                     MemoriesRoute(
                         hiltViewModelFactory = inputs.factory,
                         previewRenderer = inputs.preview,
-                        onOpenMemory = rememberMemoryStoryNavigation(inputs.activity, inputs.factory),
+                        onOpenMemory = stories.openMemory,
+                        onOpenFavorites = {},
+                        onPlayFavorites = stories.playFavorites,
                         onOpenSettings = { inputs.navigate(SettingsKey) },
                         layoutRegions = inputs.rootRegions,
                     )

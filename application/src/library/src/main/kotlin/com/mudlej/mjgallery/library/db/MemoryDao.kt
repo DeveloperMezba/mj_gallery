@@ -7,7 +7,9 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Upsert
+import androidx.sqlite.db.SupportSQLiteQuery
 import com.mudlej.mjgallery.domain.media.MediaKind
 
 @Entity(tableName = "memory_progress")
@@ -77,6 +79,9 @@ abstract class MemoryDao {
 
     @Query(MemorySql.PLAY_KEYS)
     abstract suspend fun playKeys(expectedRevision: Long, afterSort: Long, throughSort: Long): List<MemoryKeyRow>
+
+    @RawQuery
+    abstract suspend fun keys(query: SupportSQLiteQuery): List<MemoryKeyRow>
 
     @Query(MemorySql.DAY_COUNTS)
     abstract suspend fun dayCounts(expectedRevision: Long, afterSort: Long, throughSort: Long): List<MemoryDayCount>

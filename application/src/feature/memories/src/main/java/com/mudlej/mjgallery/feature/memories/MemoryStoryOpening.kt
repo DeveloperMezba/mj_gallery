@@ -9,6 +9,7 @@ import com.mudlej.mjgallery.domain.media.MediaKind
 import com.mudlej.mjgallery.domain.media.MediaTile
 import com.mudlej.mjgallery.domain.media.TimelinePosition
 import com.mudlej.mjgallery.domain.memories.MemoryCohort
+import com.mudlej.mjgallery.library.FavoritesStoryReader
 import com.mudlej.mjgallery.library.MemoryCard
 import com.mudlej.mjgallery.media.PreviewLoader
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -20,31 +21,65 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
+sealed interface MemoryStorySource {
+    data class Cohort(val cohort: MemoryCohort) : MemoryStorySource
+
+    data object Favorites : MemoryStorySource
+}
+
 data class MemoryStoryLaunch(
-    val cohort: MemoryCohort,
+    val source: MemoryStorySource,
     val today: LocalDate,
     val resume: MediaTile?,
     val resumePositionMillis: Long,
     val handoffId: String?,
     val plainDay: Boolean = false,
 ) {
+    constructor(
+        cohort: MemoryCohort,
+        today: LocalDate,
+        resume: MediaTile?,
+        resumePositionMillis: Long,
+        handoffId: String?,
+        plainDay: Boolean = false,
+    ) : this(MemoryStorySource.Cohort(cohort), today, resume, resumePositionMillis, handoffId, plainDay)
+
+    val cohort: MemoryCohort? get() = (source as? MemoryStorySource.Cohort)?.cohort
+
     fun toExtras(): Bundle = Bundle().apply {
-        putString(STORY_COHORT, cohort.id)
-        putString(STORY_ZONE, cohort.timeZoneId)
-        putLong(STORY_TODAY, today.toEpochDay())
-        putString(STORY_HANDOFF, handoffId)
-        putBoolean(STORY_PLAIN_DAY, plainDay)
+        savedState().forEach { (key, value) ->
+            when (value) {
+                is Long -> putLong(key, value)
+                is Boolean -> putBoolean(key, value)
+                else -> putString(key, value as String?)
+            }
+        }
+    }
+
+    internal fun savedState(): Map<String, Any?> = buildMap {
+        when (source) {
+            is MemoryStorySource.Cohort -> {
+                put(STORY_COHORT, source.cohort.id)
+                put(STORY_ZONE, source.cohort.timeZoneId)
+            }
+            MemoryStorySource.Favorites -> put(STORY_SOURCE, STORY_SOURCE_FAVORITES)
+        }
+        put(STORY_TODAY, today.toEpochDay())
+        put(STORY_HANDOFF, handoffId)
+        put(STORY_PLAIN_DAY, plainDay)
         if (resume != null) {
-            putString(STORY_RESUME_VOLUME, resume.key.volumeName)
-            putString(STORY_RESUME_KIND, resume.key.kind.name)
-            putLong(STORY_RESUME_ID, resume.key.mediaStoreId)
-            putLong(STORY_RESUME_INSTANT, resume.timelineInstant)
-            putLong(STORY_RESUME_ADDED, resume.dateAdded)
-            putLong(STORY_RESUME_POSITION, resumePositionMillis)
+            put(STORY_RESUME_VOLUME, resume.key.volumeName)
+            put(STORY_RESUME_KIND, resume.key.kind.name)
+            put(STORY_RESUME_ID, resume.key.mediaStoreId)
+            put(STORY_RESUME_INSTANT, resume.timelineInstant)
+            put(STORY_RESUME_ADDED, resume.dateAdded)
+            put(STORY_RESUME_POSITION, resumePositionMillis)
         }
     }
 }
 
+internal const val STORY_SOURCE = "memories.story.source"
+internal const val STORY_SOURCE_FAVORITES = "favorites"
 internal const val STORY_COHORT = "memories.story.cohort"
 internal const val STORY_ZONE = "memories.story.zone"
 internal const val STORY_TODAY = "memories.story.today"
@@ -56,6 +91,14 @@ internal const val STORY_RESUME_ID = "memories.story.resume.id"
 internal const val STORY_RESUME_INSTANT = "memories.story.resume.instant"
 internal const val STORY_RESUME_ADDED = "memories.story.resume.added"
 internal const val STORY_RESUME_POSITION = "memories.story.resume.position"
+
+internal fun SavedStateHandle.storySource(): MemoryStorySource? =
+    if (get<String>(STORY_SOURCE) == STORY_SOURCE_FAVORITES) {
+        MemoryStorySource.Favorites
+    } else {
+        get<String>(STORY_COHORT)?.let { id -> get<String>(STORY_ZONE)?.let { zone -> MemoryCohort.parse(id, zone) } }
+            ?.let(MemoryStorySource::Cohort)
+    }
 
 internal fun SavedStateHandle.storyStart(prefix: String): StoryStart? {
     val volume = get<String>("$prefix.volume") ?: return null
@@ -77,7 +120,10 @@ internal fun SavedStateHandle.setStoryStart(prefix: String, item: MediaTile, pos
 }
 
 @HiltViewModel
-class MemoryStoryOpeningViewModel @Inject constructor(private val images: PreviewLoader) : ViewModel() {
+class MemoryStoryOpeningViewModel @Inject constructor(
+    private val images: PreviewLoader,
+    private val favorites: FavoritesStoryReader,
+) : ViewModel() {
     private val mutableLaunch = MutableStateFlow<MemoryStoryLaunch?>(null)
     val launch = mutableLaunch.asStateFlow()
     private var work: Job? = null
@@ -101,6 +147,21 @@ class MemoryStoryOpeningViewModel @Inject constructor(private val images: Previe
         work = viewModelScope.launch {
             val frame = withTimeoutOrNull(PREPARE_LIMIT_MILLIS) { images.prepare(first, width, height).getOrNull() }
             mutableLaunch.value = pending.copy(handoffId = frame?.takeIf { it.matches(first) }?.let(images::offerOpening))
+        }
+        return true
+    }
+
+    fun openFavorites(today: LocalDate, width: Int, height: Int): Boolean {
+        if (open) return false
+        open = true
+        val pending = MemoryStoryLaunch(MemoryStorySource.Favorites, today, null, 0L, null)
+        work = viewModelScope.launch {
+            val frame = if (width <= 0 || height <= 0) null else withTimeoutOrNull(PREPARE_LIMIT_MILLIS) {
+                val first = favorites.first().getOrNull() ?: return@withTimeoutOrNull null
+                images.cached(first, width, height)?.takeIf { it.matches(first) }
+                    ?: images.prepare(first, width, height).getOrNull()?.takeIf { it.matches(first) }
+            }
+            mutableLaunch.value = pending.copy(handoffId = frame?.let(images::offerOpening))
         }
         return true
     }

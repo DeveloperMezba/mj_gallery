@@ -26,6 +26,8 @@ fun MemoriesRoute(
     hiltViewModelFactory: ViewModelProvider.Factory,
     previewRenderer: PreviewRenderer,
     onOpenMemory: (MemoryCard, LocalDate) -> Unit,
+    onOpenFavorites: () -> Unit,
+    onPlayFavorites: () -> Unit,
     onOpenSettings: () -> Unit,
     layoutRegions: List<MjRootLayoutRegion>,
     modifier: Modifier = Modifier,
@@ -33,6 +35,7 @@ fun MemoriesRoute(
     val model: MemoriesViewModel = viewModel(factory = hiltViewModelFactory)
     MemoriesDayEffect(LocalContext.current.applicationContext, LocalLifecycleOwner.current.lifecycle, model::updateDay)
     val state by model.state.collectAsStateWithLifecycle()
+    val favorites by model.favorites.collectAsStateWithLifecycle()
     val accessLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { model.permissionResult() }
@@ -53,6 +56,9 @@ fun MemoriesRoute(
         modifier = modifier,
         layoutRegions = layoutRegions,
         onChooseAlbums = { choosingAlbums = true },
+        favorites = favorites,
+        onOpenFavorites = onOpenFavorites,
+        onPlayFavorites = onPlayFavorites,
     )
     if (choosingAlbums) {
         val sources: MemorySourcesViewModel = viewModel(factory = hiltViewModelFactory)

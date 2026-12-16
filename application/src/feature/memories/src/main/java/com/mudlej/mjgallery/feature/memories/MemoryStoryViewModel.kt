@@ -6,12 +6,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import arrow.core.Either
+import arrow.core.right
 import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaTile
+import com.mudlej.mjgallery.domain.media.TimelinePosition
 import com.mudlej.mjgallery.domain.memories.MemoryCohort
+import com.mudlej.mjgallery.library.FavoritesStoryReader
 import com.mudlej.mjgallery.library.MemoriesReader
 import com.mudlej.mjgallery.library.MemoryProgressStore
 import com.mudlej.mjgallery.library.MemoryStoryMembers
+import com.mudlej.mjgallery.library.MemoryStoryWindow
 import com.mudlej.mjgallery.library.TimelineReaderFailure
 import com.mudlej.mjgallery.media.AnimatedMediaEngine
 import com.mudlej.mjgallery.media.AnimatedMediaEngineFactory
@@ -28,6 +32,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -55,6 +60,7 @@ data class MemoryStoryState(
     val ended: Boolean = false,
     val earlierDay: LocalDate? = null,
     val laterDay: LocalDate? = null,
+    val favorites: Boolean = false,
 )
 
 @Immutable
@@ -68,6 +74,7 @@ class MemoryStoryViewModel internal constructor(
     private val videoFactory: VideoSessionEngineFactory,
     private val gifFactory: AnimatedMediaEngineFactory,
     private val images: PreviewLoader,
+    private val favorites: FavoritesStoryReader = NoFavoritesStory,
     private val clock: () -> Long,
 ) : ViewModel() {
     @Inject constructor(
@@ -77,18 +84,21 @@ class MemoryStoryViewModel internal constructor(
         videoFactory: VideoSessionEngineFactory,
         gifFactory: AnimatedMediaEngineFactory,
         images: PreviewLoader,
-    ) : this(saved, reader, progressStore, videoFactory, gifFactory, images, SystemClock::elapsedRealtime)
+        favorites: FavoritesStoryReader,
+    ) : this(saved, reader, progressStore, videoFactory, gifFactory, images, favorites, SystemClock::elapsedRealtime)
 
-    private val cohort: MemoryCohort? = saved.get<String>(STORY_COHORT)?.let { id ->
-        saved.get<String>(STORY_ZONE)?.let { zone -> MemoryCohort.parse(id, zone) }
-    }
+    private val source: MemoryStorySource? = saved.storySource()
+    private val cohort: MemoryCohort? = (source as? MemoryStorySource.Cohort)?.cohort
+    private val favoritesStory = source == MemoryStorySource.Favorites
     private val today: LocalDate = LocalDate.ofEpochDay(saved.get<Long>(STORY_TODAY) ?: 0L)
     private val plain = saved.get<Boolean>(STORY_PLAIN_DAY) == true
     private val restored = saved.storyStart(SAVED)
     private val machine = MemoryStoryMachine(
         clock, restored ?: saved.storyStart(RESUME), startPaused = restored != null, ended = saved.get<Boolean>(ENDED) == true,
     )
-    private val mutableState = MutableStateFlow(MemoryStoryState(cohort, closed = cohort == null, plainDay = plain))
+    private val mutableState = MutableStateFlow(
+        MemoryStoryState(cohort, closed = source == null, plainDay = plain, favorites = favoritesStory),
+    )
     val state = mutableState.asStateFlow()
     private val days = MemoryStoryDays(viewModelScope, reader) { reconcile() }
     private val mutableDayLaunch = MutableStateFlow<MemoryStoryLaunch?>(null)
@@ -118,7 +128,7 @@ class MemoryStoryViewModel internal constructor(
     private var gifVisit = -1L
     private var gifLoopBase = 0L
     private var gifViewport: Any? = null
-    private var closed = cohort == null
+    private var closed = source == null
     private var entered = false
     private var surfaceKey: MediaKey? = null
     private var seenKey: MediaKey? = null
@@ -240,14 +250,15 @@ class MemoryStoryViewModel internal constructor(
     }
 
     private fun apply(effects: List<StoryEffect>) {
-        val story = cohort ?: return
+        if (source == null) return
+        val story = cohort?.takeUnless { plain }
         effects.forEach { effect ->
             when (effect) {
                 is StoryEffect.SaveResume -> {
                     saved.setStoryStart(SAVED, effect.item, effect.positionMillis)
-                    if (!plain) persist { progressStore.saveResume(story, today, effect.item.key, effect.positionMillis) }
+                    if (story != null) persist { progressStore.saveResume(story, today, effect.item.key, effect.positionMillis) }
                 }
-                StoryEffect.MarkCompleted -> if (!plain) persist { progressStore.markCompleted(story, today) }
+                StoryEffect.MarkCompleted -> if (story != null) persist { progressStore.markCompleted(story, today) }
                 is StoryEffect.Ended -> {
                     saved.setStoryStart(SAVED, effect.item, 0L)
                     saved[ENDED] = true
@@ -296,7 +307,7 @@ class MemoryStoryViewModel internal constructor(
     }
 
     private fun observe() {
-        val story = cohort ?: return
+        val story = source ?: return
         val anchor = machine.anchor
         if (closed) {
             observation?.cancel()
@@ -307,7 +318,11 @@ class MemoryStoryViewModel internal constructor(
         observing = true
         observed = anchor?.key
         observation = viewModelScope.launch {
-            reader.observeStory(story, anchor, members).collect { result ->
+            val windows = when (story) {
+                is MemoryStorySource.Cohort -> reader.observeStory(story.cohort, anchor, members)
+                MemoryStorySource.Favorites -> favorites.observeStory(anchor, members)
+            }
+            windows.collect { result ->
                 when (result) {
                     is Either.Right -> {
                         if (members == null) members = result.value.members
@@ -486,9 +501,10 @@ class MemoryStoryViewModel internal constructor(
             visit = snapshot.visit,
             closed = closed,
             plainDay = plain,
-            ended = snapshot.ended && days.days != null,
+            ended = snapshot.ended && (favoritesStory || days.days != null),
             earlierDay = days.days?.earlier,
             laterDay = days.days?.later,
+            favorites = favoritesStory,
         )
     }
 
@@ -507,4 +523,11 @@ class MemoryStoryViewModel internal constructor(
         const val ENDED = "memories.story.ended"
         const val PREPARE_LIMIT_MILLIS = 10_000L
     }
+}
+
+internal object NoFavoritesStory : FavoritesStoryReader {
+    override fun observeStory(anchor: TimelinePosition?, members: MemoryStoryMembers?) =
+        emptyFlow<Either<TimelineReaderFailure, MemoryStoryWindow>>()
+
+    override suspend fun first() = null.right()
 }

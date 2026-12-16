@@ -66,6 +66,7 @@ abstract class LibraryAuthorityBindings {
     @Binds abstract fun bindLockedMedia(media: RoomLockedMedia): LockedMedia
     @Binds abstract fun bindAlbumLastVisited(store: RoomAlbumLastVisited): AlbumLastVisited
     @Binds abstract fun bindMemoriesReader(reader: RoomMemoriesReader): MemoriesReader
+    @Binds abstract fun bindFavoritesStoryReader(reader: RoomFavoritesStoryReader): FavoritesStoryReader
     @Binds abstract fun bindMemoryProgressStore(store: RoomMemoryProgressStore): MemoryProgressStore
     @Binds abstract fun bindMemorySources(sources: RoomMemorySources): MemorySources
     @Binds abstract fun bindDateCorrections(resolver: CaptureDateResolver): DateCorrections

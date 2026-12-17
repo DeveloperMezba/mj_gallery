@@ -68,6 +68,7 @@ class LibraryMediaReadAuthority internal constructor(
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     override fun observe(source: MediaReadIdentity): Flow<MediaReadPermit?> = flow {
         var previous: Pair<PreviewReadSnapshot, com.mudlej.mjgallery.domain.media.MediaAccessScope>? = null
+        var granted = false
         emitAll(combine(
             states.map { (it as? LibraryState.Ready)?.let { ready -> ready.scope to ready.visibility } }.distinctUntilChanged(),
             snapshots(source).distinctUntilChanged(),
@@ -75,10 +76,14 @@ class LibraryMediaReadAuthority internal constructor(
             row?.takeIf { state != null && state.first == permissions.currentScope() && state.first.allows(source.key.kind) &&
                 state.second?.accessEpoch == row.accessEpoch && state.second?.volumeVersions?.get(source.key.volumeName) == row.volumeVersion &&
                 row.size == source.size && (row.generationModified == source.generationModified || row.storeGeneration == source.generationModified)
-            }?.let { it.copy(generationModified = source.generationModified, storeGeneration = source.generationModified) to checkNotNull(state).first }
-        }.distinctUntilChanged().transformLatest { current ->
+            }?.let { (it.copy(generationModified = source.generationModified, storeGeneration = source.generationModified) to
+                checkNotNull(state).first) to it.storeGeneration }
+        }.distinctUntilChanged().transformLatest { observed ->
+            val current = observed?.first
+            if (current != null && current == previous && granted) return@transformLatest
             if (current == null || previous != null && previous != current) {
                 forget(source)
+                granted = false
                 emit(null)
             }
             previous = current
@@ -87,6 +92,7 @@ class LibraryMediaReadAuthority internal constructor(
                     it == MediaReadPermit(current.first.volumeVersion, current.first.accessEpoch)
                 }
                 if (permit != null) remember(source, permit, current.second)
+                granted = permit != null
                 emit(permit)
             }
         })

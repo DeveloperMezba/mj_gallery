@@ -203,6 +203,18 @@ class LibraryMediaReadAuthorityTest {
         job.cancel(); job.join()
     }
 
+    @Test fun `a reader that starts before the library saves a favorite recovers once it is saved`() = runBlocking {
+        val fixture = Fixture()
+        fixture.row = fixture.row!!.copy(generationModified = 5)
+        val events = Channel<MediaReadPermit?>(Channel.UNLIMITED)
+        val job = launch { fixture.authority.observe(fixture.source).collect { events.send(it) } }
+        assertNull(withTimeout(2000) { events.receive() })
+        fixture.stored = 5
+        fixture.snapshot.value = fixture.snapshot.value!!.copy(storeGeneration = 5)
+        assertEquals(MediaReadPermit("volume-v1", 1), withTimeout(2000) { events.receive() })
+        job.cancel(); job.join()
+    }
+
     @Test fun `provider failure fails closed and cancellation propagates`() = runBlocking<Unit> {
         val fixture = Fixture()
         fixture.failed = true

@@ -57,7 +57,7 @@ internal fun aboutLinkIntent(link: AboutLink, subject: String): Intent =
         Intent(Intent.ACTION_VIEW, Uri.parse(link.address))
     }
 
-private fun Context.open(link: AboutLink, subject: String): Boolean = try {
+internal fun Context.open(link: AboutLink, subject: String): Boolean = try {
     findActivity().startActivity(aboutLinkIntent(link, subject))
     true
 } catch (_: ActivityNotFoundException) {

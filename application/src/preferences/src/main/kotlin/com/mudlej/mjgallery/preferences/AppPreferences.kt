@@ -213,6 +213,7 @@ data class AppPreferences(
     val hideTipShown: Int = 0,
     val hideTipEnabled: Boolean = true,
     val firstFavoriteShown: Boolean = false,
+    val whatsNewShown: String? = null,
     val secondaryRoutes: List<SecondaryRouteDescriptor> = emptyList(),
     val toggles: Map<AppToggle, Boolean> = emptyMap(),
     val choices: Map<AppChoice, String> = emptyMap(),
@@ -341,4 +342,6 @@ interface PreferenceStore {
     suspend fun disableHideTip(): Either<PreferenceUpdateFailure, Unit>
 
     suspend fun recordFirstFavoriteShown(): Either<PreferenceUpdateFailure, Unit> = Either.Right(Unit)
+
+    suspend fun recordWhatsNewShown(release: String): Either<PreferenceUpdateFailure, Unit> = Either.Right(Unit)
 }

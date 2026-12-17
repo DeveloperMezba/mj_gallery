@@ -412,6 +412,9 @@ internal class DataStorePreferenceStore(
     override suspend fun recordFirstFavoriteShown(): Either<PreferenceUpdateFailure, Unit> =
         update { it[Keys.firstFavoriteShown] = true }
 
+    override suspend fun recordWhatsNewShown(release: String): Either<PreferenceUpdateFailure, Unit> =
+        update { it[Keys.whatsNewShown] = release }
+
     private suspend fun update(
         mutate: (MutablePreferences) -> Unit,
     ): Either<PreferenceUpdateFailure, Unit> = try {
@@ -484,6 +487,7 @@ internal class DataStorePreferenceStore(
             hideTipShown = (stored[Keys.hideTipShown] ?: 0).coerceAtLeast(0),
             hideTipEnabled = stored[Keys.hideTipEnabled] ?: true,
             firstFavoriteShown = stored[Keys.firstFavoriteShown] ?: false,
+            whatsNewShown = stored[Keys.whatsNewShown],
             secondaryRoutes = secondaryRoutes,
             toggles = AppToggle.entries.mapNotNull { toggle ->
                 stored[booleanPreferencesKey(toggle.key)]?.let { toggle to it }
@@ -550,6 +554,7 @@ internal class DataStorePreferenceStore(
         val hideTipShown = intPreferencesKey("hide_tip_shown")
         val hideTipEnabled = booleanPreferencesKey("hide_tip_enabled")
         val firstFavoriteShown = booleanPreferencesKey("first_favorite_shown")
+        val whatsNewShown = stringPreferencesKey("whats_new_shown")
 
         fun timelineGridColumns(
             profile: TimelineGridProfile,

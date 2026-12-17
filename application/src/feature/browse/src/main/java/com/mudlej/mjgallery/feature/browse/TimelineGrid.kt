@@ -28,7 +28,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Remeasurement
 import androidx.compose.ui.layout.RemeasurementModifier
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -116,7 +115,7 @@ internal fun TimelineGrid(
         if (gridConfiguration.choice.columns == provisionalColumns) provisionalColumns = null
     }
     BoxWithConstraints(modifier = modifier.fillMaxSize()
-        .then(pinnedReturn?.let { target -> Modifier.onGloballyPositioned { target.body = it } } ?: Modifier)) {
+        .then(rememberPinnedReturnAnchor(pinnedReturn) { target, placed -> target.body = placed })) {
         val configuredColumns = resolveTimelineColumnCount(maxWidth.value, gridConfiguration)
         val maximumColumns = resolveTimelineMaximumColumnCount(maxWidth.value, gridConfiguration.profile)
         val columns = provisionalColumns?.coerceAtMost(maximumColumns) ?: configuredColumns

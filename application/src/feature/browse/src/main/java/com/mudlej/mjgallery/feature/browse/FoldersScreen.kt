@@ -33,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -174,7 +173,8 @@ internal fun FoldersScreen(
             }
         }
     }) { _, _, bottom, regionModifier ->
-        BrowseRefreshOverlay(content?.refreshing == true, regionModifier.onGloballyPositioned { pinnedReturnTarget?.body = it }) { modifier ->
+        val returnBody = rememberPinnedReturnAnchor(pinnedReturnTarget) { target, placed -> target.body = placed }
+        BrowseRefreshOverlay(content?.refreshing == true, regionModifier.then(returnBody)) { modifier ->
             if (headerScroll != null) {
                 if (headerBlock == null) {
                     SideEffect { headerScroll.resize(0f) }

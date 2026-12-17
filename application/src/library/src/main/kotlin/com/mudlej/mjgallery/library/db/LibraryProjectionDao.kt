@@ -393,7 +393,7 @@ abstract class LibraryProjectionDao : TrashProjectionDao() {
         if (nextTrash == null) deleteTrashItem(expectedFence.volumeName, keyKind, keyId)
         else if (nextTrash != previousTrash) upsertTrashItem(nextTrash.copy(dateUnknown = if (nextTrash.trashedAtMillis == null) 1 else 0))
         if (nextTrash != previousTrash) advanceTrashRevision()
-        val next = item?.carriedFrom(existing, previousTrash, fileDated)
+        val next = item?.carriedFrom(existing, previousTrash, fileDated)?.contentFrom(existing)
         val previous = existing?.takeIf { it.accessEpoch == expectedEpoch && !it.hidden() }?.timelineInstant
         val presentationChanged = if (next == null) {
             existing?.accessEpoch == expectedEpoch

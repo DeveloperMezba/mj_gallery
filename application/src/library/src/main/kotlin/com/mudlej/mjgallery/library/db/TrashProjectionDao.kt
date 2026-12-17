@@ -165,7 +165,11 @@ abstract class TrashProjectionDao {
             nameSortKey = CASE WHEN media_item.displayName = excluded.displayName AND excluded.nameSortKey = ''
                 THEN media_item.nameSortKey ELSE excluded.nameSortKey END,
             dateTakenMillis = excluded.dateTakenMillis, displayNameSearch = excluded.displayNameSearch,
-            isFavorite = excluded.isFavorite
+            isFavorite = excluded.isFavorite,
+            contentGeneration = CASE WHEN $SAME_CONTENT AND (media_item.generationModified = excluded.generationModified
+                    OR media_item.isFavorite != excluded.isFavorite)
+                THEN NULLIF(IFNULL(media_item.contentGeneration, media_item.generationModified), excluded.generationModified)
+                ELSE NULL END
         WHERE media_item.relativePath IS NOT excluded.relativePath
            OR media_item.dateTakenMillis IS NOT excluded.dateTakenMillis
            OR media_item.displayName != excluded.displayName OR media_item.mimeType != excluded.mimeType
@@ -203,3 +207,9 @@ abstract class TrashProjectionDao {
     protected suspend fun backfillFavorites(volume: String, favorites: Map<MediaKind, List<Long>>, epoch: Long, generation: Long) =
         favorites.forEach { (kind, ids) -> ids.chunked(900).forEach { backfillFavorites(volume, kind, it, epoch, generation) } }
 }
+
+private const val SAME_CONTENT = """media_item.relativePath IS excluded.relativePath
+    AND media_item.dateTakenMillis IS excluded.dateTakenMillis AND media_item.displayName = excluded.displayName
+    AND media_item.mimeType = excluded.mimeType AND media_item.width = excluded.width AND media_item.height = excluded.height
+    AND media_item.durationMillis = excluded.durationMillis AND media_item.dateAdded = excluded.dateAdded
+    AND media_item.size = excluded.size"""

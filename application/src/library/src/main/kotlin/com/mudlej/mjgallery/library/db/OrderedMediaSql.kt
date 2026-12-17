@@ -50,6 +50,7 @@ data class OrderedMediaRow(
     val dateAdded: Long,
     val generationModified: Long,
     val size: Long,
+    val storeGeneration: Long,
     val nameSortKey: String,
 )
 
@@ -235,7 +236,7 @@ internal class OrderedMediaSql(
         const val SECTION_SELECT = "SELECT m.volumeName, m.kind, m.mediaStoreId, m.timelineInstant, m.dateAdded"
         const val SELECT = """
             SELECT m.volumeName, m.kind, m.mediaStoreId, m.displayName, m.mimeType, m.width, m.height,
-                   m.durationMillis, m.timelineInstant, m.dateAdded, m.generationModified, m.size, m.nameSortKey
+                   m.durationMillis, m.timelineInstant, m.dateAdded, ${TimelineSql.TILE_GENERATIONS}, m.nameSortKey
         """
         const val ACTIVE = """
             JOIN access_state AS a

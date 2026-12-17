@@ -204,8 +204,9 @@
     <string name="settings_layout_grid">Grid</string>
     <string name="settings_pinned_marker">Pinned albums and folders</string>
     <string name="settings_pinned_marker_summary">How pinned albums and folders are marked.</string>
-    <string name="settings_pinned_marker_pin">Pin next to the name</string>
-    <string name="settings_pinned_marker_glow">Glow around the cover</string>
+    <string name="settings_pinned_marker_pin">Pin icon</string>
+    <string name="settings_pinned_marker_glow">Glow</string>
+    <string name="settings_pinned_marker_preview_album">Camera</string>
     <string name="settings_keywords_pinned_marker">pin pinned marker glow mark top albums folders</string>
     <string name="settings_layout_list">List</string>
     <string name="settings_media_badges">Video and GIF badges</string>

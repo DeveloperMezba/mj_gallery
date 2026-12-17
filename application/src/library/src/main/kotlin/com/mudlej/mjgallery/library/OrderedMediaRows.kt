@@ -19,7 +19,7 @@ internal fun TimelinePageRow.sorted() = SortedRow(media(), position())
 
 internal fun OrderedMediaRow.sorted(field: MediaSortField): SortedRow {
     val media = MediaTile(persistedMediaKey(volumeName, kind, mediaStoreId), displayName, mimeType, width, height,
-        durationMillis, timelineInstant, dateAdded, generationModified, size)
+        durationMillis, timelineInstant, dateAdded, generationModified, size, storeGeneration = storeGeneration)
     return SortedRow(media, TimelinePosition(timelineInstant, dateAdded, media.key,
         size = if (field == MediaSortField.SIZE) size else 0L,
         nameSortKey = if (field == MediaSortField.NAME) nameSortKey else ""))

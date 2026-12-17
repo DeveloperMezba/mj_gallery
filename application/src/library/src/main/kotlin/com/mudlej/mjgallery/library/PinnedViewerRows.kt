@@ -11,6 +11,7 @@ import com.mudlej.mjgallery.library.db.NOT_IN_HIDDEN_ALBUM
 import com.mudlej.mjgallery.library.db.PINNED_VISIBLE_POSITIONAL
 import com.mudlej.mjgallery.library.db.OrderedMediaDao
 import com.mudlej.mjgallery.library.db.PinScopeKind
+import com.mudlej.mjgallery.library.db.TimelineSql
 
 internal class PinnedViewerRows(private val dao: OrderedMediaDao, scope: PinScope) {
     private val scopeArgs: List<Any> = when (scope) {
@@ -77,7 +78,7 @@ internal class PinnedViewerRows(private val dao: OrderedMediaDao, scope: PinScop
         const val PIN_SEQUENCE = "(SELECT q.sequence FROM media_pin AS q WHERE $PIN_ROW)"
         const val COLUMNS = """
             SELECT m.volumeName, m.kind, m.mediaStoreId, m.displayName, m.mimeType, m.width, m.height, m.durationMillis,
-                   m.timelineInstant, m.dateAdded, m.generationModified, m.size, '' AS nameSortKey"""
+                   m.timelineInstant, m.dateAdded, ${TimelineSql.TILE_GENERATIONS}, '' AS nameSortKey"""
         const val VISIBLE = PINNED_VISIBLE_POSITIONAL
     }
 }

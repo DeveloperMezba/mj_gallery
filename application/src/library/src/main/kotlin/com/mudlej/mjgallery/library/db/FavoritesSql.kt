@@ -29,6 +29,14 @@ interface FavoritesDao {
         WHERE volumeName = :volumeName AND kind = :kind AND mediaStoreId IN (:ids) AND isFavorite != :favorite
     """)
     suspend fun setFavorite(volumeName: String, kind: MediaKind, ids: List<Long>, favorite: Boolean): Int
+
+    @Query("""
+        UPDATE media_item SET contentGeneration = NULLIF(IFNULL(contentGeneration, generationModified), :generation),
+            generationModified = :generation
+        WHERE volumeName = :volumeName AND kind = :kind AND mediaStoreId = :mediaStoreId
+          AND isFavorite = :favorite AND generationModified < :generation AND size = :size
+    """)
+    suspend fun storeFavorite(volumeName: String, kind: MediaKind, mediaStoreId: Long, favorite: Boolean, generation: Long, size: Long): Int
 }
 
 internal class FavoritesSql(private val revision: Long) {

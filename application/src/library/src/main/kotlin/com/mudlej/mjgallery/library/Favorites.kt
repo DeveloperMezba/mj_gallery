@@ -8,7 +8,6 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.room.InvalidationTracker
-import androidx.room.withTransaction
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
@@ -50,11 +49,15 @@ interface Favorites {
 }
 
 @Singleton
-class RoomFavorites @Inject constructor(
+class RoomFavorites internal constructor(
     private val database: LibraryDatabase,
-    @ApplicationContext private val context: Context,
-    private val diagnostics: DiagnosticSink = IGNORED_DIAGNOSTICS,
+    private val context: Context,
+    private val diagnostics: DiagnosticSink,
+    private val store: FavoriteStore,
 ) : Favorites {
+    @Inject constructor(database: LibraryDatabase, @ApplicationContext context: Context, diagnostics: DiagnosticSink = IGNORED_DIAGNOSTICS) :
+        this(database, context, diagnostics, mediaStoreFavorites(context.contentResolver))
+
     private val dao get() = database.favoritesDao()
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -129,9 +132,7 @@ class RoomFavorites @Inject constructor(
 
     override suspend fun applied(keys: Collection<MediaKey>, favorite: Boolean): Unit = logged {
         if (keys.isEmpty()) return@logged
-        database.withTransaction {
-            keys.forEachIdChunk { volume, kind, ids -> dao.setFavorite(volume, kind, ids, favorite) }
-        }
+        database.applyFavorites(store, keys, favorite)
     }
 
     private suspend fun <T> read(

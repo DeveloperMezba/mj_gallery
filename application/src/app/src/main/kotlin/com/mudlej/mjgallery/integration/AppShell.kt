@@ -515,6 +515,8 @@ internal fun AppShell(
         com.mudlej.mjgallery.feature.browse.DateCorrectionsPrompt(dateCorrections, correctionsSnackbar)
         com.mudlej.mjgallery.feature.browse.MediaHideFeedback(hiding, snackbar)
         com.mudlej.mjgallery.feature.browse.MediaFavoriteFeedback(favoriting, snackbar)
+        com.mudlej.mjgallery.feature.settings.WhatsNewAfterUpdate(initialPreferences.whatsNewShown,
+            com.mudlej.mjgallery.BuildConfig.VERSION_NAME, preferenceStore::recordWhatsNewShown)
         com.mudlej.mjgallery.feature.editor.EditRecoveryHost(
             androidx.lifecycle.viewmodel.compose.viewModel(viewModelStoreOwner = activity, factory = hiltViewModelFactory))
     }

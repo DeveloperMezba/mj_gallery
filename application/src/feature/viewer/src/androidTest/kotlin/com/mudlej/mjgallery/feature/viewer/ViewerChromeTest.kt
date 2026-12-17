@@ -61,7 +61,7 @@ class ViewerChromeTest {
         show(MediaCollectionMembership.Timeline, playing = false)
         assertIsland("Share", "Details", "Move to Trash")
         compose.onAllNodes(labelled("Edit")).assertCountEquals(0)
-        assertMenu(shown = listOf("Copy", "Move", "Hide"), absent = listOf("Share", "Move to Trash", "Edit"))
+        assertMenu(shown = listOf("Share", "Details", "Copy", "Move", "Hide", "Move to Trash"), absent = listOf("Edit"))
         val copy = compose.onNode(hasText("Copy")).fetchSemanticsNode().boundsInRoot
         val move = compose.onNode(hasText("Move")).fetchSemanticsNode().boundsInRoot
         val hide = compose.onNode(hasText("Hide")).fetchSemanticsNode().boundsInRoot
@@ -104,8 +104,7 @@ class ViewerChromeTest {
     @Test fun aHiddenItemOffersUnhideButNeverCopyMoveOrHide() {
         show(MediaCollectionMembership.Hidden(), playing = false)
         assertIsland("Share", "Details", "Unhide")
-        compose.onAllNodes(hasContentDescription("More options")).assertCountEquals(0)
-        listOf("Copy", "Move", "Hide", "Move to Trash").forEach { compose.onAllNodes(labelled(it)).assertCountEquals(0) }
+        assertMenu(shown = listOf("Share", "Details", "Unhide"), absent = listOf("Copy", "Move", "Hide", "Move to Trash"))
     }
 
     @Test fun aPlayingVideoInAHiddenAlbumOffersOnlyShareAndDetails() {
@@ -117,8 +116,7 @@ class ViewerChromeTest {
     @Test fun aTrashedItemRestoresOrDeletesForever() {
         show(MediaCollectionMembership.Trash(), playing = false, edit = true)
         assertIsland("Restore", "Details", "Delete forever")
-        compose.onAllNodes(hasContentDescription("More options")).assertCountEquals(0)
-        listOf("Share", "Edit", "Copy", "Move", "Hide").forEach { compose.onAllNodes(labelled(it)).assertCountEquals(0) }
+        assertMenu(shown = listOf("Restore", "Details", "Delete forever"), absent = listOf("Share", "Edit", "Copy", "Move", "Hide"))
     }
 
     @Test fun theHeartSitsBetweenDetailsAndTrashAndNamesItsChange() {

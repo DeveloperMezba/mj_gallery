@@ -13,7 +13,7 @@ abstract class TimelineDao {
     abstract suspend fun coverCandidate(query: androidx.sqlite.db.SupportSQLiteQuery): TimelinePageRow?
 
     @Query("""
-        SELECT m.generationModified, m.size, a.accessEpoch, v.opaqueVersion AS volumeVersion
+        SELECT ${TimelineSql.TILE_GENERATIONS}, a.accessEpoch, v.opaqueVersion AS volumeVersion
         FROM media_item AS m
         JOIN access_state AS a ON a.singletonId = 1 AND a.phase = 'READY' AND a.accessEpoch = m.accessEpoch
         JOIN volume_checkpoint AS v ON v.volumeName = m.volumeName AND v.mounted = 1
@@ -23,6 +23,13 @@ abstract class TimelineDao {
     """)
     abstract fun observePreviewSource(volumeName: String, kind: MediaKind, mediaStoreId: Long):
         kotlinx.coroutines.flow.Flow<PreviewReadSnapshot?>
+
+    @Query("""
+        SELECT generationModified FROM media_item
+        WHERE volumeName = :volumeName AND kind = :kind AND mediaStoreId = :mediaStoreId
+          AND IFNULL(contentGeneration, generationModified) = :generation AND size = :size
+    """)
+    abstract suspend fun storeGeneration(volumeName: String, kind: MediaKind, mediaStoreId: Long, generation: Long, size: Long): Long?
 
     @Query(
         """
@@ -260,7 +267,13 @@ abstract class TimelineDao {
     }
 }
 
-data class PreviewReadSnapshot(val generationModified: Long, val size: Long, val accessEpoch: Long, val volumeVersion: String)
+data class PreviewReadSnapshot(
+    val generationModified: Long,
+    val size: Long,
+    val accessEpoch: Long,
+    val volumeVersion: String,
+    val storeGeneration: Long = generationModified,
+)
 
 private fun TimelinePresentationSnapshot?.matchesSeek(
     revision: Long,

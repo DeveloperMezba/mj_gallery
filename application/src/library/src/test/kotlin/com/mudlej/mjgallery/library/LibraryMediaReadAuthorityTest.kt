@@ -40,11 +40,11 @@ class LibraryMediaReadAuthorityTest {
         val two = launch { fixture.authority.observe(fixture.source).collect { second.send(it) } }
         assertEquals(permit, withTimeout(2000) { second.receive() })
         assertEquals(1, fixture.reads)
-        fixture.snapshot.value = fixture.snapshot.value!!.copy(generationModified = 3)
+        fixture.snapshot.value = fixture.snapshot.value!!.copy(generationModified = 3, storeGeneration = 3)
         withTimeout(2000) { while (first.receive() != null) Unit }
         withTimeout(2000) { while (second.receive() != null) Unit }
         assertNull(fixture.authority.currentPermit(fixture.source))
-        fixture.snapshot.value = fixture.snapshot.value!!.copy(generationModified = 2)
+        fixture.snapshot.value = fixture.snapshot.value!!.copy(generationModified = 2, storeGeneration = 2)
         assertEquals(permit, withTimeout(2000) { first.receive() })
         assertEquals(permit, withTimeout(2000) { second.receive() })
         one.cancel(); one.join()
@@ -127,9 +127,9 @@ class LibraryMediaReadAuthorityTest {
             repeat(5) { yield() }
             assertTrue(events.tryReceive().isFailure)
             assertEquals(reads, fixture.reads)
-            fixture.snapshot.value = fixture.snapshot.value!!.copy(generationModified = 3)
+            fixture.snapshot.value = fixture.snapshot.value!!.copy(generationModified = 3, storeGeneration = 3)
             assertNull(withTimeout(2000) { events.receive() })
-            fixture.snapshot.value = fixture.snapshot.value!!.copy(generationModified = 2)
+            fixture.snapshot.value = fixture.snapshot.value!!.copy(generationModified = 2, storeGeneration = 2)
             assertEquals(MediaReadPermit("volume-v1", 1), withTimeout(2000) { events.receive() })
             fixture.state.value = fixture.ready.copy(visibility = LibraryVisibility(2, emptyMap()))
             assertNull(withTimeout(2000) { events.receive() })
@@ -181,6 +181,40 @@ class LibraryMediaReadAuthorityTest {
         assertTrue(racing.authority.authorize(racing.source).isLeft())
     }
 
+    @Test fun `a favorite-only change keeps the content identity readable`() = runBlocking {
+        val fixture = Fixture()
+        val events = Channel<MediaReadPermit?>(Channel.UNLIMITED)
+        val job = launch { fixture.authority.observe(fixture.source).collect { events.send(it) } }
+        val permit = withTimeout(2000) { events.receive() }
+        assertNotNull(permit)
+        fixture.row = fixture.row!!.copy(generationModified = 5)
+        fixture.stored = 5
+        fixture.snapshot.value = fixture.snapshot.value!!.copy(storeGeneration = 5)
+        yield()
+        assertTrue(events.tryReceive().isFailure)
+        assertEquals(permit, fixture.authority.currentPermit(fixture.source))
+        assertEquals(permit, fixture.authority.authorize(fixture.source).getOrNull())
+        val live = fixture.source.copy(generationModified = 5)
+        assertEquals(permit, fixture.authority.authorize(live).getOrNull())
+        fixture.stored = null
+        assertEquals(MediaReadFailure.CHANGED, fixture.authority.authorize(fixture.source.copy(size = 11)).leftOrNull())
+        fixture.row = fixture.row!!.copy(generationModified = 6)
+        assertEquals(MediaReadFailure.CHANGED, fixture.authority.authorize(fixture.source).leftOrNull())
+        job.cancel(); job.join()
+    }
+
+    @Test fun `a reader that starts before the library saves a favorite recovers once it is saved`() = runBlocking {
+        val fixture = Fixture()
+        fixture.row = fixture.row!!.copy(generationModified = 5)
+        val events = Channel<MediaReadPermit?>(Channel.UNLIMITED)
+        val job = launch { fixture.authority.observe(fixture.source).collect { events.send(it) } }
+        assertNull(withTimeout(2000) { events.receive() })
+        fixture.stored = 5
+        fixture.snapshot.value = fixture.snapshot.value!!.copy(storeGeneration = 5)
+        assertEquals(MediaReadPermit("volume-v1", 1), withTimeout(2000) { events.receive() })
+        job.cancel(); job.join()
+    }
+
     @Test fun `provider failure fails closed and cancellation propagates`() = runBlocking<Unit> {
         val fixture = Fixture()
         fixture.failed = true
@@ -203,7 +237,8 @@ class LibraryMediaReadAuthorityTest {
         var afterRead: suspend () -> Unit = {}
         val snapshot = MutableStateFlow<com.mudlej.mjgallery.library.db.PreviewReadSnapshot?>(
             com.mudlej.mjgallery.library.db.PreviewReadSnapshot(2, 10, 1, version))
-        val authority = LibraryMediaReadAuthority(state, this, this) { snapshot }
+        var stored: Long? = null
+        val authority = LibraryMediaReadAuthority(state, this, this, { snapshot }) { stored }
         override fun currentScope() = scope
         override suspend fun queryExact(key: MediaKey): Either<MediaStoreFailure, StagedMedia?> {
             reads++

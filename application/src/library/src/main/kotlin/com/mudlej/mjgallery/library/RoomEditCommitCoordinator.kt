@@ -116,7 +116,7 @@ internal class RoomEditCommitCoordinator @Inject constructor(
         val source = storage.source(tile.key)
         if (source is Either.Left) return source
         val current = (source as Either.Right).value
-        if (current.generation != tile.generationModified || current.size != tile.size) return Either.Left(EditCommitFailure.SOURCE_CHANGED)
+        if (current.generation != tile.storeGeneration || current.size != tile.size) return Either.Left(EditCommitFailure.SOURCE_CHANGED)
         if (request.mode != EditCommitMode.SAVE_COPY && editReplaceMode(current.mimeType, request.mimeType) != request.mode) {
             return Either.Left(EditCommitFailure.SOURCE_CHANGED)
         }

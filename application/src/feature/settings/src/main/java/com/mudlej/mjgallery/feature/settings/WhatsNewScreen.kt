@@ -1,5 +1,10 @@
 package com.mudlej.mjgallery.feature.settings
 
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.text.BidiFormatter
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,12 +34,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -49,6 +61,13 @@ import com.mudlej.mjgallery.design.MjShape
 import com.mudlej.mjgallery.design.MjShapeIcon
 import com.mudlej.mjgallery.design.MjSpacing
 import com.mudlej.mjgallery.design.mjGroupPosition
+import com.mudlej.mjgallery.preferences.WhatsNewStep
+import com.mudlej.mjgallery.preferences.installedAsUpdate
+import com.mudlej.mjgallery.preferences.whatsNewStep
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+const val WHATS_NEW_RELEASE = "1.2.0"
 
 private class WhatsNewChange(val icon: ImageVector, val title: Int, val body: Int)
 
@@ -65,6 +84,38 @@ private val CurrentChanges = listOf(
 )
 
 private val ChangeShapes = listOf(MjShape.COOKIE6, MjShape.CLOVER4, MjShape.COOKIE7, MjShape.PENTAGON)
+
+@Composable
+fun WhatsNewAfterUpdate(shown: String?, versionName: String, onShown: suspend (release: String) -> Unit) {
+    val context = LocalContext.current
+    var checked by rememberSaveable { mutableStateOf(false) }
+    var visible by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (checked) return@LaunchedEffect
+        withFrameNanos {}
+        val step = withContext(Dispatchers.IO) { whatsNewStep(shown, WHATS_NEW_RELEASE, context::wasUpdated) }
+        checked = true
+        if (step == WhatsNewStep.NONE) return@LaunchedEffect
+        visible = step == WhatsNewStep.SHOW
+        onShown(WHATS_NEW_RELEASE)
+    }
+    if (!visible) return
+    val failed = stringResource(R.string.settings_about_link_failed,
+        BidiFormatter.getInstance().unicodeWrap(AboutLink.RELEASES.shownAddress))
+    WhatsNewDialog(versionName, {
+        if (context.open(AboutLink.RELEASES, versionName)) visible = false
+        else Toast.makeText(context, failed, Toast.LENGTH_LONG).show()
+    }) { visible = false }
+}
+
+private fun Context.wasUpdated(): Boolean = runCatching {
+    val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+    } else {
+        @Suppress("DEPRECATION") packageManager.getPackageInfo(packageName, 0)
+    }
+    installedAsUpdate(info.firstInstallTime, info.lastUpdateTime)
+}.getOrDefault(false)
 
 @Composable
 internal fun WhatsNewDialog(versionName: String, onOpenReleases: () -> Unit, onClose: () -> Unit) {
@@ -93,7 +144,7 @@ private fun WhatsNewContent(versionName: String, onOpenReleases: () -> Unit, onC
         LazyColumn(Modifier.testTag("whats-new-list"), contentPadding = SettingsPagePadding) {
             item(key = "version") {
                 Text(
-                    text = stringResource(R.string.settings_about_version_value, versionName),
+                    text = stringResource(R.string.settings_about_version_value, BidiFormatter.getInstance().unicodeWrap(versionName)),
                     style = MaterialTheme.typography.labelLargeEmphasized,
                     color = scheme.onPrimaryContainer,
                     modifier = Modifier

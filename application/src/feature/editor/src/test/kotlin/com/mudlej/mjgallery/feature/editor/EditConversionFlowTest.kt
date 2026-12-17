@@ -116,7 +116,7 @@ class EditConversionFlowTest {
     }
 
     @Test fun `an original that changed since the editor opened is never moved to Trash`() {
-        mutations.current = item.copy(generationModified = item.generationModified + 1)
+        mutations.current = item.copy(generationModified = item.generationModified + 1, storeGeneration = item.storeGeneration + 1)
         val model = converted()
         assertEquals(EditorCommitStage.Kept(EditorResult(EditCommitMode.CONVERT, result), canTrash = false), model.state.value.commit)
         model.trashOriginal()

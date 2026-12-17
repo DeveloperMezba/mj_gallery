@@ -67,6 +67,7 @@ class SearchNameMigrationTest {
                 .endsWith("(`accessEpoch`, `timelineSortInstant`, `dateAddedSortValue`, `volumeName`, `kind`, `mediaStoreIdSortValue`, " +
                     "`displayNameSearch`, `relativePath`)"))
             assertEquals("0", single(db, "SELECT COUNT(*) FROM reconcile_staging"))
+            db.addColumn("media_item", "contentGeneration", "INTEGER")
             val plan = db.query("EXPLAIN QUERY PLAN " + TimelineSql.NEWEST_START, arrayOf<Any?>(1L, 60)).use { c ->
                 buildList { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("detail"))) } }
             assertTrue(plan.toString(), plan.any { it.contains("index_media_item_active_timeline_seek") })
@@ -132,7 +133,7 @@ class SearchNameMigrationTest {
         val started = SystemClock.elapsedRealtime()
         val database = Room.databaseBuilder(context, LibraryDatabase::class.java, name)
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addCallback(COLLECTION_PROJECTION_CALLBACK).addMigrations(timed, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29).build()
+            .addCallback(COLLECTION_PROJECTION_CALLBACK).addMigrations(timed, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30).build()
         try {
             val db = database.openHelper.writableDatabase
             val opened = SystemClock.elapsedRealtime() - started

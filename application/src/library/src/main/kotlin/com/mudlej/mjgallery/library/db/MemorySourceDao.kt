@@ -38,7 +38,7 @@ internal object MemorySourceSql {
                c.width AS coverWidth, c.height AS coverHeight,
                c.durationMillis AS coverDurationMillis,
                c.timelineInstant AS coverTimelineInstant, c.dateAdded AS coverDateAdded,
-               c.generationModified AS coverGenerationModified, c.size AS coverSize,
+               IFNULL(c.contentGeneration, c.generationModified) AS coverGenerationModified, c.size AS coverSize,
                CASE WHEN $CUSTOMIZED THEN EXISTS (SELECT 1 FROM memory_source_album AS ms
                        WHERE ms.volumeName = g.volumeName AND ms.relativePath = g.relativePath)
                    ELSE $CAMERA_ALBUM END AS included

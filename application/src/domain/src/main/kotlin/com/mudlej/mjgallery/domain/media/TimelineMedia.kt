@@ -15,6 +15,7 @@ data class MediaTile(
     val size: Long,
     val readContext: MediaReadContext = MediaReadContext.ACTIVE,
     val trashPosition: TrashPosition? = null,
+    val storeGeneration: Long = generationModified,
 )
 
 data class TimelinePosition(

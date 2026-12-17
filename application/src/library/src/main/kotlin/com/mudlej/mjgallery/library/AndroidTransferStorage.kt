@@ -208,8 +208,8 @@ internal class AndroidTransferStorage @Inject constructor(
                     ContentValues().apply { put(MediaStore.MediaColumns.IS_FAVORITE, if (row.isFavorite) 1 else 0) }, null, null) != 1) {
                 return@withVolume left(TransferFailure.VERIFY)
             }
-            database.favoritesDao().setFavorite(folder.volumeName, MediaKind.valueOf(item.kind),
-                listOf(ContentUris.parseId(destination)), row.isFavorite)
+            database.applyFavorites(mediaStoreFavorites(resolver), listOf(persistedMediaKey(folder.volumeName, MediaKind.valueOf(item.kind),
+                ContentUris.parseId(destination))), row.isFavorite)
             resolver.delete(item.key().shareUri(), null, null)
             removed(item).map { output }
         }

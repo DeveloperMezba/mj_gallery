@@ -97,7 +97,7 @@ class VideoEditMediaStoreTest {
         assertEquals("video/mp4", plan.mimeType)
         assertEquals(EditFailure.UNSUPPORTED, engine.planSave(tile, trim.copy(video = VideoEdit(0, 50))).failure())
 
-        assertEquals(EditFailure.SOURCE_CHANGED, engine.export(tile.copy(generationModified = tile.generationModified - 1), trim, EditMetadataPolicy.KEEP) {}.failure())
+        assertEquals(EditFailure.SOURCE_CHANGED, engine.export(tile.copy(storeGeneration = tile.storeGeneration - 1), trim, EditMetadataPolicy.KEEP) {}.failure())
         assertEquals(EditFailure.SOURCE_CHANGED, engine.export(tile.copy(size = tile.size + 1), trim, EditMetadataPolicy.KEEP) {}.failure())
         assertEquals(emptyList<File>(), fixtures.stagedFiles())
 

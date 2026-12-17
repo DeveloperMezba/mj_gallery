@@ -25,20 +25,20 @@ import org.junit.jupiter.api.Test
 class ViewerCommandsTest {
     private val album = AlbumId("external_primary", "Pictures/Trips/")
 
-    @Test fun `every gallery collection offers the island and Copy, Move and Hide in the menu`() {
+    @Test fun `every gallery collection offers the island, and the menu holds every action`() {
         listOf(MediaCollectionMembership.Timeline, MediaCollectionMembership.Album(album)).forEach { membership ->
-            assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(COPY, MOVE, HIDE)),
+            assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(SHARE, DETAILS, COPY, MOVE, HIDE, TRASH)),
                 viewerCommands(membership, details = true, transfers = true, playing = false))
             assertEquals(ViewerCommands(emptyList(), listOf(SHARE, DETAILS, COPY, MOVE, HIDE, TRASH)),
                 viewerCommands(membership, details = true, transfers = true, playing = true))
         }
-        assertEquals(ViewerCommands(listOf(SHARE, TRASH), listOf(HIDE)),
+        assertEquals(ViewerCommands(listOf(SHARE, TRASH), listOf(SHARE, HIDE, TRASH)),
             viewerCommands(MediaCollectionMembership.Timeline, details = false, transfers = false, playing = false))
     }
 
     @Test fun `a gallery photo can be set as wallpaper from the menu, but not from Hidden, Trash or Locked`() {
         listOf(MediaCollectionMembership.Timeline, MediaCollectionMembership.Album(album)).forEach { membership ->
-            assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(WALLPAPER, COPY, MOVE, HIDE)),
+            assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(SHARE, DETAILS, WALLPAPER, COPY, MOVE, HIDE, TRASH)),
                 viewerCommands(membership, details = true, transfers = true, playing = false, wallpaper = true))
         }
         listOf(MediaCollectionMembership.Hidden(), MediaCollectionMembership.Trash(), MediaCollectionMembership.Locked).forEach { membership ->
@@ -49,7 +49,7 @@ class ViewerCommandsTest {
 
     @Test fun `a gallery item can be locked from the menu, and a locked item offers no action at all`() {
         listOf(MediaCollectionMembership.Timeline, MediaCollectionMembership.Album(album)).forEach { membership ->
-            assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(COPY, MOVE, HIDE, LOCK)),
+            assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(SHARE, DETAILS, COPY, MOVE, HIDE, LOCK, TRASH)),
                 viewerCommands(membership, details = true, transfers = true, playing = false, lock = true))
         }
         listOf(MediaCollectionMembership.Hidden(), MediaCollectionMembership.Trash()).forEach { membership ->
@@ -62,12 +62,12 @@ class ViewerCommandsTest {
 
     @Test fun `an editable gallery item offers Edit between Share and Details, and it joins the menu while a video plays`() {
         listOf(MediaCollectionMembership.Timeline, MediaCollectionMembership.Album(album)).forEach { membership ->
-            assertEquals(ViewerCommands(listOf(SHARE, EDIT, DETAILS, TRASH), listOf(COPY, MOVE, HIDE)),
+            assertEquals(ViewerCommands(listOf(SHARE, EDIT, DETAILS, TRASH), listOf(SHARE, EDIT, DETAILS, COPY, MOVE, HIDE, TRASH)),
                 viewerCommands(membership, details = true, transfers = true, playing = false, edit = true))
             assertEquals(ViewerCommands(emptyList(), listOf(SHARE, EDIT, DETAILS, COPY, MOVE, HIDE, TRASH)),
                 viewerCommands(membership, details = true, transfers = true, playing = true, edit = true))
         }
-        assertEquals(ViewerCommands(listOf(SHARE, EDIT, TRASH), listOf(HIDE)),
+        assertEquals(ViewerCommands(listOf(SHARE, EDIT, TRASH), listOf(SHARE, EDIT, HIDE, TRASH)),
             viewerCommands(MediaCollectionMembership.Timeline, details = false, transfers = false, playing = false, edit = true))
     }
 
@@ -82,18 +82,18 @@ class ViewerCommandsTest {
     }
 
     @Test fun `Hidden never offers Copy, Move or Hide, and only individually hidden items unhide`() {
-        assertEquals(ViewerCommands(listOf(SHARE, DETAILS, UNHIDE), emptyList()),
+        assertEquals(ViewerCommands(listOf(SHARE, DETAILS, UNHIDE), listOf(SHARE, DETAILS, UNHIDE)),
             viewerCommands(MediaCollectionMembership.Hidden(), details = true, transfers = true, playing = false))
         assertEquals(ViewerCommands(emptyList(), listOf(SHARE, DETAILS, UNHIDE)),
             viewerCommands(MediaCollectionMembership.Hidden(), details = true, transfers = true, playing = true))
-        assertEquals(ViewerCommands(listOf(SHARE, DETAILS), emptyList()),
+        assertEquals(ViewerCommands(listOf(SHARE, DETAILS), listOf(SHARE, DETAILS)),
             viewerCommands(MediaCollectionMembership.Hidden(album), details = true, transfers = true, playing = false))
         assertEquals(ViewerCommands(emptyList(), listOf(SHARE, DETAILS)),
             viewerCommands(MediaCollectionMembership.Hidden(album), details = true, transfers = true, playing = true))
     }
 
     @Test fun `Trash restores or deletes forever and never shares, hides or transfers`() {
-        assertEquals(ViewerCommands(listOf(RESTORE, DETAILS, DELETE_FOREVER), emptyList()),
+        assertEquals(ViewerCommands(listOf(RESTORE, DETAILS, DELETE_FOREVER), listOf(RESTORE, DETAILS, DELETE_FOREVER)),
             viewerCommands(MediaCollectionMembership.Trash(), details = true, transfers = true, playing = false))
         assertEquals(ViewerCommands(emptyList(), listOf(RESTORE, DETAILS, DELETE_FOREVER)),
             viewerCommands(MediaCollectionMembership.Trash(), details = true, transfers = true, playing = true))
@@ -115,13 +115,13 @@ class ViewerCommandsTest {
             MediaCollectionMembership.Folder(FolderId("external_primary", "DCIM/")), MediaCollectionMembership.Pinned(PinScope.Timeline),
             MediaCollectionMembership.Favorites)
         offered.forEach { membership ->
-            assertEquals(ViewerCommands(listOf(SHARE, DETAILS, FAVORITE, TRASH), listOf(COPY, MOVE, HIDE)),
+            assertEquals(ViewerCommands(listOf(SHARE, DETAILS, FAVORITE, TRASH), listOf(SHARE, DETAILS, FAVORITE, COPY, MOVE, HIDE, TRASH)),
                 viewerCommands(membership, details = true, transfers = true, playing = false, favorite = false))
-            assertEquals(ViewerCommands(listOf(SHARE, EDIT, DETAILS, UNFAVORITE, TRASH), listOf(COPY, MOVE, HIDE)),
+            assertEquals(ViewerCommands(listOf(SHARE, EDIT, DETAILS, UNFAVORITE, TRASH), listOf(SHARE, EDIT, DETAILS, UNFAVORITE, COPY, MOVE, HIDE, TRASH)),
                 viewerCommands(membership, details = true, transfers = true, playing = false, edit = true, favorite = true))
             assertEquals(ViewerCommands(emptyList(), listOf(SHARE, DETAILS, UNFAVORITE, COPY, MOVE, HIDE, TRASH)),
                 viewerCommands(membership, details = true, transfers = true, playing = true, favorite = true))
-            assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(COPY, MOVE, HIDE)),
+            assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(SHARE, DETAILS, COPY, MOVE, HIDE, TRASH)),
                 viewerCommands(membership, details = true, transfers = true, playing = false, favorite = null))
         }
     }
@@ -138,11 +138,11 @@ class ViewerCommandsTest {
                 }
             }
         }
-        assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(COPY, MOVE, HIDE)),
+        assertEquals(ViewerCommands(listOf(SHARE, DETAILS, TRASH), listOf(SHARE, DETAILS, COPY, MOVE, HIDE, TRASH)),
             viewerCommands(MediaCollectionMembership.Search("cat"), details = true, transfers = true, playing = false, favorite = true))
     }
 
-    @Test fun `while a video plays, the menu reads from looking at the item to removing it, with short actions sharing rows`() {
+    @Test fun `the menu reads from looking at the item to removing it, with short actions sharing rows`() {
         val menu = viewerCommands(MediaCollectionMembership.Timeline, details = true, transfers = true, playing = true, edit = true,
             lock = true, pinned = false, favorite = false).menu
         assertEquals(listOf(SHARE, EDIT, DETAILS, FAVORITE, PIN, COPY, MOVE, HIDE, LOCK, TRASH), menu)
@@ -150,8 +150,17 @@ class ViewerCommandsTest {
             listOf(TRASH)), menuRows(menu))
         assertEquals(listOf(listOf(RESTORE, DETAILS), listOf(DELETE_FOREVER)),
             menuRows(viewerCommands(MediaCollectionMembership.Trash(), details = true, transfers = true, playing = true).menu))
-        assertEquals(listOf(listOf(PIN), listOf(WALLPAPER), listOf(COPY, MOVE), listOf(HIDE)),
+        assertEquals(listOf(listOf(SHARE, DETAILS), listOf(PIN), listOf(WALLPAPER), listOf(COPY, MOVE), listOf(HIDE), listOf(TRASH)),
             menuRows(viewerCommands(MediaCollectionMembership.Timeline, details = true, transfers = true, playing = false, pinned = false,
                 wallpaper = true).menu))
+    }
+
+    @Test fun `the menu is the same whether or not a video plays`() {
+        listOf(MediaCollectionMembership.Timeline, MediaCollectionMembership.Album(album), MediaCollectionMembership.Trash(),
+            MediaCollectionMembership.Hidden(), MediaCollectionMembership.Favorites).forEach { membership ->
+            fun menu(playing: Boolean) = viewerCommands(membership, details = true, transfers = true, playing = playing, edit = true,
+                lock = true, pinned = false, favorite = true).menu
+            assertEquals(menu(false), menu(true), "$membership")
+        }
     }
 }

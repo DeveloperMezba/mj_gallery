@@ -16,7 +16,7 @@ internal const val TRASH_FROM = """ FROM trash_item m
 
 @Dao
 abstract class TrashDao {
-    @Query("SELECT m.generationModified,m.size,m.accessEpoch,v.opaqueVersion AS volumeVersion" + TRASH_FROM +
+    @Query("SELECT m.generationModified,m.size,m.accessEpoch,v.opaqueVersion AS volumeVersion,m.generationModified AS storeGeneration" + TRASH_FROM +
         " AND m.volumeName=:volumeName AND m.kind=:kind AND m.mediaStoreId=:mediaStoreId")
     abstract fun observePreviewSource(volumeName: String, kind: MediaKind, mediaStoreId: Long): Flow<PreviewReadSnapshot?>
     @Query("SELECT m.*" + TRASH_FROM + " AND m.volumeName=:volume AND m.kind=:kind AND m.mediaStoreId=:id")

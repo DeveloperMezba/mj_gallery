@@ -111,6 +111,17 @@ class ConfirmationAndHideTipPreferenceTest {
     }
 
     @Test
+    fun `the release whose What's new was shown is saved and read back`() = runBlocking {
+        val store = store(file("whats-new"))
+        assertEquals(null, ready(store).whatsNewShown)
+
+        assertTrue(store.recordWhatsNewShown("1.2.0").isRight())
+        assertEquals("1.2.0", ready(store).whatsNewShown)
+        assertTrue(store.recordWhatsNewShown("1.3.0").isRight())
+        assertEquals("1.3.0", ready(store).whatsNewShown)
+    }
+
+    @Test
     fun `a negative stored count reads as zero and counts up from there`() = runBlocking {
         val file = file("negative")
         seed(file, mutablePreferencesOf(intPreferencesKey("hide_tip_shown") to -4))

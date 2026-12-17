@@ -13,6 +13,7 @@ import com.mudlej.mjgallery.library.db.AccessPhase
 import com.mudlej.mjgallery.library.db.NOT_HIDDEN
 import com.mudlej.mjgallery.library.db.NOT_IN_HIDDEN_ALBUM
 import com.mudlej.mjgallery.library.db.TimelineDao
+import com.mudlej.mjgallery.library.db.TimelineSql
 import com.mudlej.mjgallery.library.db.descendingTimelineComponent
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -69,7 +70,8 @@ class RoomCoverReader @Inject constructor(private val dao: TimelineDao) : CoverR
             val membership = if (folder) "f.folderVolumeName = ? AND f.folderRelativePath = ?"
                 else "m.volumeName = ? AND m.relativePath = ?"
             val query = """
-                SELECT m.* FROM $rows
+                SELECT m.volumeName, m.kind, m.mediaStoreId, m.displayName, m.mimeType, m.width, m.height,
+                    m.durationMillis, m.timelineInstant, m.dateAdded, ${TimelineSql.TILE_GENERATIONS} FROM $rows
                 JOIN access_state AS a ON a.singletonId = 1 AND a.phase = 'READY' AND a.accessEpoch = m.accessEpoch
                 JOIN volume_checkpoint AS v ON v.volumeName = m.volumeName AND v.mounted = 1
                     AND v.reconcileState = 'READY' AND v.committedAccessEpoch = a.accessEpoch

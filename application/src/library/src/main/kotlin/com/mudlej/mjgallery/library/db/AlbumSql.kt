@@ -26,7 +26,7 @@ internal object AlbumSql {
     private const val SELECT_MEDIA = """
         SELECT m.volumeName, m.kind, m.mediaStoreId, m.displayName, m.mimeType,
                m.width, m.height, m.durationMillis, m.timelineInstant, m.dateAdded,
-               m.generationModified, m.size
+               ${TimelineSql.TILE_GENERATIONS}
     """
 
     private const val NEWEST_ORDER = """
@@ -58,7 +58,7 @@ internal object AlbumSql {
                c.width AS coverWidth, c.height AS coverHeight,
                c.durationMillis AS coverDurationMillis,
                c.timelineInstant AS coverTimelineInstant, c.dateAdded AS coverDateAdded,
-               c.generationModified AS coverGenerationModified, c.size AS coverSize
+               IFNULL(c.contentGeneration, c.generationModified) AS coverGenerationModified, c.size AS coverSize
     """
 
     private const val CATALOG_FROM = ACTIVE_ALBUMS + """

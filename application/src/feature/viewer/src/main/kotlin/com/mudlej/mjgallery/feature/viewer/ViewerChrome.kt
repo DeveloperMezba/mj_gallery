@@ -101,7 +101,7 @@ internal fun viewerCommands(
             ViewerCommand.HIDE, ViewerCommand.LOCK.takeIf { lock })
     }
     val place = pinned?.let { membership.pinPlace() }
-    return if (playing) ViewerCommands(emptyList(), (primary + secondary).sorted(), place) else ViewerCommands(primary, secondary, place)
+    return ViewerCommands(if (playing) emptyList() else primary, (primary + secondary).sorted(), place)
 }
 
 private fun MediaCollectionMembership.pinPlace(): ViewerPinPlace = when (this) {

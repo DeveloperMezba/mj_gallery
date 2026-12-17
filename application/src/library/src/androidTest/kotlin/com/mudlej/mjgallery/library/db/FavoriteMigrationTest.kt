@@ -103,8 +103,8 @@ class FavoriteMigrationTest {
             val update = column(db, "SELECT sql FROM sqlite_master WHERE name = 'media_item_collection_update'").single()
             assertTrue(update, update.contains("AFTER UPDATE OF volumeName,"))
             assertFalse(update, update.substringBefore(" ON `media_item`").contains("isFavorite"))
-            val mediaColumns = column(db, "SELECT name FROM pragma_table_info('media_item')").toSet() - "isFavorite"
-            assertEquals("Every media_item column except isFavorite must refresh collections",
+            val mediaColumns = column(db, "SELECT name FROM pragma_table_info('media_item')").toSet() - "isFavorite" - "contentGeneration"
+            assertEquals("Every media_item column except isFavorite and contentGeneration must refresh collections",
                 mediaColumns, COLLECTION_COLUMNS.split(",").map(String::trim).toSet())
             assertPartialFavoriteIndex(db)
         } finally {

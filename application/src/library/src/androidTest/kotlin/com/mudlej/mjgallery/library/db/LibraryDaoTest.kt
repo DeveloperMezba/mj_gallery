@@ -426,6 +426,29 @@ class LibraryDaoTest {
     }
 
     @Test
+    fun unchangedCanonicalDeltaAdvancesOnceWhenItRepairsStaleFolderKeys() = runTest {
+        val epoch = publish(
+            "keys-initial",
+            listOf(staged("keys-initial", 1, "external_primary", MediaKind.IMAGE, 1, 1, 1)),
+        )
+        dao.writeCollectionSortKeyVersion("")
+
+        for ((generation, revision) in listOf(2L to 2L, 3L to 2L)) {
+            assertTrue(
+                dao.commitCanonicalDelta(
+                    runId = "keys-$generation",
+                    expectedEpoch = epoch,
+                    expectedScope = FULL,
+                    volumeFence = volume("external_primary", epoch).copy(durableGeneration = generation),
+                    activeIds = mapOf(MediaKind.IMAGE to setOf(1L)),
+                ),
+            )
+            assertPresentation(epoch, revision, 1, AccessPhase.READY, FULL)
+            assertEquals(currentFolderSortKeyVersion(), dao.collectionSortKeyVersion())
+        }
+    }
+
+    @Test
     fun staleCanonicalDeltaPreservesNewerTrashRestorePublicationAndRemoval() = runTest {
         val epoch = dao.beginScopeReplacement(FULL)
         val volumeName = "external_primary"

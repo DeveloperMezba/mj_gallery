@@ -93,7 +93,8 @@ internal class FoldersViewModel private constructor(
                     ) mutablePresentation.value = presentation.value.copy(state = current.copy(refreshing = library.refreshing,
                         refreshFailed = library.refreshFailed))
                 }.distinctUntilChanged { old, new ->
-                    old.second == new.second && old.third == new.third && old.first.sameExceptRefreshActivity(new.first)
+                    old.second == new.second && old.third == new.third && old.first.sameExceptRefreshActivity(new.first) &&
+                        presentation.value.state != FoldersState.Loading
                 }.collectLatest { (library, _, _) -> open(library, attachment.value) }
         }
     }

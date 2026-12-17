@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mudlej.mjgallery.domain.media.FolderId
 import com.mudlej.mjgallery.domain.media.MediaAccessScope
 import com.mudlej.mjgallery.domain.media.MediaGrant
+import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaKind
 import com.mudlej.mjgallery.domain.media.TimelineDirection
 import com.mudlej.mjgallery.library.db.LibraryDatabase
@@ -221,6 +222,21 @@ class FolderReaderTest {
                 assertTrue(it.moveToFirst())
                 assertEquals(0, it.getInt(0))
             }
+        } finally { db.close() }
+    }
+
+    @Test fun unhidingTheOnlyPhotoOfAFolderKeepsFoldersReadable() = runBlocking {
+        val db = database()
+        try {
+            seed(db, listOf("Pictures/Trips/", "Pictures/Trips/", "Pictures/Lonely/"))
+            val lonely = MediaKey.create("external_primary", MediaKind.IMAGE, 3).getOrNull()!!
+            val reader = RoomFolderReader(db, Dispatchers.IO)
+            assertTrue(reader.open(query()).isRight())
+            val hidden = RoomHiddenMedia(db) {}
+            assertEquals(1, hidden.hide(listOf(lonely)))
+            assertEquals(1, hidden.unhide(listOf(lonely)))
+            assertEquals(com.mudlej.mjgallery.library.db.currentFolderSortKeyVersion(), db.folderDao().collectionSortKeyVersion())
+            assertTrue(reader.open(query()).isRight())
         } finally { db.close() }
     }
 

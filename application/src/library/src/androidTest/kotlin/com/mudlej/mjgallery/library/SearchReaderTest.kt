@@ -19,6 +19,7 @@ import com.mudlej.mjgallery.library.db.ReconcileStagingEntity
 import com.mudlej.mjgallery.library.db.AlbumSql
 import com.mudlej.mjgallery.library.db.FolderSql
 import com.mudlej.mjgallery.library.db.SearchSql
+import com.mudlej.mjgallery.library.db.currentFolderSortKeyVersion
 import androidx.sqlite.db.SimpleSQLiteQuery
 import com.mudlej.mjgallery.library.db.publishMissingFolderSortKeys
 import kotlinx.coroutines.Dispatchers
@@ -210,7 +211,7 @@ class SearchReaderTest {
         fixture.publication.publishMissingFolderSortKeys()
         assertTrue(reader.collections().first().getOrNull()!!.folders.none { it.id == FolderId(PRIMARY, LONELY) })
         assertEquals(1, hidden.unhide(listOf(lonelyKey)))
-        assertEquals("", database.folderDao().collectionSortKeyVersion())
+        assertEquals(currentFolderSortKeyVersion(), database.folderDao().collectionSortKeyVersion())
         assertEquals(shown, reader.collections().first().getOrNull()?.folders?.map { Triple(it.id, it.itemCount, it.cover) }?.toSet())
         database.openHelper.writableDatabase.execSQL("UPDATE folder_sort_key SET keysReady = 0 WHERE volumeName = ? AND relativePath = ?",
             arrayOf(PRIMARY, "DCIM/Camera/"))

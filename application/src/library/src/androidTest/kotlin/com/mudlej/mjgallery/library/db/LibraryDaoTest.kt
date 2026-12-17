@@ -27,7 +27,7 @@ class LibraryDaoTest {
         database = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext<Context>(),
             LibraryDatabase::class.java,
-        ).build()
+        ).addCallback(COLLECTION_PROJECTION_CALLBACK).build()
         dao = database.libraryDao()
         timeline = database.timelineDao()
     }

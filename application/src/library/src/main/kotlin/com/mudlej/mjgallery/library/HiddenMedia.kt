@@ -16,6 +16,7 @@ import com.mudlej.mjgallery.library.db.HiddenMediaRow
 import com.mudlej.mjgallery.library.db.LibraryDatabase
 import com.mudlej.mjgallery.library.db.defaultAlbumPinRank
 import com.mudlej.mjgallery.library.db.TimelineDayAdvance
+import com.mudlej.mjgallery.library.db.publishMissingFolderSortKeys
 import com.mudlej.mjgallery.library.db.UNPINNED_RANK
 import com.mudlej.mjgallery.library.db.advancePresentationRevisionTransaction
 import com.mudlej.mjgallery.library.db.descendingTimelineComponent
@@ -110,6 +111,7 @@ class RoomHiddenMedia internal constructor(
     private suspend fun publishAlbum(advance: TimelineDayAdvance, visible: Boolean) {
         val library = database.libraryDao()
         if (library.accessState() == null) return
+        library.publishMissingFolderSortKeys()
         if (visible) library.advancePresentationRevisionTransaction(advance)
         library.advanceTrashRevision()
     }
@@ -210,6 +212,7 @@ class RoomHiddenMedia internal constructor(
     private suspend fun publish(advance: TimelineDayAdvance) {
         val library = database.libraryDao()
         if (library.accessState() == null) return
+        library.publishMissingFolderSortKeys()
         library.advancePresentationRevisionTransaction(advance)
         library.advanceTrashRevision()
     }

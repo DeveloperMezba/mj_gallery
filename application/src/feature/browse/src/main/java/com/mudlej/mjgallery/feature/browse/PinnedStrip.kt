@@ -35,7 +35,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -93,9 +92,9 @@ internal fun PinnedStrip(
                             val tile = items[index]
                             key(tile.key) {
                                 PinnedTile(tile, preview, tile.key == returnedKey, cell, index, items.size,
-                                    returnTarget?.takeIf { it.key == tile.key }?.let { target ->
-                                        Modifier.onGloballyPositioned { target.tile = it }
-                                    } ?: Modifier)
+                                    rememberPinnedReturnAnchor(returnTarget?.takeIf { it.key == tile.key }) { target, placed ->
+                                        target.tile = placed
+                                    })
                             }
                         }
                     }

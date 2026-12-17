@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,9 +14,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import com.mudlej.mjgallery.design.MjHeaderScroll
 import com.mudlej.mjgallery.domain.media.MediaCollection
 import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
@@ -40,6 +43,20 @@ class PinnedReturnTarget(val requestId: String, val key: MediaKey) {
 }
 
 internal class PinnedReturn(val target: PinnedReturnTarget?, val glowKey: MediaKey?)
+
+@Composable
+internal fun rememberPinnedReturnAnchor(target: PinnedReturnTarget?, assign: (PinnedReturnTarget, LayoutCoordinates) -> Unit): Modifier {
+    val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val currentTarget = rememberUpdatedState(target)
+    val currentAssign = rememberUpdatedState(assign)
+    if (target != null) SideEffect { placed[0]?.takeIf { it.isAttached }?.let { assign(target, it) } }
+    return remember {
+        Modifier.onPlaced { coordinates ->
+            placed[0] = coordinates
+            currentTarget.value?.let { currentAssign.value(it, coordinates) }
+        }
+    }
+}
 
 internal fun ViewerReturnRequest.pinnedIn(scope: PinScope?): Boolean =
     scope != null && (collection.membership as? MediaCollectionMembership.Pinned)?.scope == scope

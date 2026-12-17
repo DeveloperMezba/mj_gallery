@@ -52,6 +52,7 @@ import com.mudlej.mjgallery.preferences.CollectionLayout
 import com.mudlej.mjgallery.preferences.DoubleTapZoom
 import com.mudlej.mjgallery.preferences.GridSetting
 import com.mudlej.mjgallery.preferences.MediaGridSurface
+import com.mudlej.mjgallery.preferences.PinnedMarker
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -310,7 +311,6 @@ private fun SettingItem(
         SettingTarget.VIDEO_RESUME,
         SettingTarget.SEEK_STEP,
         SettingTarget.MEMORY_PHOTO_TIME,
-        SettingTarget.PINNED_MARKER,
         -> {
             val choice = requireNotNull(item.target.choice)
             DialogChoiceSection(
@@ -325,6 +325,14 @@ private fun SettingItem(
                 modifier = targetModifier,
             )
         }
+        SettingTarget.PINNED_MARKER -> PinnedMarkerSection(
+            title = stringResource(item.titleResource),
+            marker = (state.choices[AppChoice.PINNED_MARKER] ?: AppChoice.PINNED_MARKER.default) as PinnedMarker,
+            enabled = enabled,
+            onSelect = { callbacks.onSelectChoice(AppChoice.PINNED_MARKER, it) },
+            position = position,
+            modifier = targetModifier,
+        )
         SettingTarget.DOUBLE_TAP_ZOOM -> DoubleTapZoomSection(
             title = stringResource(item.titleResource),
             steps = state.toggles[AppToggle.DOUBLE_TAP_STEPS] ?: AppToggle.DOUBLE_TAP_STEPS.default,

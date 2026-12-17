@@ -21,6 +21,7 @@ import com.mudlej.mjgallery.library.FolderTarget
 import com.mudlej.mjgallery.library.LibraryState
 import com.mudlej.mjgallery.library.LibraryVisibility
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -52,6 +53,19 @@ class FoldersViewModelTest {
                 }
             }.state as FoldersState.Content
             assertFalse(current.refreshFailed)
+        } finally { fixture.close() }
+    }
+
+    @Test fun foldersThatWereNotReadyOpenWhenTheRefreshEndsWithTheSameRevision() = runBlocking {
+        val fixture = Fixture(initial = ready(1).copy(refreshing = true), failure = FolderReaderFailure.NOT_READY)
+        try {
+            withTimeout(5_000) {
+                while (fixture.reader.opens < 1 || fixture.model.presentation.value.state != FoldersState.Loading) delay(10)
+            }
+            fixture.reader.failure = null
+            instrumentation.runOnMainSync { fixture.library.value = ready(1) }
+            fixture.content()
+            assertEquals(2, fixture.reader.opens)
         } finally { fixture.close() }
     }
 
@@ -138,9 +152,10 @@ class FoldersViewModelTest {
 
     private fun ready(revision: Long) = LibraryState.Ready(scope, 1, revision, visibility = visibility)
 
-    private inner class Fixture(saved: SavedStateHandle = SavedStateHandle()) {
-        val library = MutableStateFlow<LibraryState>(ready(1))
-        val reader = Reader(library)
+    private inner class Fixture(saved: SavedStateHandle = SavedStateHandle(), initial: LibraryState = ready(1),
+        failure: FolderReaderFailure? = null) {
+        val library = MutableStateFlow(initial)
+        val reader = Reader(library).also { it.failure = failure }
         val store = ViewModelStore()
         lateinit var model: FoldersViewModel
         init { instrumentation.runOnMainSync { model = FoldersViewModel(library, reader, saved); store.put("folders", model); model.attach(query) } }

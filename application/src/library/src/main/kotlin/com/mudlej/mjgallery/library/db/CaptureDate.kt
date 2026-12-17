@@ -209,6 +209,7 @@ internal suspend fun LibraryDatabase.applyPendingDates(expectedEpoch: Long): Boo
         library.setCollectionTriggers(true)
     }
     if (changed) {
+        library.publishMissingFolderSortKeys()
         library.advancePresentationRevisionTransaction(
             TimelineDayAdvance.Delta(moves.map(PendingDateMove::previous), moves.map(PendingDateMove::next)),
         )

@@ -487,7 +487,7 @@ abstract class LibraryProjectionDao : TrashProjectionDao() {
         favoriteIds?.let { backfillFavorites(volumeFence.volumeName, it, expectedEpoch, volumeFence.durableGeneration) }
         routeTrashRun(runId, volumeFence.volumeName, false)
         pruneExactTombstones(volumeFence.volumeName, volumeFence.durableGeneration)
-        publishMissingFolderSortKeys()
+        val folderKeysRepaired = publishMissingFolderSortKeys()
         val nextFence = volumeFence.copy(favoritesPending = checkpoint.favoritesPending && favoriteIds == null)
         if (checkpoint != nextFence) insertVolumeCheckpoints(listOf(nextFence))
         discardRun(runId)
@@ -510,6 +510,8 @@ abstract class LibraryProjectionDao : TrashProjectionDao() {
                     TimelineDayAdvance.Dirty
                 },
             )
+        } else if (folderKeysRepaired) {
+            advancePresentationRevision(TimelineDayAdvance.Unchanged)
         }
         return true
     }

@@ -12,9 +12,9 @@ internal fun checkpointsDiffer(
 ) = current.mapNotNull { it.presentationAt(accessEpoch) }.toSet() !=
     replacement.mapNotNull { it.presentationAt(accessEpoch) }.toSet()
 
-internal suspend fun LibraryProjectionDao.publishMissingFolderSortKeys() {
+internal suspend fun LibraryProjectionDao.publishMissingFolderSortKeys(): Boolean {
     val version = currentFolderSortKeyVersion()
-    if (collectionSortKeyVersion() == version) return
+    if (collectionSortKeyVersion() == version) return false
     val english = Collator.getInstance(Locale.ENGLISH)
     val arabic = Collator.getInstance(Locale.forLanguageTag("ar"))
     var afterVolume = ""
@@ -23,7 +23,7 @@ internal suspend fun LibraryProjectionDao.publishMissingFolderSortKeys() {
         val missing = missingFolderSortKeys(version, afterVolume, afterPath, FOLDER_SORT_KEY_BATCH_SIZE)
         if (missing.isEmpty()) {
             writeCollectionSortKeyVersion(version)
-            return
+            return true
         }
         writeFolderSortKeys(missing.map { row ->
             FolderSortKeyEntity(
@@ -40,6 +40,7 @@ internal suspend fun LibraryProjectionDao.publishMissingFolderSortKeys() {
         afterPath = missing.last().relativePath
     } while (missing.size == FOLDER_SORT_KEY_BATCH_SIZE)
     writeCollectionSortKeyVersion(version)
+    return true
 }
 
 internal suspend fun LibraryProjectionDao.beginBulkCollectionProjection(volumeName: String?) {

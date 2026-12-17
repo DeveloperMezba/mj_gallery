@@ -6,7 +6,7 @@ import com.mudlej.mjgallery.domain.media.MediaKind
 
 private const val LOCKED_ROWS = """
     SELECT m.volumeName, m.kind, m.mediaStoreId, m.relativePath, m.displayName, m.mimeType, m.width,
-           m.height, m.durationMillis, m.timelineInstant, m.dateAdded, m.generationModified, m.size
+           m.height, m.durationMillis, m.timelineInstant, m.dateAdded, ${TimelineSql.TILE_GENERATIONS}
     FROM media_item AS m
     JOIN access_state AS a ON a.singletonId = 1 AND a.phase = 'READY' AND a.accessEpoch = m.accessEpoch
     JOIN volume_checkpoint AS v ON v.volumeName = m.volumeName AND v.mounted = 1

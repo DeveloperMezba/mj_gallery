@@ -55,6 +55,7 @@ fun MediaViewingRequest.toViewerBundle(): Bundle = Bundle().apply {
     putLong("instant", item.timelineInstant)
     putLong("added", item.dateAdded)
     putLong("generation", item.generationModified)
+    putLong("store.generation", item.storeGeneration)
     putLong("size", item.size)
     putString("read.context", item.readContext.name)
     item.trashPosition?.trashedAtMillis?.let { putLong("trash.at", it) }
@@ -88,7 +89,8 @@ fun Bundle.viewerRequest(): MediaViewingRequest? {
     } else null
     val tile = MediaTile(key, name, mime, getInt("width"), getInt("height"), getLong("duration"), getLong("instant"),
         getLong("added"), getLong("generation"), getLong("size"),
-        if (trash) com.mudlej.mjgallery.domain.media.MediaReadContext.TRASH else com.mudlej.mjgallery.domain.media.MediaReadContext.ACTIVE)
+        if (trash) com.mudlej.mjgallery.domain.media.MediaReadContext.TRASH else com.mudlej.mjgallery.domain.media.MediaReadContext.ACTIVE,
+        storeGeneration = if (rawValue("store.generation") is Long) getLong("store.generation") else getLong("generation"))
     return MediaViewingRequest(MediaCollection(membership, direction, field),
         if (trash) tile.copy(trashPosition = tile.toTrashPosition(trashDate, expires)) else tile)
 }

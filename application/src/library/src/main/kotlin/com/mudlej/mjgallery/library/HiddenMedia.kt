@@ -285,6 +285,7 @@ internal fun HiddenMediaRow.item() = HiddenMediaItem(
         dateAdded = dateAdded,
         generationModified = generationModified,
         size = size,
+        storeGeneration = storeGeneration,
     ),
     album = relativePath?.takeIf { it.isNotEmpty() }?.let { AlbumId(volumeName, it) },
 )

@@ -137,7 +137,7 @@ class StillEditMediaStoreTest {
             assertEquals(320 to 240, it.source.width to it.source.height)
             assertEquals("image/jpeg", it.source.sourceMimeType)
         }
-        assertEquals(EditFailure.SOURCE_CHANGED, engine.export(tile.copy(generationModified = tile.generationModified - 1),
+        assertEquals(EditFailure.SOURCE_CHANGED, engine.export(tile.copy(storeGeneration = tile.storeGeneration - 1),
             EditRecipe(EditCrop(0, 0, 320, 240), tone = ToneColor(exposure = 5)), EditMetadataPolicy.KEEP).failure())
         assertEquals(EditFailure.SOURCE_CHANGED, engine.export(tile.copy(size = tile.size + 1),
             EditRecipe(EditCrop(0, 0, 320, 240), tone = ToneColor(exposure = 5)), EditMetadataPolicy.KEEP).failure())

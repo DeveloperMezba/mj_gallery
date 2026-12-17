@@ -19,6 +19,7 @@ data class HiddenMediaRow(
     val dateAdded: Long,
     val generationModified: Long,
     val size: Long,
+    val storeGeneration: Long,
 )
 
 data class MediaDateAdded(val mediaStoreId: Long, val dateAdded: Long)
@@ -47,7 +48,7 @@ internal const val VISIBLE_INSTANTS = """
 
 private const val HIDDEN_COLUMNS = """
         SELECT m.volumeName, m.kind, m.mediaStoreId, m.relativePath, m.displayName, m.mimeType, m.width,
-               m.height, m.durationMillis, m.timelineInstant, m.dateAdded, m.generationModified, m.size
+               m.height, m.durationMillis, m.timelineInstant, m.dateAdded, ${TimelineSql.TILE_GENERATIONS}
 """
 
 private const val HIDDEN_ROWS_FROM = """

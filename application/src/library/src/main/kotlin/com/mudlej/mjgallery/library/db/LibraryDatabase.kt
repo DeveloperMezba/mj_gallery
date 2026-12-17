@@ -47,7 +47,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MediaPinEntity::class,
         PinSequenceEntity::class,
     ],
-    version = 29,
+    version = 30,
     exportSchema = true,
 )
 @TypeConverters(LibraryTypeConverters::class)

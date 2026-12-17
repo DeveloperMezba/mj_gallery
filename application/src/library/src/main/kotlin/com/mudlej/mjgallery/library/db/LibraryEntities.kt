@@ -173,6 +173,7 @@ data class MediaItemEntity(
     val displayNameSearch: String = searchFold(displayName),
     @ColumnInfo(defaultValue = "0")
     val isFavorite: Boolean = false,
+    val contentGeneration: Long? = null,
 ) {
     init {
         require(timelineSortInstant == descendingTimelineComponent(timelineInstant))
@@ -347,6 +348,7 @@ data class TimelinePageRow(
     val dateAdded: Long,
     val generationModified: Long,
     val size: Long,
+    val storeGeneration: Long,
 )
 
 data class AlbumSummaryRow(

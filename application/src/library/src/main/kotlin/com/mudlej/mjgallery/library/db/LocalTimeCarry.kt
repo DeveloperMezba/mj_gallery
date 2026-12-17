@@ -24,3 +24,12 @@ private fun carried(
         ?: trashed?.takeIf { carries(it.dateAdded, it.generationModified, it.dateTakenMillis) }?.timelineInstant
     return previous?.takeIf { it != instant }
 }
+
+internal fun MediaItemEntity.contentFrom(previous: MediaItemEntity?): MediaItemEntity = copy(contentGeneration = previous
+    ?.takeIf { it.sameContent(this) && (it.generationModified == generationModified || it.isFavorite != isFavorite) }
+    ?.let { it.contentGeneration ?: it.generationModified }?.takeIf { it != generationModified })
+
+private fun MediaItemEntity.sameContent(other: MediaItemEntity) = relativePath == other.relativePath &&
+    dateTakenMillis == other.dateTakenMillis && displayName == other.displayName && mimeType == other.mimeType &&
+    width == other.width && height == other.height && durationMillis == other.durationMillis &&
+    dateAdded == other.dateAdded && size == other.size

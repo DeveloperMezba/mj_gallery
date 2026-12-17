@@ -19,10 +19,13 @@ internal object TimelineSql {
 
     const val ACTIVE_ROWS = ACTIVE_MEMBERSHIP + NOT_IN_HIDDEN_ALBUM
 
+    const val TILE_GENERATIONS =
+        "IFNULL(m.contentGeneration, m.generationModified) AS generationModified, m.size, m.generationModified AS storeGeneration"
+
     const val SELECT_ACTIVE = """
         SELECT m.volumeName, m.kind, m.mediaStoreId, m.displayName, m.mimeType,
                m.width, m.height, m.durationMillis, m.timelineInstant, m.dateAdded,
-               m.generationModified, m.size
+               $TILE_GENERATIONS
     """ + ACTIVE_ROWS
 
     const val NEWEST_ORDER = """

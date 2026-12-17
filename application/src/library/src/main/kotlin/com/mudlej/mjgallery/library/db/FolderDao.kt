@@ -203,7 +203,7 @@ internal object FolderSql {
     private const val MEDIA = """
         SELECT m.volumeName, m.kind, m.mediaStoreId, m.displayName, m.mimeType, m.width,
                m.height, m.durationMillis, m.timelineInstant, m.dateAdded,
-               m.generationModified, m.size
+               ${TimelineSql.TILE_GENERATIONS}
     """
     private const val DIRECT = ACTIVE_MEDIA + """
         AND ((:parent = '' AND (m.relativePath IS NULL OR m.relativePath = ''))
@@ -216,7 +216,7 @@ internal object FolderSql {
                c.width AS coverWidth, c.height AS coverHeight,
                c.durationMillis AS coverDurationMillis,
                c.timelineInstant AS coverTimelineInstant, c.dateAdded AS coverDateAdded,
-               c.generationModified AS coverGenerationModified, c.size AS coverSize
+               IFNULL(c.contentGeneration, c.generationModified) AS coverGenerationModified, c.size AS coverSize
     """
     private const val CHILD_SELECT = """
         SELECT n.volumeName, n.relativePath, $VISIBLE_COUNT AS itemCount, s.englishKey, s.arabicKey,

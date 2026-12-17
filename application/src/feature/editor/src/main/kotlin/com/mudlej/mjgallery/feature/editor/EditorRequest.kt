@@ -63,6 +63,7 @@ internal fun EditSubject.editorFields(): Map<String, Any> = when (this) {
         "added" to tile.dateAdded,
         "generation" to tile.generationModified,
         "size" to tile.size,
+        "store.generation" to tile.storeGeneration,
     )
     is EditSubject.Imported -> mapOf(
         "origin" to IMPORTED,
@@ -84,8 +85,10 @@ internal fun editorItem(read: (String) -> Any?): EditSubject? {
     val width = read("width") as? Int ?: return null
     val height = read("height") as? Int ?: return null
     val longs = listOf("duration", "instant", "added", "generation", "size").map { read(it) as? Long ?: return null }
-    if (width < 0 || height < 0 || longs.any { it < 0 }) return null
-    return EditSubject.Library(MediaTile(key, name, mime, width, height, longs[0], longs[1], longs[2], longs[3], longs[4]))
+    val store = read("store.generation") as? Long ?: longs[3]
+    if (width < 0 || height < 0 || store < 0 || longs.any { it < 0 }) return null
+    return EditSubject.Library(MediaTile(key, name, mime, width, height, longs[0], longs[1], longs[2], longs[3], longs[4],
+        storeGeneration = store))
 }
 
 private fun importedItem(read: (String) -> Any?): EditSubject.Imported? {

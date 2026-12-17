@@ -94,7 +94,7 @@ internal class OriginalTrash(
         scope.launch {
             val review = mutations.prepare(MutationAction.TRASH, listOf(source.key)).getOrNull() ?: return@launch kept(converted, true)
             val current = review.items.singleOrNull { it.key == source.key }
-            if (current == null || current.generationModified != source.generationModified || current.size != source.size) {
+            if (current == null || current.storeGeneration != source.storeGeneration || current.size != source.size) {
                 return@launch kept(converted, canTrash = false)
             }
             val id = when (val accepted = mutations.accept(review)) {

@@ -317,6 +317,7 @@ internal fun TimelinePageRow.media(): MediaTile = MediaTile(
     dateAdded = dateAdded,
     generationModified = generationModified,
     size = size,
+    storeGeneration = storeGeneration,
 )
 
 internal fun persistedMediaKey(

@@ -74,6 +74,39 @@ class FavoritesSyncTest {
         store.fence = store.fence.withFence("external_primary", "v1", 2)
         fixture.invalidations.emit(LibraryInvalidation.Exact(key("external_primary", MediaKind.IMAGE, 2)))
         awaitCondition { favorites() == setOf(2L) }
+        assertEquals(2L to 1L, generations(2))
+        store.rows = listOf(photo(1), photo(2).copy(isFavorite = true, generationModified = 3, size = 99))
+        store.fence = store.fence.withFence("external_primary", "v1", 3)
+        fixture.invalidations.emit(LibraryInvalidation.Exact(key("external_primary", MediaKind.IMAGE, 2)))
+        awaitCondition { generations(2) == 3L to 3L }
+    }
+
+    @Test fun aFavoriteOnlyChangeKeepsTheContentGenerationAndAContentChangeReplacesIt() = runTest {
+        store.rows = listOf(photo(1), photo(2), photo(3))
+        coordinator.refreshForTest()
+        countMediaWrites()
+        store.rows = listOf(photo(1).copy(isFavorite = true, generationModified = 2), photo(2), photo(3))
+        store.fence = store.fence.withFence("external_primary", "v1", 2)
+        coordinator.refreshForTest(RefreshTrigger.RESUME)
+        assertEquals(listOf("UPDATE"), writes())
+        assertEquals(2L to 1L, generations(1))
+
+        store.rows = listOf(photo(1).copy(generationModified = 3), photo(2).copy(isFavorite = true, generationModified = 4, size = 7),
+            photo(3).copy(generationModified = 5))
+        store.fence = store.fence.withFence("external_primary", "v1", 5)
+        coordinator.refreshForTest(RefreshTrigger.RESUME)
+        assertEquals(3L to 1L, generations(1))
+        assertEquals(4L to 4L, generations(2))
+        assertEquals(5L to 5L, generations(3))
+        assertEquals(List(4) { "UPDATE" }, writes())
+
+        store.rows = listOf(photo(1).copy(isFavorite = true, generationModified = 6, displayName = "renamed.jpg"), photo(2).copy(
+            isFavorite = true, generationModified = 4, size = 7), photo(3).copy(generationModified = 5))
+        store.fence = store.fence.withFence("external_primary", "v1", 6)
+        coordinator.refreshForTest(RefreshTrigger.RESUME)
+        assertEquals(6L to 6L, generations(1))
+        coordinator.refreshForTest(RefreshTrigger.RESUME)
+        assertEquals(List(5) { "UPDATE" }, writes())
     }
 
     @Test fun anUpgradedLibraryBackfillsFavoritesOncePerVolumeWithoutRewritingOtherRows() = runTest {
@@ -127,6 +160,23 @@ class FavoritesSyncTest {
         assertFalse(dao.checkpoint("external_primary")!!.favoritesPending)
     }
 
+    @Test fun anOptimisticFavoriteWithTheProviderGenerationLeavesTheNextSyncNothingToWrite() = runTest {
+        store.rows = listOf(photo(1), photo(2))
+        coordinator.refreshForTest()
+        val provider = FavoriteStore { keys, favorite ->
+            keys.map { StoredFavorite(it.volumeName, it.kind, it.mediaStoreId, 2, photo(1).size) }.takeIf { favorite }.orEmpty()
+        }
+        RoomFavorites(fixture.database, context, IGNORED_DIAGNOSTICS, provider).applied(listOf(key("external_primary", MediaKind.IMAGE, 1)), true)
+        assertEquals(setOf(1L), favorites())
+        assertEquals(2L to 1L, generations(1))
+        countMediaWrites()
+        store.rows = listOf(photo(1).copy(isFavorite = true, generationModified = 2), photo(2))
+        store.fence = store.fence.withFence("external_primary", "v1", 2)
+        coordinator.refreshForTest(RefreshTrigger.RESUME)
+        assertEquals(setOf(1L), favorites())
+        assertEquals(emptyList<String>(), writes())
+    }
+
     @Test fun anOptimisticFavoriteAgreesWithTheNextSync() = runTest {
         store.rows = listOf(photo(1), photo(2))
         coordinator.refreshForTest()
@@ -153,6 +203,12 @@ class FavoritesSyncTest {
 
     private fun favorites(): Set<Long> = db.query("SELECT mediaStoreId FROM media_item WHERE isFavorite = 1").use { cursor ->
         buildSet { while (cursor.moveToNext()) add(cursor.getLong(0)) }
+    }
+
+    private fun generations(id: Long): Pair<Long, Long> = db.query(
+        "SELECT generationModified, IFNULL(contentGeneration, generationModified) FROM media_item WHERE mediaStoreId = $id").use {
+        assertTrue(it.moveToFirst())
+        it.getLong(0) to it.getLong(1)
     }
 
     private fun countMediaWrites() {

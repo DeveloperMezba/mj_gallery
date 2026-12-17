@@ -30,11 +30,15 @@ class LibraryMediaReadAuthority internal constructor(
     private val permissions: MediaPermissionGateway,
     private val provider: MediaStoreGateway,
     private val snapshots: (MediaReadIdentity) -> Flow<PreviewReadSnapshot?>,
+    private val storeGeneration: suspend (MediaReadIdentity) -> Long? = { null },
 ) : MediaReadAuthority {
     @Inject constructor(coordinator: LibraryCoordinator, permissions: MediaPermissionGateway, provider: MediaStoreGateway, database: LibraryDatabase) :
         this(coordinator.state, permissions, provider, {
             if (it.context == MediaReadContext.TRASH) database.trashDao().observePreviewSource(it.key.volumeName, it.key.kind, it.key.mediaStoreId)
             else database.timelineDao().observePreviewSource(it.key.volumeName, it.key.kind, it.key.mediaStoreId)
+        }, {
+            if (it.context == MediaReadContext.TRASH) null
+            else database.timelineDao().storeGeneration(it.key.volumeName, it.key.kind, it.key.mediaStoreId, it.generationModified, it.size)
         })
 
     private val reads = Semaphore(4)
@@ -70,7 +74,8 @@ class LibraryMediaReadAuthority internal constructor(
         ) { state, row ->
             row?.takeIf { state != null && state.first == permissions.currentScope() && state.first.allows(source.key.kind) &&
                 state.second?.accessEpoch == row.accessEpoch && state.second?.volumeVersions?.get(source.key.volumeName) == row.volumeVersion &&
-                row.generationModified == source.generationModified && row.size == source.size }?.let { it to checkNotNull(state).first }
+                row.size == source.size && (row.generationModified == source.generationModified || row.storeGeneration == source.generationModified)
+            }?.let { it.copy(generationModified = source.generationModified, storeGeneration = source.generationModified) to checkNotNull(state).first }
         }.distinctUntilChanged().transformLatest { current ->
             if (current == null || previous != null && previous != current) {
                 forget(source)
@@ -114,7 +119,8 @@ class LibraryMediaReadAuthority internal constructor(
             val exact = provider.queryExact(source.key)
             val row = exact.getOrNull() ?: return exact.leftOrNull().readFailure().left()
             if (row.isPending || row.isTrashed != (source.context == MediaReadContext.TRASH)) return MediaReadFailure.UNAVAILABLE.left()
-            if (row.generationModified != source.generationModified || row.size != source.size) {
+            if (row.size != source.size ||
+                row.generationModified != source.generationModified && row.generationModified != storeGeneration(source)) {
                 return MediaReadFailure.CHANGED.left()
             }
             val afterRead = provider.currentFence(setOf(source.key.volumeName))

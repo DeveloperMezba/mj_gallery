@@ -38,7 +38,7 @@ internal class EditSubjectReads(private val context: Context) {
 
     fun check(subject: EditSubject, state: SubjectState?): EditError? {
         val (generation, size) = when (subject) {
-            is EditSubject.Library -> subject.tile.generationModified to subject.tile.size
+            is EditSubject.Library -> subject.tile.storeGeneration to subject.tile.size
             is EditSubject.Imported -> subject.modifiedMillis to subject.size
         }
         return when {

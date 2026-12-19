@@ -168,6 +168,7 @@ class MemoryStoryViewModel internal constructor(
     fun togglePlay() { machine.togglePlay(); reconcile() }
     fun holdStarted() { machine.holdStarted(); reconcile() }
     fun holdEnded() { machine.holdEnded(); reconcile() }
+    fun zoomChanged(key: MediaKey, zoomed: Boolean) { machine.zoomChanged(key, zoomed); reconcile() }
     fun dragStarted() { machine.dragStarted(); reconcile() }
     fun dragEnded() { machine.dragEnded(); reconcile() }
     fun toggleMute() { machine.toggleMute(); reconcile() }

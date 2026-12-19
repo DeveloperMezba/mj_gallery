@@ -10,6 +10,7 @@ import dagger.hilt.components.SingletonComponent
 internal abstract class ViewerMediaBindings {
     @Binds abstract fun previews(images: ViewerImages): PreviewLoader
     @Binds abstract fun stills(images: ViewerImages): StillZoomRenderer
+    @Binds abstract fun storyZoom(images: ViewerImages): StoryZoomRenderer
     @Binds abstract fun video(factory: ViewerVideoFactory): VideoSessionEngineFactory
     @Binds abstract fun animated(factory: ViewerGifFactory): AnimatedMediaEngineFactory
 }

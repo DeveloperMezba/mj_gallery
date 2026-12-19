@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -71,7 +73,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import java.util.UUID
 import androidx.annotation.MainThread
+import me.saket.telephoto.zoomable.DoubleClickToZoomListener
 import me.saket.telephoto.zoomable.ZoomSpec
+import me.saket.telephoto.zoomable.ZoomableState
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
@@ -85,6 +89,10 @@ internal fun doubleTapTarget(scale: Float): Float = scale.coerceIn(DOUBLE_TAP_ZO
 
 private object NoViewerZoomHaptics : HapticFeedback {
     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+}
+
+private object NoStoryZoomDoubleTap : DoubleClickToZoomListener {
+    override suspend fun onDoubleClick(state: ZoomableState, centroid: Offset) = Unit
 }
 
 interface ViewerFrame {
@@ -114,7 +122,7 @@ internal class ViewerImages @Inject constructor(
     private val loader: ImageLoader,
     private val authority: MediaReadAuthority,
     private val posters: VideoPosterFrames,
-) : PreviewLoader, StillZoomRenderer {
+) : PreviewLoader, StillZoomRenderer, StoryZoomRenderer {
     private var opening: Pair<String, ViewerFrame>? = null
     private val posterDecodes = Semaphore(1)
 
@@ -258,6 +266,35 @@ internal class ViewerImages @Inject constructor(
             if ((zoom.zoomFraction ?: 0f) <= 0.001f || !imageState.isImageDisplayed) {
                 DrawFit(frame, Modifier.fillMaxSize())
             }
+        }
+    }
+
+    @Composable
+    override fun StoryStill(frame: ViewerFrame, modifier: Modifier, onZoomed: (Boolean) -> Unit) {
+        if (!authorized(frame as CoilViewerFrame)) return
+        val zoom = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = MAXIMUM_ZOOM))
+        val imageState = rememberZoomableImageState(zoom)
+        val zoomed by remember(zoom) { derivedStateOf { (zoom.zoomFraction ?: 0f) > 0.001f } }
+        val currentOnZoomed by rememberUpdatedState(onZoomed)
+        LaunchedEffect(zoom) {
+            snapshotFlow { zoomed }.collect { currentOnZoomed(it) }
+        }
+        DisposableEffect(zoom) { onDispose { currentOnZoomed(false) } }
+        Box(modifier.clearAndSetSemantics { }) {
+            CompositionLocalProvider(LocalHapticFeedback provides NoViewerZoomHaptics) {
+                ZoomableAsyncImage(
+                    model = frame.request,
+                    imageLoader = loader,
+                    contentDescription = null,
+                    state = imageState,
+                    contentScale = ContentScale.Fit,
+                    onClick = null,
+                    onLongClick = null,
+                    onDoubleClick = NoStoryZoomDoubleTap,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            if (!zoomed || !imageState.isImageDisplayed) DrawFit(frame, Modifier.fillMaxSize())
         }
     }
 

@@ -112,6 +112,88 @@ class MemoryStoryMachineTest {
     }
 
     @Test
+    fun `zoom stops the still timer to the millisecond and unzoom resumes with the time left`() {
+        val story = machine()
+        story.show(photos)
+        now = 1_234
+        story.zoomChanged(photos[0].key, true)
+        assertFalse(story.state.advancing)
+        now = 9_000
+        assertEquals(1_234, story.positionMillis())
+        assertNull(story.stillRemainingMillis())
+        story.zoomChanged(photos[0].key, false)
+        assertTrue(story.state.advancing)
+        assertEquals(3_766L, story.stillRemainingMillis())
+        now = 12_765
+        assertEquals(emptyList<StoryEffect>(), story.tick())
+        assertEquals(photos[0], story.state.item)
+        now = 12_766
+        story.tick()
+        assertEquals(photos[1], story.state.item)
+    }
+
+    @Test
+    fun `zoomChanged for another key does nothing`() {
+        val story = machine()
+        story.show(photos)
+        now = 1_000
+        story.zoomChanged(photos[1].key, true)
+        assertTrue(story.state.advancing)
+        assertEquals(4_000L, story.stillRemainingMillis())
+        story.zoomChanged(photos[0].key, true)
+        assertFalse(story.state.advancing)
+        now = 2_000
+        story.zoomChanged(photos[1].key, false)
+        assertFalse(story.state.advancing)
+        assertEquals(1_000, story.positionMillis())
+    }
+
+    @Test
+    fun `zoom on a video or GIF is ignored while it plays`() {
+        val videoStory = machine()
+        videoStory.show(listOf(video, photos[0]))
+        assertTrue(videoStory.state.advancing)
+        videoStory.zoomChanged(video.key, true)
+        assertTrue(videoStory.state.advancing)
+        val gifStory = machine()
+        gifStory.show(listOf(gif, photos[0]))
+        assertEquals(StoryMediaKind.GIF, gifStory.state.kind)
+        assertTrue(gifStory.state.advancing)
+        gifStory.zoomChanged(gif.key, true)
+        assertTrue(gifStory.state.advancing)
+    }
+
+    @Test
+    fun `moving to the next item clears zoom`() {
+        val story = machine()
+        story.show(photos)
+        story.zoomChanged(photos[0].key, true)
+        assertFalse(story.state.advancing)
+        story.next()
+        story.follow(photos)
+        assertEquals(photos[1], story.state.item)
+        assertTrue(story.state.advancing)
+        assertEquals(5_000L, story.stillRemainingMillis())
+    }
+
+    @Test
+    fun `releasing hold while zoomed stays paused until unzoomed`() {
+        val story = machine()
+        story.show(photos)
+        story.holdStarted()
+        story.zoomChanged(photos[0].key, true)
+        now = 3_000
+        story.holdEnded()
+        assertFalse(story.state.advancing)
+        assertNull(story.stillRemainingMillis())
+        now = 6_000
+        assertEquals(0, story.positionMillis())
+        story.zoomChanged(photos[0].key, false)
+        assertTrue(story.state.advancing)
+        assertEquals(5_000L, story.stillRemainingMillis())
+    }
+
+    @Test
     fun `previous on the first item restarts it and otherwise steps back to the start`() {
         val story = machine()
         story.show(photos)

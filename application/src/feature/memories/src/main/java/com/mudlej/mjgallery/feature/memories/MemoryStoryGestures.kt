@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
@@ -35,6 +36,7 @@ internal class StoryGestureState {
     var extent by mutableFloatStateOf(1f)
     var holding by mutableStateOf(false)
         private set
+    var zoomed by mutableStateOf(false)
     var dismissed by mutableStateOf(false)
         private set
     private var settle: Job? = null
@@ -82,16 +84,26 @@ internal fun Modifier.storyGestures(
     val dismissDistance = DismissDistance.toPx()
     val dismissVelocity = DismissVelocity.toPx()
     awaitEachGesture {
-        val down = awaitFirstDown()
+        val down = awaitFirstDown(pass = PointerEventPass.Initial)
         if (state.dismissed) return@awaitEachGesture
+        if (state.zoomed) {
+            awaitAllUp()
+            return@awaitEachGesture
+        }
         val slop = viewConfiguration.touchSlop
         var tap: PointerInputChange? = null
         var drag = false
+        var multi = false
         val moved = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
             var waiting = true
             while (waiting) {
-                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                val change = changes.firstOrNull { it.id == down.id }
                 when {
+                    changes.count { it.pressed } > 1 -> {
+                        multi = true
+                        waiting = false
+                    }
                     change == null || change.isConsumed -> waiting = false
                     !change.pressed -> {
                         tap = change
@@ -108,6 +120,7 @@ internal fun Modifier.storyGestures(
         }
         val released = tap
         when {
+            multi -> awaitAllUp()
             moved == null -> {
                 state.hold(true)
                 actions().holdStarted()
@@ -129,23 +142,36 @@ internal fun Modifier.storyGestures(
                 try {
                     val velocity = VelocityTracker()
                     var pressed = true
+                    var cancelled = false
                     while (pressed) {
-                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
-                        if (change == null) {
+                        val changes = awaitPointerEvent(PointerEventPass.Initial).changes
+                        if (changes.count { it.pressed } > 1) {
+                            cancelled = true
                             pressed = false
                         } else {
-                            velocity.addPosition(change.uptimeMillis, change.position)
-                            pressed = change.pressed
-                            if (pressed) {
-                                change.consume()
-                                state.dragTo(change.position.y - down.position.y)
+                            val change = changes.firstOrNull { it.id == down.id }
+                            if (change == null) {
+                                pressed = false
+                            } else {
+                                velocity.addPosition(change.uptimeMillis, change.position)
+                                pressed = change.pressed
+                                if (pressed) {
+                                    change.consume()
+                                    state.dragTo(change.position.y - down.position.y)
+                                }
                             }
                         }
                     }
-                    val dismiss = state.offset > dismissDistance || velocity.calculateVelocity().y > dismissVelocity && state.offset > 0f
-                    settling = true
-                    state.release(scope, dismiss) { dismissed ->
-                        if (dismissed) actions().dismiss() else actions().dragEnded()
+                    if (cancelled) {
+                        settling = true
+                        state.release(scope, false) { actions().dragEnded() }
+                        awaitAllUp()
+                    } else {
+                        val dismiss = state.offset > dismissDistance || velocity.calculateVelocity().y > dismissVelocity && state.offset > 0f
+                        settling = true
+                        state.release(scope, dismiss) { dismissed ->
+                            if (dismissed) actions().dismiss() else actions().dragEnded()
+                        }
                     }
                 } finally {
                     if (!settling) {
@@ -161,7 +187,13 @@ internal fun Modifier.storyGestures(
 
 private suspend fun AwaitPointerEventScope.awaitRelease(id: PointerId) {
     while (true) {
-        val change = awaitPointerEvent().changes.firstOrNull { it.id == id } ?: return
+        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == id } ?: return
         if (!change.pressed) return
+    }
+}
+
+private suspend fun AwaitPointerEventScope.awaitAllUp() {
+    while (true) {
+        if (awaitPointerEvent(PointerEventPass.Initial).changes.none { it.pressed }) return
     }
 }

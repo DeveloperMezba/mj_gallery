@@ -33,6 +33,11 @@ interface StillZoomRenderer {
     )
 }
 
+interface StoryZoomRenderer {
+    @Composable
+    fun StoryStill(frame: ViewerFrame, modifier: Modifier = Modifier, onZoomed: (Boolean) -> Unit)
+}
+
 fun interface VideoSessionEngineFactory {
     fun create(): VideoSessionEngine
 }

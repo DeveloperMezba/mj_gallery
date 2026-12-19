@@ -15,6 +15,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -41,6 +42,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -57,6 +59,7 @@ import com.mudlej.mjgallery.domain.memories.MemoryCohort
 import com.mudlej.mjgallery.domain.memories.MemoryMilestone
 import com.mudlej.mjgallery.domain.memories.MemoryMilestoneUnit
 import com.mudlej.mjgallery.media.PreviewLoader
+import com.mudlej.mjgallery.media.StoryZoomRenderer
 import com.mudlej.mjgallery.media.ViewerFrame
 import com.mudlej.mjgallery.media.ViewerMediaFailure
 import java.time.LocalDate
@@ -79,8 +82,8 @@ class MemoryStoryScreenTest {
         next = { calls += "next" },
         previous = { calls += "previous" },
         togglePlay = { calls += "play" },
-        holdStarted = {},
-        holdEnded = {},
+        holdStarted = { calls += "hold" },
+        holdEnded = { calls += "release" },
         dragStarted = {},
         dragEnded = {},
         toggleMute = { calls += "mute" },
@@ -89,6 +92,7 @@ class MemoryStoryScreenTest {
         openInViewer = { calls += "viewer ${it.key.mediaStoreId}" },
         previousDay = { calls += "previous day" },
         nextDay = { calls += "next day" },
+        zoomChanged = { key, zoomed -> calls += "zoom ${key.mediaStoreId} $zoomed" },
     )
 
     @Test
@@ -302,10 +306,59 @@ class MemoryStoryScreenTest {
         compose.onNodeWithTag(MEMORY_STORY_COUNTER_TEST_TAG).assertTextEquals("16 / 31")
     }
 
-    private fun show(state: MemoryStoryState) = compose.setContent { Localized("en-US", LayoutDirection.Ltr) { Story(state) } }
+    @Test
+    fun zoomingAStillHidesChromeAndIgnoresStoryGesturesUntilItFitsAgain() {
+        val zoom = FakeZoomRenderer()
+        show(state(PHOTO, 3, 9), zoom)
+        compose.waitUntil(5_000) { zoom.onZoomed != null }
+        compose.onNodeWithTag(ZOOM_TEST_TAG).assertIsDisplayed()
+        val report = requireNotNull(zoom.onZoomed)
+        compose.runOnIdle { report(true) }
+        compose.waitForIdle()
+        listOf("Previous", "Pause", "Next", "Share", "Open in Viewer", "Close").forEach {
+            compose.onNodeWithContentDescription(it).assertDoesNotExist()
+        }
+        val media = compose.onNodeWithTag(MEMORY_STORY_MEDIA_TEST_TAG)
+        media.performTouchInput { click(Offset(width * 0.2f, height * 0.5f)) }
+        media.performTouchInput { click(Offset(width * 0.8f, height * 0.5f)) }
+        media.performTouchInput { swipeDown() }
+        compose.runOnIdle { assertEquals(listOf("zoom 7 true"), calls) }
+        compose.runOnIdle { report(false) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Pause").assertIsDisplayed()
+        media.performTouchInput { click(Offset(width * 0.5f, height * 0.5f)) }
+        compose.runOnIdle { assertEquals(listOf("zoom 7 true", "zoom 7 false", "next"), calls) }
+    }
+
+    @Test
+    fun aTwoFingerTouchAtRestNeitherStepsNorHolds() {
+        val zoom = FakeZoomRenderer()
+        show(state(PHOTO, 3, 9), zoom)
+        compose.waitUntil(5_000) { zoom.onZoomed != null }
+        val media = compose.onNodeWithTag(MEMORY_STORY_MEDIA_TEST_TAG)
+        media.performTouchInput {
+            down(0, Offset(width * 0.2f, height * 0.5f))
+            down(1, Offset(width * 0.8f, height * 0.5f))
+            up(0)
+            up(1)
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { assertTrue(calls.isEmpty()) }
+    }
+
+    @Test
+    fun aVideoNeverShowsTheZoomable() {
+        val zoom = FakeZoomRenderer()
+        show(state(VIDEO, 0, 2, kind = StoryMediaKind.VIDEO), zoom)
+        compose.waitForIdle()
+        compose.onNodeWithTag(ZOOM_TEST_TAG).assertDoesNotExist()
+    }
+
+    private fun show(state: MemoryStoryState, zoom: StoryZoomRenderer? = null) =
+        compose.setContent { Localized("en-US", LayoutDirection.Ltr) { Story(state, zoom) } }
 
     @Composable
-    private fun Story(state: MemoryStoryState) {
+    private fun Story(state: MemoryStoryState, zoom: StoryZoomRenderer? = null) {
         MjGalleryTheme(themeMode = MjThemeMode.DARK, palette = MjPalette.VIOLET) {
             MaterialTheme(colorScheme = darkColorScheme(), typography = MaterialTheme.typography) {
                 MemoryStoryScreen(
@@ -315,6 +368,7 @@ class MemoryStoryScreenTest {
                     images = FakeImages,
                     video = null,
                     gif = null,
+                    zoom = zoom,
                     onExited = {},
                     touchExploration = false,
                 )
@@ -346,6 +400,17 @@ class MemoryStoryScreenTest {
         override fun fits(width: Int, height: Int) = true
     }
 
+    private class FakeZoomRenderer : StoryZoomRenderer {
+        @Volatile
+        var onZoomed: ((Boolean) -> Unit)? = null
+
+        @Composable
+        override fun StoryStill(frame: ViewerFrame, modifier: Modifier, onZoomed: (Boolean) -> Unit) {
+            this.onZoomed = onZoomed
+            Box(modifier.background(Color(0xFF35506B)).testTag(ZOOM_TEST_TAG))
+        }
+    }
+
     private object FakeImages : PreviewLoader {
         override fun offerOpening(frame: ViewerFrame): String = ""
         override fun takeOpening(id: String?, source: MediaTile): ViewerFrame? = null
@@ -359,6 +424,7 @@ class MemoryStoryScreenTest {
     }
 
     private companion object {
+        const val ZOOM_TEST_TAG = "story-zoom"
         val ZONE: ZoneId = ZoneId.of("America/Los_Angeles")
         val TARGET: LocalDate = LocalDate.of(2026, 8, 16)
         val COHORT = MemoryCohort(MemoryMilestone(MemoryMilestoneUnit.MONTHS, 3), TARGET.toEpochDay(), ZONE.id)

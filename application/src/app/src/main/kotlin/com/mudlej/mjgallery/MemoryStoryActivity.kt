@@ -40,6 +40,7 @@ import com.mudlej.mjgallery.feature.memories.MemoryStoryRoute
 import com.mudlej.mjgallery.feature.memories.MemoryStoryViewModel
 import com.mudlej.mjgallery.integration.toMjPalette
 import com.mudlej.mjgallery.media.PreviewLoader
+import com.mudlej.mjgallery.media.StoryZoomRenderer
 import com.mudlej.mjgallery.preferences.AppToggle
 import com.mudlej.mjgallery.preferences.PreferenceLoadState
 import com.mudlej.mjgallery.preferences.PreferenceStore
@@ -53,6 +54,7 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class MemoryStoryActivity : AppCompatActivity() {
     @Inject lateinit var images: PreviewLoader
+    @Inject lateinit var zoom: StoryZoomRenderer
     @Inject lateinit var preferences: PreferenceStore
     @Inject lateinit var shareLock: com.mudlej.mjgallery.library.ShareLockStore
     private val model: MemoryStoryViewModel by viewModels()
@@ -101,6 +103,7 @@ class MemoryStoryActivity : AppCompatActivity() {
                     MemoryStoryRoute(
                         model = model,
                         images = images,
+                        zoom = zoom,
                         onShare = { sharing.review(listOf(it)) },
                         onOpenInViewer = ::openInViewer,
                         onExited = ::exit,

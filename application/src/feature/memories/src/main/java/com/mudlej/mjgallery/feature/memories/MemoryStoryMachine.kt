@@ -68,6 +68,7 @@ internal class MemoryStoryMachine(
     private var pausedByUnavailable = false
     private var held = false
     private var dragging = false
+    private var zoomed = false
     private var hostActive = false
     private var stillMillis = STORY_STILL_MILLIS
     private var configured = false
@@ -87,7 +88,7 @@ internal class MemoryStoryMachine(
     private val available get() = item != null && present && !failed
 
     private val advancing
-        get() = available && displayed && playRequested && !held && !dragging && hostActive && !closing && !ended
+        get() = available && displayed && playRequested && !held && !dragging && !zoomed && hostActive && !closing && !ended
 
     val state: StorySnapshot
         get() = StorySnapshot(
@@ -207,6 +208,12 @@ internal class MemoryStoryMachine(
     fun holdEnded() { held = false; sync() }
     fun dragStarted() { dragging = true; sync() }
     fun dragEnded() { dragging = false; sync() }
+    fun zoomChanged(key: MediaKey, zoomed: Boolean) {
+        if (key != item?.key) return
+        if (zoomed && kind != StoryMediaKind.STILL) return
+        this.zoomed = zoomed
+        sync()
+    }
     fun toggleMute() { muted = !muted; muteChosen = true }
 
     fun displayed(key: MediaKey) {
@@ -298,6 +305,7 @@ internal class MemoryStoryMachine(
         present = true
         failed = false
         displayed = false
+        zoomed = false
         advancePending = false
         startMillis = if (kind == StoryMediaKind.STILL) startAt.coerceIn(0L, stillMillis) else startAt.coerceAtLeast(0L)
         stillElapsed = if (kind == StoryMediaKind.STILL) startAt.coerceAtLeast(0L) else 0L

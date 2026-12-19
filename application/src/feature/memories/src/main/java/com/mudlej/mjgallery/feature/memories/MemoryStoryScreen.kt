@@ -70,6 +70,7 @@ import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaTile
 import com.mudlej.mjgallery.media.AnimatedMediaEngine
 import com.mudlej.mjgallery.media.PreviewLoader
+import com.mudlej.mjgallery.media.StoryZoomRenderer
 import com.mudlej.mjgallery.media.VideoSessionEngine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -101,6 +102,7 @@ class MemoryStoryActions(
     val entered: () -> Unit = {},
     val frameNeeded: (MediaKey) -> Unit = {},
     val videoSurface: (MediaKey, Boolean) -> Unit = { _, _ -> },
+    val zoomChanged: (MediaKey, Boolean) -> Unit = { _, _ -> },
     val previousDay: () -> Unit = {},
     val nextDay: () -> Unit = {},
 )
@@ -109,6 +111,7 @@ class MemoryStoryActions(
 fun MemoryStoryRoute(
     model: MemoryStoryViewModel,
     images: PreviewLoader,
+    zoom: StoryZoomRenderer? = null,
     onShare: (MediaTile) -> Unit,
     onOpenInViewer: (MediaTile) -> Unit,
     onExited: () -> Unit,
@@ -134,12 +137,13 @@ fun MemoryStoryRoute(
             entered = model::windowEntered,
             frameNeeded = model::videoFrameNeeded,
             videoSurface = model::videoSurface,
+            zoomChanged = model::zoomChanged,
             previousDay = model::previousDay,
             nextDay = model::nextDay,
         )
     }
     val engines by model.engines.collectAsStateWithLifecycle()
-    MemoryStoryScreen(state, model::progress, actions, images, engines.video, engines.gif, onExited)
+    MemoryStoryScreen(state, model::progress, actions, images, engines.video, engines.gif, zoom = zoom, onExited = onExited)
 }
 
 @Composable
@@ -150,6 +154,7 @@ fun MemoryStoryScreen(
     images: PreviewLoader,
     video: VideoSessionEngine?,
     gif: AnimatedMediaEngine?,
+    zoom: StoryZoomRenderer? = null,
     onExited: () -> Unit,
     modifier: Modifier = Modifier,
     touchExploration: Boolean = rememberTouchExploration(),
@@ -205,7 +210,7 @@ fun MemoryStoryScreen(
     val formats = remember(locale, context) { MemoryStoryFormats(locale, DateFormat.is24HourFormat(context)) }
     val cardFormats = remember(locale) { MemoryFormats(locale) }
     val labels = memoryStoryLabels(state, formats, cardFormats)
-    val chromeShown = touchExploration || !gestures.holding
+    val chromeShown = touchExploration || (!gestures.holding && !gestures.zoomed)
     val chrome by animateFloatAsState(if (chromeShown) 1f else 0f, tween(WINDOW_FADE_MILLIS), label = "story-chrome")
     BoxWithConstraints(
         modifier.fillMaxSize().testTag(MEMORY_STORY_TEST_TAG).semantics { testTagsAsResourceId = true }
@@ -246,7 +251,7 @@ fun MemoryStoryScreen(
                 }),
         ) {
             Box(Modifier.fillMaxSize().graphicsLayer { dragged(gestures) }) {
-                StoryCrossfade(layer, fadesOut = { it.kind != StoryMediaKind.VIDEO }, Modifier.fillMaxSize()) { shown, current, _ ->
+                StoryCrossfade(layer, fadesOut = { it.kind != StoryMediaKind.VIDEO }, Modifier.fillMaxSize()) { shown, current, settled ->
                     StoryItem(
                         layer = shown,
                         current = current && shown.item.key == state.item?.key,
@@ -254,11 +259,17 @@ fun MemoryStoryScreen(
                         images = images,
                         video = video,
                         gif = gif,
+                        zoom = zoom,
+                        settled = settled,
                         width = width,
                         height = height,
                         onDisplayed = actions.displayed,
                         onFrameNeeded = actions.frameNeeded,
                         onSurface = actions.videoSurface,
+                        onZoomed = { zoomed ->
+                            gestures.zoomed = zoomed
+                            actions.zoomChanged(shown.item.key, zoomed)
+                        },
                     )
                 }
                 if (state.unavailable) StoryUnavailable(Modifier.align(Alignment.Center))

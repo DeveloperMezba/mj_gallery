@@ -279,6 +279,23 @@ class MemoryStoryViewModelTest {
     }
 
     @Test
+    fun `zoom pauses advancing and unzoom resumes it`() {
+        val model = open(photos)
+        assertTrue(model.state.value.advancing)
+        model.zoomChanged(photos[0].key, true)
+        assertFalse(model.state.value.advancing)
+        scheduler.advanceTimeBy(60_000)
+        scheduler.runCurrent()
+        assertEquals(photos[0], model.state.value.item)
+        assertEquals(0f, model.progress())
+        model.zoomChanged(photos[0].key, false)
+        assertTrue(model.state.value.advancing)
+        scheduler.advanceTimeBy(5_000)
+        show(model)
+        assertEquals(photos[1], model.state.value.item)
+    }
+
+    @Test
     fun `a video that fails shows unavailable and pauses`() {
         val model = open(listOf(firstVideo, photos[0]))
         video.state.value = video.state.value.copy(failed = true, playing = false, playWhenReady = false)

@@ -15,6 +15,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -35,6 +36,7 @@ import com.mudlej.mjgallery.domain.media.MediaKey
 import com.mudlej.mjgallery.domain.media.MediaTile
 import com.mudlej.mjgallery.media.AnimatedMediaEngine
 import com.mudlej.mjgallery.media.PreviewLoader
+import com.mudlej.mjgallery.media.StoryZoomRenderer
 import com.mudlej.mjgallery.media.VideoSessionEngine
 import com.mudlej.mjgallery.media.ViewerFrame
 import kotlin.math.max
@@ -148,11 +150,14 @@ internal fun StoryItem(
     images: PreviewLoader,
     video: VideoSessionEngine?,
     gif: AnimatedMediaEngine?,
+    zoom: StoryZoomRenderer?,
+    settled: Boolean,
     width: Int,
     height: Int,
     onDisplayed: (MediaKey) -> Unit,
     onFrameNeeded: (MediaKey) -> Unit,
     onSurface: (MediaKey, Boolean) -> Unit,
+    onZoomed: (Boolean) -> Unit,
 ) {
     val frame = layer.frame
     when {
@@ -166,7 +171,11 @@ internal fun StoryItem(
             if (!animating && frame != null) images.Fit(frame, Modifier.fillMaxSize())
             gif.Plain(layer.item, width, height, Modifier.fillMaxSize())
         }
-        frame != null -> images.Fit(frame, Modifier.fillMaxSize())
+        frame != null -> if (current && settled && zoom != null && layer.kind == StoryMediaKind.STILL) {
+            key(layer.item.key) { zoom.StoryStill(frame, Modifier.fillMaxSize(), onZoomed) }
+        } else {
+            images.Fit(frame, Modifier.fillMaxSize())
+        }
     }
     if (current && frame != null && layer.kind != StoryMediaKind.VIDEO) {
         LaunchedEffect(layer.item.key, frame) {

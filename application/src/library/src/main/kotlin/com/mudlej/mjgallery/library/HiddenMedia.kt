@@ -55,6 +55,7 @@ interface HiddenMedia {
         observe().first().map { content ->
             content.items.any { it.media.key == key } || (album != null && content.albums.any { it.album == album })
         }
+    suspend fun inHiddenAlbum(key: MediaKey): Either<TimelineReaderFailure, Boolean> = false.right()
     fun observe(): Flow<Either<TimelineReaderFailure, HiddenContent>>
     fun observeAlbum(album: AlbumId): Flow<Either<TimelineReaderFailure, HiddenAlbumContent>>
 }
@@ -222,6 +223,10 @@ class RoomHiddenMedia internal constructor(
     override suspend fun isHidden(key: MediaKey, album: AlbumId?): Either<TimelineReaderFailure, Boolean> = hiddenRead {
         dao.hiddenExact(key.volumeName, key.kind, key.mediaStoreId) != null ||
             (album != null && dao.albumHidden(album.volumeName, album.relativePath))
+    }
+
+    override suspend fun inHiddenAlbum(key: MediaKey): Either<TimelineReaderFailure, Boolean> = hiddenRead {
+        dao.hasHiddenAlbums() && dao.inHiddenAlbum(key.volumeName, key.kind, listOf(key.mediaStoreId)).isNotEmpty()
     }
 
     private suspend fun publish(advance: TimelineDayAdvance) {

@@ -60,6 +60,7 @@ internal class ViewerVideo(context: Context, private val positions: VideoPositio
     private val callbacks = MediaCallbackFence()
     private val main = context.mainExecutor
     private var resume = VideoResumePolicy.UNTIL_EXIT
+    private var seeked = false
 
     init {
         player.setAudioAttributes(audio, false)
@@ -68,8 +69,23 @@ internal class ViewerVideo(context: Context, private val positions: VideoPositio
     }
 
     override fun setResumePolicy(policy: VideoResumePolicy) {
+        val changed = policy != resume
         resume = policy
         positions.choose(policy)
+        val source = selected
+        if (changed && !closed && source != null) restoreStored(source, callbacks.generation)
+    }
+
+    private fun restoreStored(source: MediaTile, generation: Long) {
+        if (resume != VideoResumePolicy.REMEMBER) return
+        val restore = {
+            val stored = positions.start(resume, source.key, source.durationMillis)
+            if (!closed && !seeked && callbacks.accepts(generation) && stored > player.currentPosition) {
+                player.seekTo(stored)
+                sample()
+            }
+        }
+        if (positions.durableReady) restore() else positions.whenDurableReady(main, restore)
     }
 
     override fun select(source: MediaTile?) {
@@ -80,6 +96,7 @@ internal class ViewerVideo(context: Context, private val positions: VideoPositio
         listener = null
         player.clearMediaItems()
         selected = source
+        seeked = false
         mutableState.value = ViewerVideoState(key = source?.key, muted = state.value.muted,
             positionMs = source?.let { positions.start(resume, it.key, it.durationMillis) } ?: 0,
             durationMs = source?.durationMillis ?: 0,
@@ -101,13 +118,7 @@ internal class ViewerVideo(context: Context, private val positions: VideoPositio
             player.addListener(observer)
             player.setMediaItem(MediaItem.Builder().setUri(source.viewerUri()).setMediaId(identity).build(), state.value.positionMs)
             player.prepare()
-            if (resume == VideoResumePolicy.REMEMBER && !positions.durableReady) positions.whenDurableReady(main) {
-                val stored = positions.start(resume, source.key, source.durationMillis)
-                if (!closed && callbacks.accepts(generation) && stored > player.currentPosition) {
-                    player.seekTo(stored)
-                    sample()
-                }
-            }
+            if (!positions.durableReady) restoreStored(source, generation)
         }
     }
 
@@ -145,6 +156,7 @@ internal class ViewerVideo(context: Context, private val positions: VideoPositio
 
     override fun seek(position: Long) {
         if (closed) return
+        seeked = true
         val end = state.value.durationMs
         player.seekTo(if (end > 0) position.coerceIn(0, end) else position.coerceAtLeast(0))
         sample()

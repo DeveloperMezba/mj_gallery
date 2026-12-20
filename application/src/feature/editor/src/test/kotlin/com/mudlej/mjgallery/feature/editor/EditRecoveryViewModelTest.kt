@@ -258,15 +258,27 @@ class EditRecoveryViewModelTest {
         assertTrue(model.state.value.sourceHidden)
     }
 
+    @Test fun `a source inside a hidden album hides its file name too`() {
+        val model = model()
+        idle()
+        assertFalse(model.state.value.sourceHidden)
+        hidden.albumMembers.value = setOf(tile(7).key)
+        hidden.content.value = HiddenContent(emptyList(), emptyList(), listOf(AlbumId("external_primary", "Private/"))).right()
+        idle()
+        assertTrue(model.state.value.sourceHidden)
+    }
+
     private class FakeHidden : HiddenMedia {
         val content = MutableStateFlow<Either<TimelineReaderFailure, HiddenContent>>(
             HiddenContent(emptyList(), emptyList()).right())
+        val albumMembers = MutableStateFlow(emptySet<MediaKey>())
 
         override suspend fun hide(keys: Collection<MediaKey>) = 0
         override suspend fun unhide(keys: Collection<MediaKey>) = 0
         override suspend fun hideAlbum(album: AlbumId) = 0
         override suspend fun unhideAlbum(album: AlbumId) = 0
         override suspend fun prune() = 0
+        override suspend fun inHiddenAlbum(key: MediaKey) = (key in albumMembers.value).right()
         override fun observe(): Flow<Either<TimelineReaderFailure, HiddenContent>> = content
         override fun observeAlbum(album: AlbumId): Flow<Either<TimelineReaderFailure, HiddenAlbumContent>> =
             flowOf(HiddenAlbumContent(emptyList()).right())

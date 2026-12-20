@@ -97,7 +97,9 @@ class EditRecoveryViewModel @Inject constructor(
     }
     private val sourceHidden: Flow<Boolean> = pending.map { it?.source }.distinctUntilChanged().flatMapLatest { source ->
         if (source == null) flowOf(false)
-        else hidden.observe().map { read -> read !is Either.Right || read.value.items.any { it.media.key == source } }.onStart { emit(true) }
+        else hidden.observe().map { read ->
+            read !is Either.Right || read.value.items.any { it.media.key == source } || hidden.inHiddenAlbum(source).getOrNull() != false
+        }.onStart { emit(true) }
     }
 
     val state: StateFlow<RecoveryState> = combine(pending, progress, sourceHidden) { entry, progress, hidden ->

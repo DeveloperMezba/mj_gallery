@@ -41,7 +41,7 @@
     <string name="viewer_trash">Move to Trash</string>
     <string name="viewer_restore">Restore</string>
     <string name="viewer_unhide">Unhide</string>
-    <string name="viewer_hide">Hide</string>
+    <string name="viewer_hide">Hide from gallery</string>
     <string name="viewer_pin_timeline">Pin to Timeline</string>
     <string name="viewer_unpin_timeline">Unpin from Timeline</string>
     <string name="viewer_pin_album">Pin in album</string>
@@ -49,6 +49,8 @@
     <string name="viewer_pin_folder">Pin in folder</string>
     <string name="viewer_unpin_folder">Unpin from folder</string>
     <string name="viewer_wallpaper">Set as wallpaper</string>
+    <string name="viewer_open_in_album">Open in album</string>
+    <string name="viewer_album_unavailable">This album can\'t be opened right now</string>
     <string name="viewer_lock">Lock for viewing</string>
     <string name="viewer_delete_forever">Delete forever</string>
     <string name="viewer_copy">Copy</string>
@@ -65,6 +67,6 @@
         <item quantity="other">Hidden. To see hidden items, tap %1$s %2$s times.</item>
     </plurals>
     <string name="viewer_hide_tip_opt_out">Don\'t show again</string>
-    <string name="viewer_favorite_add">Add to favorites</string>
-    <string name="viewer_favorite_remove">Remove from favorites</string>
+    <string name="viewer_favorite_add">Favorite</string>
+    <string name="viewer_favorite_remove">Unfavorite</string>
 </resources>

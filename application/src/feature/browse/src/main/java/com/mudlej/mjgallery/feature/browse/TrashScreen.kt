@@ -264,8 +264,8 @@ private fun TrashSelectionBar(state: MediaSelectionState, populated: Boolean, on
         }, actions = {
             if (state.failed) MjTopAppBarIconButton(MjIconGlyph.REFRESH, stringResource(R.string.browse_timeline_retry), onRetry)
             MjOverflowMenu(listOf(
-                MjOverflowItem(stringResource(R.string.browse_trash_select_all), populated, Icons.Rounded.SelectAll, onClick = onSelectAll),
-                MjOverflowItem(stringResource(R.string.browse_trash_deselect_all), icon = Icons.Rounded.Deselect, onClick = onClear),
+                MjOverflowItem(stringResource(R.string.browse_trash_select_all), populated, Icons.Rounded.SelectAll, onClick = onSelectAll,
+                    alongside = listOf(MjOverflowItem(stringResource(R.string.browse_trash_deselect_all), icon = Icons.Rounded.Deselect, onClick = onClear))),
             ), Modifier.testTag("trash-selection-overflow"), inTopAppBar = true)
         })
 }

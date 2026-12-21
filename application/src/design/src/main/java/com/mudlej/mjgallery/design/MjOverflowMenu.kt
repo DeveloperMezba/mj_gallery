@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -39,8 +40,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -99,27 +103,36 @@ private fun MjActionSheet(items: List<MjOverflowItem>, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var dismissed by remember { mutableStateOf(false) }
     MjModalSheet({ if (!dismissed) onDismiss() }, state = state) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(MjGroupRowGap),
-        ) {
-            items.forEachIndexed { index, item ->
-                val position = mjGroupPosition(index, items.size)
-                val activate = { chosen: MjOverflowItem ->
-                    if (!dismissed) {
-                        dismissed = true
-                        scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }
-                        chosen.onClick()
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val fitsHalf = rememberPairFit(maxWidth)
+            val fits = { item: MjOverflowItem -> fitsHalf(item.label, item.icon != null) }
+            val rows = items.flatMap { item ->
+                if (item.alongside.size == 1 && !(fits(item) && fits(item.alongside[0])))
+                    listOf(item.copy(alongside = emptyList()), item.alongside[0])
+                else listOf(item)
+            }
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(MjGroupRowGap),
+            ) {
+                rows.forEachIndexed { index, item ->
+                    val position = mjGroupPosition(index, rows.size)
+                    val activate = { chosen: MjOverflowItem ->
+                        if (!dismissed) {
+                            dismissed = true
+                            scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }
+                            chosen.onClick()
+                        }
                     }
-                }
-                val row = listOf(item) + item.alongside
-                if (row.size == 1) SheetAction(item, position.shape(), Modifier.fillMaxWidth(), activate)
-                else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(MjGroupRowGap)) {
-                    row.forEachIndexed { at, cell ->
-                        val shape = position.cellShape(at, row.size)
-                        val cellModifier = Modifier.weight(1f).fillMaxHeight()
-                        if (row.size == 2) SheetAction(cell, shape, cellModifier, activate) else SheetTile(cell, shape, cellModifier, activate)
+                    val row = listOf(item) + item.alongside
+                    if (row.size == 1) SheetAction(item, position.shape(), Modifier.fillMaxWidth(), activate)
+                    else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(MjGroupRowGap)) {
+                        row.forEachIndexed { at, cell ->
+                            val shape = position.cellShape(at, row.size)
+                            val cellModifier = Modifier.weight(1f).fillMaxHeight()
+                            if (row.size == 2) SheetAction(cell, shape, cellModifier, activate, paired = true) else SheetTile(cell, shape, cellModifier, activate)
+                        }
                     }
                 }
             }
@@ -128,7 +141,7 @@ private fun MjActionSheet(items: List<MjOverflowItem>, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun SheetAction(item: MjOverflowItem, shape: Shape, modifier: Modifier, onActivate: (MjOverflowItem) -> Unit) {
+private fun SheetAction(item: MjOverflowItem, shape: Shape, modifier: Modifier, onActivate: (MjOverflowItem) -> Unit, paired: Boolean = false) {
     val tint = if (item.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     val alpha = if (item.enabled) 1f else 0.38f
     Row(
@@ -137,9 +150,9 @@ private fun SheetAction(item: MjOverflowItem, shape: Shape, modifier: Modifier, 
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .clickable(enabled = item.enabled, role = Role.Button) { onActivate(item) }
             .heightIn(min = 56.dp)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(start = if (paired) PairStart else 20.dp, end = if (paired) PairEnd else 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (paired) PairGap else 18.dp),
     ) {
         if (item.icon != null) Icon(item.icon, contentDescription = null, modifier = Modifier.size(24.dp),
             tint = (if (item.destructive) tint else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = alpha))
@@ -167,11 +180,29 @@ private fun SheetTile(item: MjOverflowItem, shape: Shape, modifier: Modifier, on
     }
 }
 
-private fun MjGroupPosition.cellShape(at: Int, count: Int): Shape {
+internal fun MjGroupPosition.cellShape(at: Int, count: Int): Shape {
     val top = if (this == MjGroupPosition.FIRST || this == MjGroupPosition.SINGLE) GroupOuter else GroupInner
     val bottom = if (this == MjGroupPosition.LAST || this == MjGroupPosition.SINGLE) GroupOuter else GroupInner
     val start = at == 0
     val end = at == count - 1
     return RoundedCornerShape(topStart = if (start) top else GroupInner, topEnd = if (end) top else GroupInner,
         bottomEnd = if (end) bottom else GroupInner, bottomStart = if (start) bottom else GroupInner)
+}
+
+internal val PairStart = 16.dp
+internal val PairEnd = 4.dp
+internal val PairGap = 10.dp
+
+@Composable
+internal fun rememberPairFit(maxWidth: Dp): (String, Boolean) -> Boolean {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.titleMedium
+    val density = LocalDensity.current
+    val half = with(density) {
+        (maxWidth.roundToPx() - 2 * 16.dp.roundToPx() - MjGroupRowGap.roundToPx()) / 2 - PairStart.roundToPx() - PairEnd.roundToPx()
+    }
+    val iconRoom = with(density) { 24.dp.roundToPx() + PairGap.roundToPx() }
+    return { label, icon ->
+        measurer.measure(label, style, softWrap = false).size.width <= half - if (icon) iconRoom else 0
+    }
 }

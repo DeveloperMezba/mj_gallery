@@ -1,5 +1,5 @@
 <resources>
-    <string name="browse_hide">Hide</string>
+    <string name="browse_hide">Hide from gallery</string>
     <string name="browse_unhide">Unhide</string>
     <string name="browse_title_hidden">Hidden</string>
     <string name="browse_hidden_empty_title">No hidden items</string>

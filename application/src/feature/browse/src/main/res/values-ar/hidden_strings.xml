@@ -1,5 +1,5 @@
 <resources>
-    <string name="browse_hide">إخفاء</string>
+    <string name="browse_hide">إخفاء من المعرض</string>
     <string name="browse_unhide">إظهار</string>
     <string name="browse_title_hidden">المخفية</string>
     <string name="browse_hidden_empty_title">لا توجد عناصر مخفية</string>

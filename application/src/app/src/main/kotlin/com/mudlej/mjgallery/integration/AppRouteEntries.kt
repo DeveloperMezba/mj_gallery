@@ -2,8 +2,12 @@ package com.mudlej.mjgallery.integration
 
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.entryProvider
 import com.mudlej.mjgallery.BuildConfig
@@ -167,7 +171,9 @@ internal fun appRouteEntries(backStack: List<AppNavKey>, inputs: AppRouteInputs)
                     )
                 },
                 memoriesContent = {
-                    val stories = rememberMemoryStoryNavigation(inputs.activity, inputs.factory)
+                    val focus: AlbumFocusViewModel = viewModel(viewModelStoreOwner = inputs.activity, factory = inputs.factory)
+                    val stories = rememberMemoryStoryNavigation(inputs.activity, inputs.factory,
+                        onOpenFavorites = { inputs.navigate(FavoritesKey) }) { focus.request(it.album, it.position) }
                     MemoriesRoute(
                         hiltViewModelFactory = inputs.factory,
                         previewRenderer = inputs.preview,
@@ -184,6 +190,8 @@ internal fun appRouteEntries(backStack: List<AppNavKey>, inputs: AppRouteInputs)
             )
         }
         entry<AlbumKey> { key ->
+            val focus: AlbumFocusViewModel = viewModel(viewModelStoreOwner = inputs.activity, factory = inputs.factory)
+            val target = rememberSaveable { mutableStateOf(focus.take(key.album)) }.value
             TimelineRoute(
                 hiltViewModelFactory = inputs.factory,
                 legacyViewModelStoreOwner = null,
@@ -208,6 +216,7 @@ internal fun appRouteEntries(backStack: List<AppNavKey>, inputs: AppRouteInputs)
                 album = key.album,
                 onBack = { inputs.pop(null) },
                 onHideAlbum = inputs.onHideAlbum?.let { hide -> { album -> inputs.pop { hide(album) } } },
+                focus = remember(target) { target?.let(::decodeAlbumOpen)?.position },
             )
         }
         entry<FolderKey> { key ->

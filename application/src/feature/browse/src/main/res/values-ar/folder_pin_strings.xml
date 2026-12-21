@@ -1,6 +1,4 @@
 <resources>
-    <string name="browse_pin_folder">تثبيت المجلد</string>
-    <string name="browse_unpin_folder">إلغاء تثبيت المجلد</string>
     <string name="browse_add_shortcut">إضافة إلى اختصارات المجلدات</string>
     <string name="browse_remove_shortcut">إزالة من اختصارات المجلدات</string>
     <string name="browse_shortcuts">الاختصارات</string>

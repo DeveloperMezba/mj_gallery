@@ -49,7 +49,7 @@
     <string name="viewer_trash">نقل إلى المهملات</string>
     <string name="viewer_restore">استعادة</string>
     <string name="viewer_unhide">إظهار</string>
-    <string name="viewer_hide">إخفاء</string>
+    <string name="viewer_hide">إخفاء من المعرض</string>
     <string name="viewer_pin_timeline">تثبيت في الصفحة</string>
     <string name="viewer_unpin_timeline">إلغاء التثبيت من الصفحة</string>
     <string name="viewer_pin_album">تثبيت في الألبوم</string>
@@ -57,6 +57,8 @@
     <string name="viewer_pin_folder">تثبيت في المجلد</string>
     <string name="viewer_unpin_folder">إلغاء التثبيت من المجلد</string>
     <string name="viewer_wallpaper">تعيين كخلفية</string>
+    <string name="viewer_open_in_album">فتح في الألبوم</string>
+    <string name="viewer_album_unavailable">لا يمكن فتح هذا الألبوم الآن</string>
     <string name="viewer_lock">قفل للعرض</string>
     <string name="viewer_delete_forever">حذف نهائي</string>
     <string name="viewer_copy">نسخ</string>
@@ -77,6 +79,6 @@
         <item quantity="other">تم الإخفاء. لرؤية العناصر المخفية، انقر على «%1$s» %2$s مرة.</item>
     </plurals>
     <string name="viewer_hide_tip_opt_out">عدم الإظهار مجددًا</string>
-    <string name="viewer_favorite_add">إضافة إلى المفضلة</string>
-    <string name="viewer_favorite_remove">إزالة من المفضلة</string>
+    <string name="viewer_favorite_add">تفضيل</string>
+    <string name="viewer_favorite_remove">إلغاء التفضيل</string>
 </resources>

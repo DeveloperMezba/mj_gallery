@@ -60,6 +60,14 @@ class MemoryStoryActivity : AppCompatActivity() {
     @Inject lateinit var shareLock: com.mudlej.mjgallery.library.ShareLockStore
     private val model: MemoryStoryViewModel by viewModels()
     private val sharing: MediaShareViewModel by viewModels()
+    private val viewer = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
+        val album = it.data?.getStringArrayListExtra(com.mudlej.mjgallery.integration.ALBUM_OPEN_EXTRA)
+        val favorites = it.data?.getBooleanExtra(ViewerActivity.EXTRA_OPEN_FAVORITES, false) == true
+        if (album == null && !favorites) return@registerForActivityResult
+        setResult(RESULT_OK, Intent().putStringArrayListExtra(com.mudlej.mjgallery.integration.ALBUM_OPEN_EXTRA, album)
+            .putExtra(ViewerActivity.EXTRA_OPEN_FAVORITES, favorites))
+        model.close()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -127,7 +135,7 @@ class MemoryStoryActivity : AppCompatActivity() {
     }
 
     private fun openInViewer(item: MediaTile) {
-        startActivity(ViewerActivity.intent(this, MediaViewingRequest(MediaCollection(memoryStoryMembership(model.state.value.favorites)), item)))
+        viewer.launch(ViewerActivity.intent(this, MediaViewingRequest(MediaCollection(memoryStoryMembership(model.state.value.favorites)), item)))
     }
 
     private fun exit() {

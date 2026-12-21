@@ -1,6 +1,5 @@
 <resources>
     <string name="browse_album_options">خيارات الألبوم</string>
-    <string name="browse_hide_album">إخفاء الألبوم</string>
     <string name="browse_confirm_hide_album_title">هل تريد إخفاء %1$s؟</string>
     <plurals name="browse_confirm_hide_album_message">
         <item quantity="zero">لا عناصر فيه الآن، وكل ما يُضاف إليه لاحقًا لن يظهر إلا في «%2$s».</item>

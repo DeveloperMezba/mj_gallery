@@ -23,7 +23,7 @@ class HiddenMediaInstalledTest {
                 ui.clickSelectableText("Timeline")
                 select(ui, first, second)
                 click(ui, By.desc("More options"))
-                click(ui, By.text("Hide"))
+                click(ui, By.text("Hide from gallery"))
                 assertTrue(fresh(ui, 5000) { !ui.device.hasObject(By.descContains(first)) })
                 assertTrue(fresh(ui, 5000) { !ui.device.hasObject(By.descContains(second)) })
 
@@ -59,7 +59,7 @@ class HiddenMediaInstalledTest {
                 assertTrue(fresh(ui, 8000) { ui.device.hasObject(album) })
                 val tile = requireNotNull(ui.device.findObject(album))
                 (ui.clickableAncestor(tile) ?: tile).longClick()
-                click(ui, By.text("Hide album"))
+                click(ui, By.text("Hide from gallery"))
                 awaitText(ui, "Its 2 items, and anything added to it later, will only be visible in Hidden.")
                 click(ui, By.res("hide-album-confirm"))
                 assertTrue(fresh(ui, 5000) { !ui.device.hasObject(album) })

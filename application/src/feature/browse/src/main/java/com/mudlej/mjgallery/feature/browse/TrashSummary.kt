@@ -10,7 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.HourglassBottom
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.SdStorage
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
@@ -124,6 +131,14 @@ internal fun TrashSummaryStrip(snapshot: TrashSnapshot, searching: Boolean, nowS
     }
 }
 
+private fun TrashSortField.icon(): ImageVector = when (this) {
+    TrashSortField.DATE_DELETED -> Icons.Rounded.DeleteOutline
+    TrashSortField.EXPIRING -> Icons.Rounded.HourglassBottom
+    TrashSortField.DATE_TAKEN -> Icons.Rounded.PhotoCamera
+    TrashSortField.SIZE -> Icons.Rounded.SdStorage
+    TrashSortField.NAME -> Icons.Rounded.TextFields
+}
+
 @StringRes
 internal fun TrashSortField.label(): Int = when (this) {
     TrashSortField.DATE_DELETED -> R.string.browse_trash_sort_deleted
@@ -143,20 +158,21 @@ private fun TrashSortField.directionLabels(): Pair<Int, Int> = when (this) {
 @Composable
 internal fun TrashSortMenu(field: TrashSortField, direction: TimelineDirection, onSort: (TrashSortField, TimelineDirection) -> Unit) {
     val (first, second) = field.directionLabels()
+    val (firstIcon, secondIcon) = orderIcons(ascendingFirst = field == TrashSortField.NAME || field == TrashSortField.EXPIRING)
     MjChoiceMenu(
         glyph = MjIconGlyph.SORT,
         contentDescription = stringResource(R.string.browse_sort),
         groups = listOf(
             MjChoiceGroup(stringResource(R.string.browse_sort_by), TrashSortField.entries.map { option ->
-                MjChoice(stringResource(option.label()), option == field) {
+                MjChoice(stringResource(option.label()), option == field, option.icon()) {
                     if (option != field) onSort(option, TimelineDirection.NEWEST_FIRST)
                 }
             }),
             MjChoiceGroup(stringResource(R.string.browse_sort_order), listOf(
-                MjChoice(stringResource(first), direction == TimelineDirection.NEWEST_FIRST) {
+                MjChoice(stringResource(first), direction == TimelineDirection.NEWEST_FIRST, firstIcon) {
                     onSort(field, TimelineDirection.NEWEST_FIRST)
                 },
-                MjChoice(stringResource(second), direction == TimelineDirection.OLDEST_FIRST) {
+                MjChoice(stringResource(second), direction == TimelineDirection.OLDEST_FIRST, secondIcon) {
                     onSort(field, TimelineDirection.OLDEST_FIRST)
                 },
             )),

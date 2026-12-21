@@ -125,6 +125,7 @@ fun ViewerScreen(
     pinned: Boolean? = null,
     onTogglePin: (() -> Unit)? = null,
     onWallpaper: ((com.mudlej.mjgallery.domain.media.MediaTile) -> Unit)? = null,
+    onOpenInAlbum: ((com.mudlej.mjgallery.domain.media.MediaTile) -> Unit)? = null,
     favorite: Boolean? = null,
     onToggleFavorite: (() -> Unit)? = null,
     guardHide: (com.mudlej.mjgallery.domain.media.MediaTile, hide: (onHidden: () -> Unit) -> Unit) -> Unit = { _, hide -> hide {} },
@@ -415,7 +416,7 @@ fun ViewerScreen(
                         edit = onEdit != null && (if (request.item.mayAnimate()) trimmable else editable(request.item)),
                         lock = onLock != null, pinned = pinned.takeIf { onTogglePin != null },
                         wallpaper = onWallpaper != null && request.item.key.kind == MediaKind.IMAGE,
-                        favorite = favorite.takeIf { onToggleFavorite != null }),
+                        favorite = favorite.takeIf { onToggleFavorite != null }, album = onOpenInAlbum != null),
                     actionable, chromeInsets, onClose = close) { command ->
                     val item = request.item
                     when (command) {
@@ -432,6 +433,7 @@ fun ViewerScreen(
                         ViewerCommand.LOCK -> onLock?.invoke(item)
                         ViewerCommand.PIN, ViewerCommand.UNPIN -> onTogglePin?.invoke()
                         ViewerCommand.WALLPAPER -> onWallpaper?.invoke(item)
+                        ViewerCommand.OPEN_IN_ALBUM -> onOpenInAlbum?.invoke(item)
                         ViewerCommand.FAVORITE, ViewerCommand.UNFAVORITE -> onToggleFavorite?.invoke()
                     }
                 }

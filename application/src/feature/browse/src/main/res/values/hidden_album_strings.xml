@@ -1,6 +1,5 @@
 <resources>
     <string name="browse_album_options">Album options</string>
-    <string name="browse_hide_album">Hide album</string>
     <string name="browse_confirm_hide_album_title">Hide %1$s?</string>
     <plurals name="browse_confirm_hide_album_message">
         <item quantity="one">Its %1$s item, and anything added to it later, will only be visible in %2$s.</item>

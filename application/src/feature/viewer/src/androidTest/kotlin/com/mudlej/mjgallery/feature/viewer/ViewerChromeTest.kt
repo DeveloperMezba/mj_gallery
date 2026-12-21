@@ -62,10 +62,10 @@ class ViewerChromeTest {
         show(MediaCollectionMembership.Timeline, playing = false)
         assertIsland("Share", "Details", "Move to Trash")
         compose.onAllNodes(labelled("Edit")).assertCountEquals(0)
-        assertMenu(shown = listOf("Share", "Details", "Copy", "Move", "Hide", "Move to Trash"), absent = listOf("Edit"))
+        assertMenu(shown = listOf("Share", "Details", "Copy", "Move", "Hide from gallery", "Move to Trash"), absent = listOf("Edit"))
         val copy = compose.onNode(hasText("Copy")).fetchSemanticsNode().boundsInRoot
         val move = compose.onNode(hasText("Move")).fetchSemanticsNode().boundsInRoot
-        val hide = compose.onNode(hasText("Hide")).fetchSemanticsNode().boundsInRoot
+        val hide = compose.onNode(hasText("Hide from gallery")).fetchSemanticsNode().boundsInRoot
         assertEquals("Copy and Move share one row", copy.center.y, move.center.y, 1f)
         assertTrue("Hide sits on its own row", hide.top > copy.bottom)
     }
@@ -86,7 +86,7 @@ class ViewerChromeTest {
         show(MediaCollectionMembership.Album(AlbumId("external_primary", "Movies/")), playing = true, edit = true)
         compose.onAllNodes(hasTestTag("viewer-actions")).assertCountEquals(0)
         assertMenu(shown = listOf("Share", "Edit", "Details", "Move to Trash"), absent = emptyList())
-        val bounds = listOf("Share", "Edit", "Details", "Hide", "Move to Trash").map { compose.onNode(hasText(it)).fetchSemanticsNode().boundsInRoot }
+        val bounds = listOf("Share", "Edit", "Details", "Hide from gallery", "Move to Trash").map { compose.onNode(hasText(it)).fetchSemanticsNode().boundsInRoot }
         bounds.take(3).forEach { assertEquals("Share, Edit and Details share one row", bounds[0].center.y, it.center.y, 1f) }
         assertTrue("Move to Trash comes last", bounds[4].top > bounds[3].bottom && bounds[3].top > bounds[0].bottom)
     }
@@ -99,60 +99,60 @@ class ViewerChromeTest {
     @Test fun aPlayingVideoMovesEveryActionIntoTheMenu() {
         show(MediaCollectionMembership.Album(AlbumId("external_primary", "Movies/")), playing = true)
         compose.onAllNodes(hasTestTag("viewer-actions")).assertCountEquals(0)
-        assertMenu(shown = listOf("Share", "Details", "Move to Trash", "Copy", "Move", "Hide"), absent = emptyList())
+        assertMenu(shown = listOf("Share", "Details", "Move to Trash", "Copy", "Move", "Hide from gallery"), absent = emptyList())
     }
 
     @Test fun aHiddenItemOffersUnhideButNeverCopyMoveOrHide() {
         show(MediaCollectionMembership.Hidden(), playing = false)
         assertIsland("Share", "Details", "Unhide")
-        assertMenu(shown = listOf("Share", "Details", "Unhide"), absent = listOf("Copy", "Move", "Hide", "Move to Trash"))
+        assertMenu(shown = listOf("Share", "Details", "Unhide"), absent = listOf("Copy", "Move", "Hide from gallery", "Move to Trash"))
     }
 
     @Test fun aPlayingVideoInAHiddenAlbumOffersOnlyShareAndDetails() {
         show(MediaCollectionMembership.Hidden(AlbumId("external_primary", "Pictures/Trips/")), playing = true)
         compose.onAllNodes(hasTestTag("viewer-actions")).assertCountEquals(0)
-        assertMenu(shown = listOf("Share", "Details"), absent = listOf("Unhide", "Copy", "Move", "Hide"))
+        assertMenu(shown = listOf("Share", "Details"), absent = listOf("Unhide", "Copy", "Move", "Hide from gallery"))
     }
 
     @Test fun aTrashedItemRestoresOrDeletesForever() {
         show(MediaCollectionMembership.Trash(), playing = false, edit = true)
         assertIsland("Restore", "Details", "Delete forever")
-        assertMenu(shown = listOf("Restore", "Details", "Delete forever"), absent = listOf("Share", "Edit", "Copy", "Move", "Hide"))
+        assertMenu(shown = listOf("Restore", "Details", "Delete forever"), absent = listOf("Share", "Edit", "Copy", "Move", "Hide from gallery"))
     }
 
     @Test fun theHeartSitsBetweenDetailsAndTrashAndNamesItsChange() {
         show(MediaCollectionMembership.Timeline, playing = false, favorite = false)
-        assertIsland("Share", "Details", "Add to favorites", "Move to Trash")
-        val left = listOf("Details", "Add to favorites", "Move to Trash").map { label ->
+        assertIsland("Share", "Details", "Favorite", "Move to Trash")
+        val left = listOf("Details", "Favorite", "Move to Trash").map { label ->
             compose.onNode(hasContentDescription(label) and hasAnyAncestor(hasTestTag("viewer-actions")))
                 .fetchSemanticsNode().boundsInRoot.left
         }
         assertEquals(left.sorted(), left)
-        compose.onNode(hasContentDescription("Add to favorites") and hasAnyAncestor(hasTestTag("viewer-actions"))).performClick()
+        compose.onNode(hasContentDescription("Favorite") and hasAnyAncestor(hasTestTag("viewer-actions"))).performClick()
         compose.runOnIdle { assertEquals(1, toggles) }
         favorite.value = true
         compose.waitForIdle()
-        assertIsland("Share", "Details", "Remove from favorites", "Move to Trash")
-        compose.onAllNodes(labelled("Add to favorites")).assertCountEquals(0)
+        assertIsland("Share", "Details", "Unfavorite", "Move to Trash")
+        compose.onAllNodes(labelled("Favorite")).assertCountEquals(0)
     }
 
     @Test fun aPlayingVideoMovesTheHeartIntoTheMenu() {
         show(MediaCollectionMembership.Favorites, playing = true, favorite = true)
         compose.onAllNodes(hasTestTag("viewer-actions")).assertCountEquals(0)
-        assertMenu(shown = listOf("Share", "Details", "Remove from favorites", "Move to Trash"), absent = listOf("Add to favorites"))
+        assertMenu(shown = listOf("Share", "Details", "Unfavorite", "Move to Trash"), absent = listOf("Favorite"))
     }
 
     @Test fun searchNeverOffersTheHeart() {
         show(MediaCollectionMembership.Search("clip"), playing = false, favorite = false)
         assertIsland("Share", "Details", "Move to Trash")
-        assertMenu(shown = listOf("Copy", "Move", "Hide"), absent = listOf("Add to favorites", "Remove from favorites"))
-        compose.onAllNodes(labelled("Add to favorites")).assertCountEquals(0)
+        assertMenu(shown = listOf("Copy", "Move", "Hide from gallery"), absent = listOf("Favorite", "Unfavorite"))
+        compose.onAllNodes(labelled("Favorite")).assertCountEquals(0)
     }
 
     @Test fun aHiddenItemNeverOffersTheHeart() {
         show(MediaCollectionMembership.Hidden(), playing = false, favorite = true)
-        compose.onAllNodes(labelled("Add to favorites")).assertCountEquals(0)
-        compose.onAllNodes(labelled("Remove from favorites")).assertCountEquals(0)
+        compose.onAllNodes(labelled("Favorite")).assertCountEquals(0)
+        compose.onAllNodes(labelled("Unfavorite")).assertCountEquals(0)
     }
 
     private val edits = mutableListOf<MediaTile>()

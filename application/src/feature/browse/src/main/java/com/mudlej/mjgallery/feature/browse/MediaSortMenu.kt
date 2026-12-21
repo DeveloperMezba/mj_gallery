@@ -1,7 +1,15 @@
 package com.mudlej.mjgallery.feature.browse
 
 import androidx.annotation.StringRes
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.SdStorage
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -46,20 +54,21 @@ data class MediaSortControl(
 @Composable
 internal fun MediaSortMenu(control: MediaSortControl, modifier: Modifier = Modifier) {
     val (first, second) = directionLabels(control.field)
+    val (firstIcon, secondIcon) = orderIcons(ascendingFirst = control.field == MediaSortField.NAME)
     MjChoiceMenu(
         glyph = MjIconGlyph.SORT,
         contentDescription = stringResource(R.string.browse_sort),
         groups = listOf(
             MjChoiceGroup(stringResource(R.string.browse_sort_by), control.fields.map { field ->
-                MjChoice(stringResource(field.label()), control.field == field) {
+                MjChoice(stringResource(field.label()), control.field == field, field.icon()) {
                     if (field != control.field) control.onChanged(field, TimelineDirection.NEWEST_FIRST)
                 }
             }),
             MjChoiceGroup(stringResource(R.string.browse_sort_order), listOf(
-                MjChoice(stringResource(first), control.direction == TimelineDirection.NEWEST_FIRST) {
+                MjChoice(stringResource(first), control.direction == TimelineDirection.NEWEST_FIRST, firstIcon) {
                     control.onChanged(control.field, TimelineDirection.NEWEST_FIRST)
                 },
-                MjChoice(stringResource(second), control.direction == TimelineDirection.OLDEST_FIRST) {
+                MjChoice(stringResource(second), control.direction == TimelineDirection.OLDEST_FIRST, secondIcon) {
                     control.onChanged(control.field, TimelineDirection.OLDEST_FIRST)
                 },
             )),
@@ -67,6 +76,16 @@ internal fun MediaSortMenu(control: MediaSortControl, modifier: Modifier = Modif
         modifier = modifier,
     )
 }
+
+private fun MediaSortField.icon(): ImageVector = when (this) {
+    MediaSortField.DATE_TAKEN -> Icons.Rounded.PhotoCamera
+    MediaSortField.DATE_ADDED -> Icons.Rounded.AddPhotoAlternate
+    MediaSortField.NAME -> Icons.Rounded.TextFields
+    MediaSortField.SIZE -> Icons.Rounded.SdStorage
+}
+
+internal fun orderIcons(ascendingFirst: Boolean): Pair<ImageVector, ImageVector> =
+    if (ascendingFirst) Icons.Rounded.ArrowUpward to Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowDownward to Icons.Rounded.ArrowUpward
 
 @StringRes
 private fun MediaSortField.label(): Int = when (this) {

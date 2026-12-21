@@ -45,7 +45,7 @@ import java.text.NumberFormat
 internal fun folderPinMenu(folder: FolderId, pins: FolderPinViewModel, pinned: Boolean, shortcut: Boolean): List<MjOverflowItem> {
     return listOf(
         MjOverflowItem(
-            stringResource(if (pinned) R.string.browse_unpin_folder else R.string.browse_pin_folder),
+            stringResource(if (pinned) R.string.browse_unpin else R.string.browse_pin),
             icon = if (pinned) Icons.Outlined.PushPin else Icons.Rounded.PushPin,
         ) { pins.setPinned(folder, !pinned) },
         MjOverflowItem(

@@ -170,11 +170,13 @@ fun TimelineRoute(
         viewerReturn?.takeUnless { it.pinnedIn(stripScope) }?.let(model::returnFromViewer)
     }
     val focusQuery = content?.generationIdentity?.query
-    var focusRequested by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(album, focus, focusQuery) {
-        if (album == null || focus == null || focusQuery == null || focusRequested) return@LaunchedEffect
-        focusRequested = true
-        model.returnFromViewer(albumJumpBackRequest(album, focusQuery, focus))
+    var focusDone by rememberSaveable { mutableStateOf(false) }
+    val focusRequest = remember(album, focus, focusQuery) {
+        if (album == null || focus == null || focusQuery == null) null else albumJumpBackRequest(album, focusQuery, focus)
+    }
+    LaunchedEffect(focusRequest) { if (!focusDone) focusRequest?.let(model::returnFromViewer) }
+    LaunchedEffect(focusRequest, returnState?.receipt) {
+        if (focusRequest != null && returnState?.receipt?.requestId == focusRequest.id) focusDone = true
     }
     val collectionIdentity = attachment?.let { receipt ->
         content?.generationIdentity?.let {
@@ -372,7 +374,7 @@ fun TimelineRoute(
     albumDetails?.let { AlbumDetailsSheet(it) }
     album?.takeIf { pick == null }?.let { opened ->
         AlbumJumpBackPrompt(viewModel(key = "mj.album.jump-back", factory = hiltViewModelFactory), opened, visibleMedia,
-            snackbar, viewerReturn, enabled = preferences.isOn(AppToggle.ALBUM_JUMP_BACK) && focus == null && !focusRequested) { position ->
+            snackbar, viewerReturn, enabled = preferences.isOn(AppToggle.ALBUM_JUMP_BACK) && focus == null && !focusDone) { position ->
             (model.presentation.value.state as? TimelineScreenState.Content)?.generationIdentity?.query?.let {
                 model.returnFromViewer(albumJumpBackRequest(opened, it, position))
             }

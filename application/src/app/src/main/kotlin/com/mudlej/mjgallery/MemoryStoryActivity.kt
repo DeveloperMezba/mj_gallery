@@ -64,13 +64,28 @@ class MemoryStoryActivity : AppCompatActivity() {
         val album = it.data?.getStringArrayListExtra(com.mudlej.mjgallery.integration.ALBUM_OPEN_EXTRA)
         val favorites = it.data?.getBooleanExtra(ViewerActivity.EXTRA_OPEN_FAVORITES, false) == true
         if (album == null && !favorites) return@registerForActivityResult
-        setResult(RESULT_OK, Intent().putStringArrayListExtra(com.mudlej.mjgallery.integration.ALBUM_OPEN_EXTRA, album)
-            .putExtra(ViewerActivity.EXTRA_OPEN_FAVORITES, favorites))
+        forward(Bundle().apply {
+            putStringArrayList(com.mudlej.mjgallery.integration.ALBUM_OPEN_EXTRA, album)
+            putBoolean(ViewerActivity.EXTRA_OPEN_FAVORITES, favorites)
+        })
         model.close()
+    }
+
+    private var forwarded: Bundle? = null
+
+    private fun forward(extras: Bundle) {
+        forwarded = extras
+        setResult(RESULT_OK, Intent().putExtras(extras))
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        forwarded?.let { outState.putBundle(FORWARDED, it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        savedInstanceState?.getBundle(FORWARDED)?.let(::forward)
         if (closedForShareLock(shareLock)) return
         if (Build.VERSION.SDK_INT >= 34) window.colorMode = ActivityInfo.COLOR_MODE_HDR
         if (Build.VERSION.SDK_INT >= 35) window.setDesiredHdrHeadroom(0f)
@@ -168,6 +183,7 @@ class MemoryStoryActivity : AppCompatActivity() {
 
     companion object {
         private const val FIRST_DRAW_LIMIT_MILLIS = 300L
+        private const val FORWARDED = "com.mudlej.mjgallery.STORY_FORWARDED"
 
         fun intent(context: Context, launch: MemoryStoryLaunch): Intent =
             Intent(context, MemoryStoryActivity::class.java).putExtras(launch.toExtras())

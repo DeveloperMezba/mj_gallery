@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 internal class AlbumFocusViewModel @Inject constructor(
     private val saved: SavedStateHandle,
 ) : ViewModel() {
-    private val mutableOpening = MutableStateFlow<AlbumId?>(null)
+    private val mutableOpening = MutableStateFlow(saved.get<ArrayList<String>>(KEY)?.let(::decodeAlbumOpen)?.album)
     val opening: StateFlow<AlbumId?> = mutableOpening.asStateFlow()
 
     fun request(album: AlbumId, position: TimelinePosition) {

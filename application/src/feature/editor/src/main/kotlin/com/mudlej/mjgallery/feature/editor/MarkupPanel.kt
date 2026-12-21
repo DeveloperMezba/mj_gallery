@@ -218,11 +218,11 @@ private fun StyleRow(markup: MarkupState, selected: MarkItem?, onList: () -> Uni
         val index = marks.indexOfFirst { it.id == selected.id }
         MjOverflowMenu(listOf(
             MjOverflowItem(stringResource(R.string.editor_mark_place), icon = Icons.Outlined.OpenWith, onClick = onPlace),
-            MjOverflowItem(stringResource(R.string.editor_mark_forward), enabled = index < marks.lastIndex, icon = Icons.Outlined.FlipToFront) {
+            MjOverflowItem(stringResource(R.string.editor_mark_forward), enabled = index < marks.lastIndex, icon = Icons.Outlined.FlipToFront,
+                alongside = listOf(MjOverflowItem(stringResource(R.string.editor_mark_backward), enabled = index > 0, icon = Icons.Outlined.FlipToBack) {
+                    markup.commit { MarkupEdits.reordered(it, selected.id, up = false) }
+                })) {
                 markup.commit { MarkupEdits.reordered(it, selected.id, up = true) }
-            },
-            MjOverflowItem(stringResource(R.string.editor_mark_backward), enabled = index > 0, icon = Icons.Outlined.FlipToBack) {
-                markup.commit { MarkupEdits.reordered(it, selected.id, up = false) }
             },
             MjOverflowItem(stringResource(R.string.editor_mark_items), icon = Icons.Outlined.Layers, onClick = onList),
         ), Modifier.testTag("editor-mark-more"))

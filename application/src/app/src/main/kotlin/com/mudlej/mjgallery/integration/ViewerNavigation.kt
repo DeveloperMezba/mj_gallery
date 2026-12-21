@@ -58,6 +58,7 @@ internal fun rememberViewerNavigation(
     activity: ComponentActivity,
     factory: ViewModelProvider.Factory,
     onOpenFavorites: () -> Unit = {},
+    onOpenAlbum: (com.mudlej.mjgallery.library.AlbumPlace) -> Unit = {},
     onViewed: (MediaKey) -> Unit = {},
 ): ViewerNavigation {
     val opening: ViewerOpeningViewModel = viewModel(viewModelStoreOwner = activity, factory = factory)
@@ -92,7 +93,9 @@ internal fun rememberViewerNavigation(
             val favorites = it.data?.getBooleanExtra(ViewerActivity.EXTRA_OPEN_FAVORITES, false) == true
             it.data?.getBundleExtra(ViewerActivity.EXTRA_REQUEST)?.viewerRequest()?.let { result ->
                 if (result.collection.membership !is MediaCollectionMembership.Hidden) onViewed(result.item.key)
+                val album = it.data?.getStringArrayListExtra(ALBUM_OPEN_EXTRA)?.let(::decodeAlbumOpen)
                 if (favorites) onOpenFavorites()
+                else if (album != null) onOpenAlbum(album)
                 else {
                     returns.delivered(result)
                     drawGate.block(fresh = true)

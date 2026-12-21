@@ -7,6 +7,7 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Share
 import com.mudlej.mjgallery.domain.media.ShareLock
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
@@ -106,19 +107,33 @@ internal fun MediaSelectionBar(state: MediaSelectionState, onClear: () -> Unit, 
             MjTopAppBarIconButton(MjIconGlyph.SHARE, stringResource(R.string.browse_share),
                 { onShare(state.items.values.toList()) }, enabled = state.active && state.verified)
             val enabled = state.active && state.verified
+            val chosen = state.items.values.toList()
+            val share = MjOverflowItem(stringResource(R.string.browse_share), enabled, Icons.Rounded.Share) { onShare(chosen) }
+            val heart = if (unfavorite != null) {
+                MjOverflowItem(stringResource(R.string.browse_favorite_remove), enabled, Icons.Rounded.Favorite, onClick = unfavorite.remove)
+            } else when (favorite?.lookup?.adds()) {
+                true -> MjOverflowItem(stringResource(R.string.browse_favorite_add), enabled, Icons.Rounded.FavoriteBorder) { favorite.toggle() }
+                false -> MjOverflowItem(stringResource(R.string.browse_favorite_remove), enabled, Icons.Rounded.Favorite) { favorite.toggle() }
+                null -> null
+            }
+            val details = onDetails?.takeIf { chosen.size == 1 }?.let { open ->
+                val target = state.detailsTarget()
+                MjOverflowItem(stringResource(R.string.browse_details), target != null, Icons.Rounded.Info) { target?.let(open) }
+            }
+            val transfers = onTransfer?.let { transfer ->
+                listOf(
+                    MjOverflowItem(stringResource(R.string.browse_transfer_copy), enabled, Icons.Rounded.ContentCopy) {
+                        transfer(TransferKind.COPY, chosen, onClear)
+                    },
+                    MjOverflowItem(stringResource(R.string.browse_transfer_move), enabled, Icons.AutoMirrored.Rounded.DriveFileMove) {
+                        transfer(TransferKind.MOVE, chosen, onClear)
+                    },
+                )
+            }.orEmpty()
+            val first = listOfNotNull(share, heart ?: details)
+            val second = listOfNotNull(details.takeIf { heart != null }) + transfers
             val overflow = buildList {
-                if (unfavorite != null) add(MjOverflowItem(stringResource(R.string.browse_trash), enabled, Icons.Rounded.DeleteOutline) {
-                    onTrash(state.items.values.toList())
-                })
-                else when (favorite?.lookup?.adds()) {
-                    true -> add(MjOverflowItem(stringResource(R.string.browse_favorite_add), enabled, Icons.Rounded.FavoriteBorder) {
-                        favorite.toggle()
-                    })
-                    false -> add(MjOverflowItem(stringResource(R.string.browse_favorite_remove), enabled, Icons.Rounded.Favorite) {
-                        favorite.toggle()
-                    })
-                    null -> Unit
-                }
+                listOf(first, second).filter { it.isNotEmpty() }.forEach { add(it.first().copy(alongside = it.drop(1))) }
                 if (pin != null) {
                     when (pin.lookup) {
                         SelectionPinLookup.AllPinned ->
@@ -128,24 +143,13 @@ internal fun MediaSelectionBar(state: MediaSelectionState, onClear: () -> Unit, 
                         else -> Unit
                     }
                 }
-                if (onTransfer != null) {
-                    val move = MjOverflowItem(stringResource(R.string.browse_transfer_move), enabled, Icons.AutoMirrored.Rounded.DriveFileMove) {
-                        onTransfer(TransferKind.MOVE, state.items.values.toList(), onClear)
-                    }
-                    add(MjOverflowItem(stringResource(R.string.browse_transfer_copy), enabled, Icons.Rounded.ContentCopy, alongside = listOf(move)) {
-                        onTransfer(TransferKind.COPY, state.items.values.toList(), onClear)
-                    })
-                }
                 if (onHide != null) add(MjOverflowItem(stringResource(R.string.browse_hide), enabled, Icons.Rounded.VisibilityOff) {
-                    onHide(state.items.values.toList(), onClear)
+                    onHide(chosen, onClear)
                 })
                 if (onLock != null) add(MjOverflowItem(stringResource(R.string.browse_lock), enabled, Icons.Rounded.Lock) {
                     onLock(ShareLock.Items(state.items.keys.toList()))
                 })
-                if (onDetails != null) {
-                    val target = state.detailsTarget()
-                    add(MjOverflowItem(stringResource(R.string.browse_details), target != null, Icons.Rounded.Info) { target?.let(onDetails) })
-                }
+                add(MjOverflowItem(stringResource(R.string.browse_confirm_trash_action), enabled, Icons.Rounded.DeleteOutline) { onTrash(chosen) })
             }
             if (overflow.isNotEmpty()) MjOverflowMenu(overflow, inTopAppBar = true)
         },

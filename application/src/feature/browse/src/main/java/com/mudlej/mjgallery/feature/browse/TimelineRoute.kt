@@ -23,6 +23,7 @@ import com.mudlej.mjgallery.preferences.MediaGridSurface
 import com.mudlej.mjgallery.preferences.MediaSortSurface
 import com.mudlej.mjgallery.preferences.TimelineGridColumnChoice
 import com.mudlej.mjgallery.domain.media.MediaViewingRequest
+import com.mudlej.mjgallery.domain.media.TimelinePosition
 import com.mudlej.mjgallery.domain.media.ViewerReturnRequest
 import com.mudlej.mjgallery.domain.media.ViewerReturnReceipt
 import com.mudlej.mjgallery.domain.media.MediaCollection
@@ -112,6 +113,7 @@ fun TimelineRoute(
     pick: MediaPick? = null,
     onLock: MediaLockAction? = null,
     onFavorite: MediaFavoriteAction? = null,
+    focus: TimelinePosition? = null,
 ) {
     val legacyState: LegacyTimelineSavedState? = legacyViewModelStoreOwner?.let { owner ->
         viewModel(viewModelStoreOwner = owner, key = LEGACY_TIMELINE_ACTIVITY_VIEW_MODEL_KEY) {
@@ -166,6 +168,15 @@ fun TimelineRoute(
     LaunchedEffect(viewerReturn) {
         if (viewerReturn == null) model.cancelViewerReturn()
         viewerReturn?.takeUnless { it.pinnedIn(stripScope) }?.let(model::returnFromViewer)
+    }
+    val focusQuery = content?.generationIdentity?.query
+    var focusDone by rememberSaveable { mutableStateOf(false) }
+    val focusRequest = remember(album, focus, focusQuery) {
+        if (album == null || focus == null || focusQuery == null) null else albumJumpBackRequest(album, focusQuery, focus)
+    }
+    LaunchedEffect(focusRequest) { if (!focusDone) focusRequest?.let(model::returnFromViewer) }
+    LaunchedEffect(focusRequest, returnState?.receipt) {
+        if (focusRequest != null && returnState?.receipt?.requestId == focusRequest.id) focusDone = true
     }
     val collectionIdentity = attachment?.let { receipt ->
         content?.generationIdentity?.let {
@@ -341,17 +352,17 @@ fun TimelineRoute(
                     if (pick != null) emptyList() else listOfNotNull(
                         albumPinned?.let { pinned ->
                             MjOverflowItem(
-                                stringResource(if (pinned) R.string.browse_unpin_album else R.string.browse_pin_album),
+                                stringResource(if (pinned) R.string.browse_unpin else R.string.browse_pin),
                                 icon = if (pinned) Icons.Outlined.PushPin else Icons.Rounded.PushPin,
                             ) { albumPins?.setPinned(it, !pinned) }
                         },
                         MjOverflowItem(stringResource(R.string.browse_details), icon = Icons.Rounded.Info) { albumDetails?.show(it, title) },
                         onHideAlbum?.let { _ ->
-                            MjOverflowItem(stringResource(R.string.browse_hide_album), icon = Icons.Rounded.VisibilityOff) {
+                            MjOverflowItem(stringResource(R.string.browse_hide), icon = Icons.Rounded.VisibilityOff) {
                                 hideRequest = AlbumChangeRequest(it, title, content?.itemCount ?: 0)
                             }
                         },
-                        onLock?.let { lock -> lockItem(R.string.browse_lock_album) { lock(it.lock()) } },
+                        onLock?.let { lock -> lockItem(R.string.browse_lock) { lock(it.lock()) } },
                     ), sort.takeIf { pick == null })
             } ?: TimelineChrome(title = pick?.title, sort = sort.takeIf { pick == null }, onSearch = onOpenSearch,
                 onClose = pick?.onClose),
@@ -363,7 +374,7 @@ fun TimelineRoute(
     albumDetails?.let { AlbumDetailsSheet(it) }
     album?.takeIf { pick == null }?.let { opened ->
         AlbumJumpBackPrompt(viewModel(key = "mj.album.jump-back", factory = hiltViewModelFactory), opened, visibleMedia,
-            snackbar, viewerReturn, preferences.isOn(AppToggle.ALBUM_JUMP_BACK)) { position ->
+            snackbar, viewerReturn, enabled = preferences.isOn(AppToggle.ALBUM_JUMP_BACK) && focus == null && !focusDone) { position ->
             (model.presentation.value.state as? TimelineScreenState.Content)?.generationIdentity?.query?.let {
                 model.returnFromViewer(albumJumpBackRequest(opened, it, position))
             }

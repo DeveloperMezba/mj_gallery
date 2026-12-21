@@ -441,15 +441,15 @@ private fun AlbumCard(
     val optionItems = listOfNotNull(
         onTogglePin?.let { toggle ->
             MjOverflowItem(
-                stringResource(if (item.summary.pinned) R.string.browse_unpin_album else R.string.browse_pin_album),
+                stringResource(if (item.summary.pinned) R.string.browse_unpin else R.string.browse_pin),
                 icon = if (item.summary.pinned) Icons.Outlined.PushPin else Icons.Rounded.PushPin,
             ) { toggle(item.summary.id, !item.summary.pinned) }
         },
         MjOverflowItem(stringResource(R.string.browse_details), icon = Icons.Rounded.Info) { onDetails(item.summary.id, name) },
         onHide?.let { hide ->
-            MjOverflowItem(stringResource(R.string.browse_hide_album), icon = Icons.Rounded.VisibilityOff) { hide(item.summary.id, name, item.summary.itemCount) }
+            MjOverflowItem(stringResource(R.string.browse_hide), icon = Icons.Rounded.VisibilityOff) { hide(item.summary.id, name, item.summary.itemCount) }
         },
-        onLock?.let { lock -> lockItem(R.string.browse_lock_album) { lock(item.summary.id) } },
+        onLock?.let { lock -> lockItem(R.string.browse_lock) { lock(item.summary.id) } },
     )
     val count = NumberFormat.getIntegerInstance(locale).format(item.summary.itemCount)
     val countText = pluralStringResource(

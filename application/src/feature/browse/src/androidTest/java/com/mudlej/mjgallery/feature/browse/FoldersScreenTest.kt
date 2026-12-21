@@ -425,7 +425,7 @@ class FoldersScreenTest {
             }
         }
         compose.onNodeWithContentDescription("Folder Trips,", substring = true).performTouchInput { longClick() }
-        compose.onNodeWithText("Unpin folder").assertIsDisplayed()
+        compose.onNodeWithText("Unpin").assertIsDisplayed()
         compose.onNodeWithText("Remove from Folders shortcuts").assertIsDisplayed()
     }
 

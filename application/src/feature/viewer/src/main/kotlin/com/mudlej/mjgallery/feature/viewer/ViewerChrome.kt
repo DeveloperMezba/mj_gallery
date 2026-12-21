@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.Restore
@@ -61,10 +62,17 @@ import com.mudlej.mjgallery.domain.media.PinScope
 import com.mudlej.mjgallery.domain.media.offersFavorite
 
 internal enum class ViewerCommand {
-    SHARE, RESTORE, EDIT, DETAILS, FAVORITE, UNFAVORITE, PIN, UNPIN, WALLPAPER, COPY, MOVE, HIDE, LOCK, UNHIDE, TRASH, DELETE_FOREVER
+    SHARE, RESTORE, EDIT, DETAILS, OPEN_IN_ALBUM, FAVORITE, UNFAVORITE, PIN, UNPIN, WALLPAPER, COPY, MOVE, HIDE, LOCK, UNHIDE, TRASH, DELETE_FOREVER
 }
 
-private val ROW_LEADS = setOf(ViewerCommand.SHARE, ViewerCommand.RESTORE, ViewerCommand.EDIT, ViewerCommand.DETAILS)
+private val MENU_ROWS = listOf(
+    setOf(ViewerCommand.OPEN_IN_ALBUM),
+    setOf(ViewerCommand.PIN, ViewerCommand.UNPIN),
+    setOf(ViewerCommand.WALLPAPER),
+    setOf(ViewerCommand.HIDE, ViewerCommand.UNHIDE),
+    setOf(ViewerCommand.LOCK),
+    setOf(ViewerCommand.TRASH, ViewerCommand.DELETE_FOREVER),
+)
 
 internal enum class ViewerPinPlace { TIMELINE, ALBUM, FOLDER }
 
@@ -84,6 +92,7 @@ internal fun viewerCommands(
     pinned: Boolean? = null,
     wallpaper: Boolean = false,
     favorite: Boolean? = null,
+    album: Boolean = false,
 ): ViewerCommands {
     if (membership == MediaCollectionMembership.Locked) return ViewerCommands(emptyList(), emptyList())
     val info = ViewerCommand.DETAILS.takeIf { details }
@@ -98,11 +107,18 @@ internal fun viewerCommands(
     val secondary = when (membership) {
         is MediaCollectionMembership.Trash, is MediaCollectionMembership.Hidden -> emptyList()
         else -> listOfNotNull(when (pinned) { true -> ViewerCommand.UNPIN; false -> ViewerCommand.PIN; null -> null },
+            ViewerCommand.OPEN_IN_ALBUM.takeIf { album && membership.outsideAlbums() },
             ViewerCommand.WALLPAPER.takeIf { wallpaper }, ViewerCommand.COPY.takeIf { transfers }, ViewerCommand.MOVE.takeIf { transfers },
             ViewerCommand.HIDE, ViewerCommand.LOCK.takeIf { lock })
     }
     val place = pinned?.let { membership.pinPlace() }
     return ViewerCommands(if (playing) emptyList() else primary, (primary + secondary).sorted(), place)
+}
+
+private fun MediaCollectionMembership.outsideAlbums(): Boolean = when (this) {
+    MediaCollectionMembership.Timeline, MediaCollectionMembership.Favorites, is MediaCollectionMembership.Search -> true
+    is MediaCollectionMembership.Pinned -> scope == PinScope.Timeline
+    else -> false
 }
 
 private fun MediaCollectionMembership.pinPlace(): ViewerPinPlace = when (this) {
@@ -164,13 +180,10 @@ internal fun BoxScope.ViewerChrome(
 }
 
 internal fun menuRows(menu: List<ViewerCommand>): List<List<ViewerCommand>> {
-    val rows = mutableListOf<List<ViewerCommand>>()
-    menu.filter { it in ROW_LEADS }.takeIf { it.isNotEmpty() }?.let(rows::add)
-    menu.filterNot { it in ROW_LEADS }.forEach { command ->
-        if (command == ViewerCommand.MOVE && rows.lastOrNull() == listOf(ViewerCommand.COPY)) rows[rows.lastIndex] = listOf(ViewerCommand.COPY, ViewerCommand.MOVE)
-        else rows += listOf(command)
-    }
-    return rows
+    val heart = menu.firstOrNull { it == ViewerCommand.FAVORITE || it == ViewerCommand.UNFAVORITE }
+    val first = setOf(ViewerCommand.SHARE, ViewerCommand.RESTORE, ViewerCommand.EDIT, heart ?: ViewerCommand.DETAILS)
+    val second = setOfNotNull(ViewerCommand.DETAILS.takeIf { heart != null }, ViewerCommand.COPY, ViewerCommand.MOVE)
+    return (listOf(first, second) + MENU_ROWS).map { row -> menu.filter { it in row } }.filter { it.isNotEmpty() }
 }
 
 private fun Modifier.titleScrim(fade: Dp) = drawBehind {
@@ -183,6 +196,7 @@ private fun ViewerCommand.label(place: ViewerPinPlace?): String = stringResource
     ViewerCommand.SHARE -> R.string.viewer_share
     ViewerCommand.EDIT -> R.string.viewer_edit
     ViewerCommand.DETAILS -> R.string.viewer_details
+    ViewerCommand.OPEN_IN_ALBUM -> R.string.viewer_open_in_album
     ViewerCommand.TRASH -> R.string.viewer_trash
     ViewerCommand.RESTORE -> R.string.viewer_restore
     ViewerCommand.DELETE_FOREVER -> R.string.viewer_delete_forever
@@ -210,6 +224,7 @@ private fun ViewerCommand.icon(): ImageVector? = when (this) {
     ViewerCommand.SHARE -> Icons.Rounded.Share
     ViewerCommand.EDIT -> Icons.Rounded.Edit
     ViewerCommand.DETAILS -> Icons.Rounded.Info
+    ViewerCommand.OPEN_IN_ALBUM -> Icons.Rounded.PhotoLibrary
     ViewerCommand.TRASH -> Icons.Rounded.DeleteOutline
     ViewerCommand.RESTORE -> Icons.Rounded.Restore
     ViewerCommand.DELETE_FOREVER -> Icons.Rounded.DeleteForever

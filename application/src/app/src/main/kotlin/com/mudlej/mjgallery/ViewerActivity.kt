@@ -86,6 +86,7 @@ class ViewerActivity : AppCompatActivity() {
     private val mutations: com.mudlej.mjgallery.feature.browse.MediaMutationViewModel by viewModels()
     private val transfers: com.mudlej.mjgallery.feature.browse.MediaTransferViewModel by viewModels()
     @Inject lateinit var previews: com.mudlej.mjgallery.media.PreviewRenderer
+    @Inject lateinit var placement: com.mudlej.mjgallery.library.AlbumPlacement
     @Inject lateinit var hiddenAccess: HiddenAccess
     @Inject lateinit var shareLock: com.mudlej.mjgallery.library.ShareLockStore
     @Inject lateinit var shareLocking: com.mudlej.mjgallery.integration.ShareLocking
@@ -130,6 +131,16 @@ class ViewerActivity : AppCompatActivity() {
         try {
             startActivity(com.mudlej.mjgallery.integration.wallpaperIntent(this, uri, item.mimeType, title))
         } catch (_: android.content.ActivityNotFoundException) {
+        }
+    }
+
+    private fun openInAlbum(item: MediaTile) {
+        lifecycleScope.launch {
+            val place = placement.find(item.key)
+            val request = model.state.value.request?.takeIf { it.item.key == item.key } ?: return@launch
+            if (place == null) {
+                snackbar.show(getString(com.mudlej.mjgallery.feature.viewer.R.string.viewer_album_unavailable), MessageLength.MEDIUM)
+            } else closeViewer(request, openFavorites = false, album = place)
         }
     }
 
@@ -233,6 +244,7 @@ class ViewerActivity : AppCompatActivity() {
                                     pinned = pinned,
                                     onTogglePin = togglePin,
                                     onWallpaper = ::setAsWallpaper,
+                                    onOpenInAlbum = ::openInAlbum.takeIf { callingActivity != null },
                                     favorite = favorite,
                                     onToggleFavorite = toggleFavorite,
                                     guardHide = { item, hide -> pinGuard.items(listOf(item.key)) { removal ->
@@ -324,11 +336,14 @@ class ViewerActivity : AppCompatActivity() {
 
     private fun closeViewer(request: MediaViewingRequest) = closeViewer(request, openFavorites = false)
 
-    private fun closeViewer(request: MediaViewingRequest, openFavorites: Boolean) {
+    private fun closeViewer(request: MediaViewingRequest, openFavorites: Boolean,
+        album: com.mudlej.mjgallery.library.AlbumPlace? = null) {
         model.close()
         if (model.closedByHide) hideTips.request()
         setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_REQUEST, request.toViewerBundle())
-            .apply { if (openFavorites) putExtra(EXTRA_OPEN_FAVORITES, true) })
+            .apply { if (openFavorites) putExtra(EXTRA_OPEN_FAVORITES, true) }
+            .apply { album?.let { putStringArrayListExtra(com.mudlej.mjgallery.integration.ALBUM_OPEN_EXTRA,
+                com.mudlej.mjgallery.integration.encodeAlbumOpen(it.album, it.position)) } })
         finish()
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)

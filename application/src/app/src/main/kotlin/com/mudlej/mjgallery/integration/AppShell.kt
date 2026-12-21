@@ -173,7 +173,10 @@ internal fun AppShell(
     var lastViewedWrite by remember { mutableStateOf<Job?>(null) }
     val favoriting: com.mudlej.mjgallery.feature.browse.MediaFavoriteViewModel =
         androidx.lifecycle.viewmodel.compose.viewModel(viewModelStoreOwner = activity, factory = hiltViewModelFactory)
-    val viewer = rememberViewerNavigation(activity, hiltViewModelFactory, favoriting::openFavorites) { key ->
+    val albumFocus: AlbumFocusViewModel =
+        androidx.lifecycle.viewmodel.compose.viewModel(viewModelStoreOwner = activity, factory = hiltViewModelFactory)
+    val viewer = rememberViewerNavigation(activity, hiltViewModelFactory, favoriting::openFavorites,
+        onOpenAlbum = { albumFocus.request(it.album, it.position) }) { key ->
         lastViewedWrite?.cancel()
         lastViewedWrite = scope.launch {
             val store = lastViewed ?: return@launch
@@ -264,6 +267,12 @@ internal fun AppShell(
         val folder = folderToOpen ?: return@LaunchedEffect
         transfers.model.folderOpened()
         navigation.push(FolderKey(folder))
+    }
+    val albumToOpen by albumFocus.opening.collectAsState()
+    LaunchedEffect(albumToOpen) {
+        val album = albumToOpen ?: return@LaunchedEffect
+        albumFocus.opened()
+        navigation.openAlbum(album)
     }
     val favoritesToOpen by favoriting.favoritesToOpen.collectAsState()
     LaunchedEffect(favoritesToOpen) {

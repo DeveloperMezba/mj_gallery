@@ -157,7 +157,7 @@ internal fun FoldersScreen(
                 sort?.let { MediaSortMenu(it) }
                 if (folder == null) MjTopAppBarIconButton(MjIconGlyph.SETTINGS,
                     stringResource(com.mudlej.mjgallery.design.R.string.design_settings), onOpenSettings)
-                MjOverflowMenu(folderActions + listOfNotNull(onLock?.let { lockItem(R.string.browse_lock_folder, it) }),
+                MjOverflowMenu(folderActions + listOfNotNull(onLock?.let { lockItem(R.string.browse_lock, it) }),
                     inTopAppBar = true)
             })
             if (folder != null) Text(folderContext(folder), style = MaterialTheme.typography.labelMedium,

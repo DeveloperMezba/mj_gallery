@@ -12,6 +12,7 @@ import com.mudlej.mjgallery.feature.viewer.ViewerCommand.FAVORITE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.HIDE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.LOCK
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.MOVE
+import com.mudlej.mjgallery.feature.viewer.ViewerCommand.OPEN_IN_ALBUM
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.PIN
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.RESTORE
 import com.mudlej.mjgallery.feature.viewer.ViewerCommand.SHARE
@@ -142,17 +143,40 @@ class ViewerCommandsTest {
             viewerCommands(MediaCollectionMembership.Search("cat"), details = true, transfers = true, playing = false, favorite = true))
     }
 
-    @Test fun `the menu reads from looking at the item to removing it, with short actions sharing rows`() {
+    @Test fun `the menu reads from looking at the item to removing it, in rows of related actions`() {
         val menu = viewerCommands(MediaCollectionMembership.Timeline, details = true, transfers = true, playing = true, edit = true,
             lock = true, pinned = false, favorite = false).menu
         assertEquals(listOf(SHARE, EDIT, DETAILS, FAVORITE, PIN, COPY, MOVE, HIDE, LOCK, TRASH), menu)
-        assertEquals(listOf(listOf(SHARE, EDIT, DETAILS), listOf(FAVORITE), listOf(PIN), listOf(COPY, MOVE), listOf(HIDE), listOf(LOCK),
+        assertEquals(listOf(listOf(SHARE, EDIT, FAVORITE), listOf(DETAILS, COPY, MOVE), listOf(PIN), listOf(HIDE), listOf(LOCK),
             listOf(TRASH)), menuRows(menu))
+        assertEquals(listOf(listOf(SHARE, EDIT, FAVORITE), listOf(DETAILS, COPY, MOVE), listOf(OPEN_IN_ALBUM), listOf(PIN),
+            listOf(WALLPAPER), listOf(HIDE), listOf(LOCK), listOf(TRASH)),
+            menuRows(viewerCommands(MediaCollectionMembership.Timeline, details = true, transfers = true, playing = false, edit = true,
+                lock = true, pinned = false, wallpaper = true, favorite = false, album = true).menu))
+        assertEquals(listOf(listOf(SHARE, DETAILS), listOf(UNHIDE)),
+            menuRows(viewerCommands(MediaCollectionMembership.Hidden(), details = true, transfers = true, playing = false).menu))
         assertEquals(listOf(listOf(RESTORE, DETAILS), listOf(DELETE_FOREVER)),
             menuRows(viewerCommands(MediaCollectionMembership.Trash(), details = true, transfers = true, playing = true).menu))
-        assertEquals(listOf(listOf(SHARE, DETAILS), listOf(PIN), listOf(WALLPAPER), listOf(COPY, MOVE), listOf(HIDE), listOf(TRASH)),
+        assertEquals(listOf(listOf(SHARE, DETAILS), listOf(COPY, MOVE), listOf(PIN), listOf(WALLPAPER), listOf(HIDE), listOf(TRASH)),
             menuRows(viewerCommands(MediaCollectionMembership.Timeline, details = true, transfers = true, playing = false, pinned = false,
                 wallpaper = true).menu))
+    }
+
+    @Test fun `Open in album sits under Copy and Move where the item is not already shown in its album`() {
+        listOf(MediaCollectionMembership.Timeline, MediaCollectionMembership.Favorites, MediaCollectionMembership.Search("cat"),
+            MediaCollectionMembership.Pinned(PinScope.Timeline)).forEach { membership ->
+            val menu = viewerCommands(membership, details = true, transfers = true, playing = false, album = true).menu
+            assertEquals(listOf(listOf(SHARE, DETAILS), listOf(COPY, MOVE), listOf(OPEN_IN_ALBUM), listOf(HIDE), listOf(TRASH)),
+                menuRows(menu), "$membership")
+        }
+        listOf(MediaCollectionMembership.Album(album), MediaCollectionMembership.Folder(FolderId("external_primary", "Pictures/Trips/")),
+            MediaCollectionMembership.Pinned(PinScope.Directory("external_primary", "Pictures/Trips/")), MediaCollectionMembership.Trash(),
+            MediaCollectionMembership.Hidden(), MediaCollectionMembership.Locked).forEach { membership ->
+            val commands = viewerCommands(membership, details = true, transfers = true, playing = false, album = true)
+            assertEquals(false, OPEN_IN_ALBUM in commands.island + commands.menu, "$membership")
+        }
+        assertEquals(false, OPEN_IN_ALBUM in viewerCommands(MediaCollectionMembership.Timeline, details = true, transfers = true,
+            playing = false).menu)
     }
 
     @Test fun `the menu is the same whether or not a video plays`() {

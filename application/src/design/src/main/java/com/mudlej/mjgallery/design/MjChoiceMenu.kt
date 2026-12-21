@@ -1,6 +1,11 @@
 package com.mudlej.mjgallery.design
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-data class MjChoice(val label: String, val selected: Boolean, val onClick: () -> Unit)
+data class MjChoice(val label: String, val selected: Boolean, val icon: ImageVector? = null, val onClick: () -> Unit)
 
 data class MjChoiceGroup(val title: String?, val choices: List<MjChoice>)
 
@@ -55,42 +60,62 @@ fun MjChoiceMenu(
     val scope = rememberCoroutineScope()
     var dismissed by remember { mutableStateOf(false) }
     MjModalSheet({ expanded = false }, state = state) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(MjGroupRowGap),
-        ) {
-            groups.forEachIndexed { groupIndex, group ->
-                if (group.title != null) Text(
-                    text = group.title,
-                    style = MaterialTheme.typography.titleSmallEmphasized,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 8.dp, top = if (groupIndex > 0) 14.dp else 0.dp, bottom = 6.dp)
-                        .semantics { heading() },
-                )
-                else if (groupIndex > 0) Spacer(Modifier.height(10.dp))
-                group.choices.forEachIndexed { index, choice ->
-                    val content = if (choice.selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clip(mjGroupPosition(index, group.choices.size).shape())
-                            .background(if (choice.selected) MaterialTheme.colorScheme.secondaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainerHighest)
-                            .selectable(selected = choice.selected, role = Role.RadioButton) {
-                                if (dismissed) return@selectable
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val fits = rememberPairFit(maxWidth)
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(MjGroupRowGap),
+            ) {
+                groups.forEachIndexed { groupIndex, group ->
+                    if (group.title != null) Text(
+                        text = group.title,
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 8.dp, top = if (groupIndex > 0) 14.dp else 0.dp, bottom = 6.dp)
+                            .semantics { heading() },
+                    )
+                    else if (groupIndex > 0) Spacer(Modifier.height(10.dp))
+                    val rows = group.choices.chunked(2).flatMap { pair ->
+                        if (pair.all { fits(it.label, it.selected || it.icon != null) }) listOf(pair) else pair.map(::listOf)
+                    }
+                    rows.forEachIndexed { index, row ->
+                        val position = mjGroupPosition(index, rows.size)
+                        val choose = { choice: MjChoice ->
+                            if (!dismissed) {
                                 dismissed = true
                                 scope.launch { state.hide() }.invokeOnCompletion { expanded = false }
                                 choice.onClick()
                             }
-                            .heightIn(min = 56.dp)
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Text(choice.label, style = MaterialTheme.typography.titleMedium, color = content, modifier = Modifier.weight(1f))
-                        if (choice.selected) Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(22.dp), tint = content)
+                        }
+                        if (row.size == 1) ChoiceCell(row.single(), position.shape(), Modifier.fillMaxWidth(), paired = false, choose)
+                        else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(MjGroupRowGap)) {
+                            row.forEachIndexed { at, choice ->
+                                ChoiceCell(choice, position.cellShape(at, row.size), Modifier.weight(1f).fillMaxHeight(), paired = true, choose)
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ChoiceCell(choice: MjChoice, shape: Shape, modifier: Modifier, paired: Boolean, onChoose: (MjChoice) -> Unit) {
+    val content = if (choice.selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+    val icon = if (choice.selected) Icons.Rounded.Check else choice.icon
+    Row(
+        modifier
+            .clip(shape)
+            .background(if (choice.selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest)
+            .selectable(selected = choice.selected, role = Role.RadioButton) { onChoose(choice) }
+            .heightIn(min = 56.dp)
+            .padding(start = if (paired) PairStart else 20.dp, end = if (paired) PairEnd else 20.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (paired) PairGap else 18.dp),
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp),
+            tint = if (choice.selected) content else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(choice.label, style = MaterialTheme.typography.titleMedium, color = content)
     }
 }

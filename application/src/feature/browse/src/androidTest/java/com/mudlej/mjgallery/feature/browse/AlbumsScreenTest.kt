@@ -171,8 +171,8 @@ class AlbumsScreenTest {
         val card = compose.onNodeWithText("Trips")
         card.performTouchInput { longClick() }
         compose.onNodeWithText("Details").assertIsDisplayed()
-        compose.onNodeWithText("Hide album").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Hide album").assertDoesNotExist()
+        compose.onNodeWithText("Hide from gallery").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Hide from gallery").assertDoesNotExist()
         compose.runOnIdle {
             assertEquals(listOf(album), hidden.map { it.first })
             assertEquals("Trips", hidden.single().second.filter { it.isLetterOrDigit() })

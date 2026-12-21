@@ -1,6 +1,6 @@
 <resources>
-    <string name="browse_favorite_add">إضافة إلى المفضلة</string>
-    <string name="browse_favorite_remove">إزالة من المفضلة</string>
+    <string name="browse_favorite_add">تفضيل</string>
+    <string name="browse_favorite_remove">إلغاء التفضيل</string>
     <string name="browse_favorites_added">أُضيفت إلى المفضلة</string>
     <string name="browse_favorites_view">عرض</string>
     <string name="browse_favorites_failed">تعذّر تحديث المفضلة. حاول مرة أخرى.</string>

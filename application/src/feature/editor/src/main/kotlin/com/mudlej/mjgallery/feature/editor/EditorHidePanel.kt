@@ -105,10 +105,11 @@ internal fun EditorHidePanel(state: EditorState, stage: HideStage) {
             MjOverflowMenu(if (area == null) listOf(add) else listOf(
                 MjOverflowItem(stringResource(R.string.editor_mark_place), icon = Icons.Outlined.OpenWith) { stage.onPlacing(true) },
                 MjOverflowItem(stringResource(R.string.editor_hide_later), enabled = index < recipe.hides.lastIndex,
-                    icon = Icons.Outlined.FlipToFront) { stage.actions.move(area.id, 1) },
-                MjOverflowItem(stringResource(R.string.editor_hide_earlier), enabled = index > 0, icon = Icons.Outlined.FlipToBack) {
-                    stage.actions.move(area.id, -1)
-                },
+                    icon = Icons.Outlined.FlipToFront, alongside = listOf(
+                        MjOverflowItem(stringResource(R.string.editor_hide_earlier), enabled = index > 0, icon = Icons.Outlined.FlipToBack) {
+                            stage.actions.move(area.id, -1)
+                        },
+                    )) { stage.actions.move(area.id, 1) },
                 add,
             ), Modifier.testTag("editor-hide-more"))
         }

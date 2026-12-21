@@ -8,6 +8,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
@@ -27,12 +28,18 @@ internal class MemoryStoryNavigation(
 internal fun rememberMemoryStoryNavigation(
     activity: ComponentActivity,
     factory: ViewModelProvider.Factory,
+    onOpenFavorites: () -> Unit,
+    onOpenAlbum: (com.mudlej.mjgallery.library.AlbumPlace) -> Unit,
 ): MemoryStoryNavigation {
     val opening: MemoryStoryOpeningViewModel = viewModel(viewModelStoreOwner = activity, factory = factory)
     val bars = remember(activity) { WindowCompat.getInsetsController(activity.window, activity.window.decorView) }
+    val openFavorites by rememberUpdatedState(onOpenFavorites)
+    val openAlbum by rememberUpdatedState(onOpenAlbum)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         opening.finished()
         bars.show(WindowInsetsCompat.Type.statusBars())
+        if (it.data?.getBooleanExtra(com.mudlej.mjgallery.ViewerActivity.EXTRA_OPEN_FAVORITES, false) == true) openFavorites()
+        else it.data?.getStringArrayListExtra(ALBUM_OPEN_EXTRA)?.let(::decodeAlbumOpen)?.let(openAlbum)
     }
     DisposableEffect(opening, bars) {
         onDispose { if (opening.abandoned()) bars.show(WindowInsetsCompat.Type.statusBars()) }

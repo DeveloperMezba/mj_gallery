@@ -61,7 +61,7 @@ class MediaFavoriteFeedbackTest {
         override suspend fun window(anchor: TimelinePosition): Either<TimelineReaderFailure, ViewerWindow> =
             TimelineReaderFailure.NOT_READY.left()
         override suspend fun exact(key: MediaKey): Either<TimelineReaderFailure, MediaTile?> = TimelineReaderFailure.NOT_READY.left()
-        override suspend fun request(keys: Collection<MediaKey>, favorite: Boolean): Either<MutationFailure, IntentSender> =
+        override suspend fun request(keys: Collection<MediaKey>, favorite: Boolean): Either<MutationFailure, IntentSender?> =
             sender.right()
         override suspend fun applied(keys: Collection<MediaKey>, favorite: Boolean) { applied += keys }
     }

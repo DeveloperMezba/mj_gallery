@@ -191,7 +191,7 @@ class FavoritesPageTest {
         override suspend fun window(anchor: TimelinePosition): Either<TimelineReaderFailure, ViewerWindow> =
             TimelineReaderFailure.NOT_READY.left()
         override suspend fun exact(key: MediaKey): Either<TimelineReaderFailure, MediaTile?> = TimelineReaderFailure.NOT_READY.left()
-        override suspend fun request(keys: Collection<MediaKey>, favorite: Boolean): Either<MutationFailure, IntentSender> =
+        override suspend fun request(keys: Collection<MediaKey>, favorite: Boolean): Either<MutationFailure, IntentSender?> =
             MutationFailure.UNAVAILABLE.left()
         override suspend fun applied(keys: Collection<MediaKey>, favorite: Boolean) = Unit
     }

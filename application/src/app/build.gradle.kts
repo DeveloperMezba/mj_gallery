@@ -36,8 +36,8 @@ android {
 
     defaultConfig {
         applicationId = "com.mudlej.mjgallery"
-        minSdk = 30
-        targetSdk = 36
+        minSdk = 29
+        targetSdk = 29
         versionCode = 50
         versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

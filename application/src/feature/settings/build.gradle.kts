@@ -16,7 +16,7 @@ android {
     resourcePrefix = "settings_"
 
     defaultConfig {
-        minSdk = 30
+        minSdk = 29
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")

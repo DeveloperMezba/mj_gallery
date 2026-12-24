@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.IntentSender
 import android.database.sqlite.SQLiteException
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import arrow.core.Either
@@ -273,7 +274,9 @@ internal class AndroidTransferStorage @Inject constructor(
             if (before is Either.Left) return@withVolume left(TransferFailure.UNAVAILABLE)
             if ((before as Either.Right).value == null) return@withVolume Either.Right(Unit)
             if (!ownedPending(uri, item)) return@withVolume left(TransferFailure.VERIFY)
-            resolver.delete(uri, Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE) })
+            resolver.delete(uri, Bundle().apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+            })
             val result = media.queryExact(key(uri, MediaStore.getVolumeName(uri), item.kind))
             if (result is Either.Right && result.value == null) Either.Right(Unit) else left(TransferFailure.UNAVAILABLE)
         }
@@ -281,6 +284,7 @@ internal class AndroidTransferStorage @Inject constructor(
 
     override suspend fun consent(items: List<TransferItemEntity>): Either<TransferFailure, IntentSender> = call(permissionFailure = TransferFailure.CONSENT) {
         require(items.size in 1..2000)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@call left(TransferFailure.CONSENT)
         val request = MediaStore.createWriteRequest(resolver, items.map { it.key().shareUri() })
         Either.Right(request.intentSender)
     }

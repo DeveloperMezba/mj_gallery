@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.IntentSender
 import android.database.sqlite.SQLiteException
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.storage.StorageManager
 import android.provider.MediaStore
@@ -310,6 +311,9 @@ internal class AndroidEditStorage @Inject constructor(
 
     override suspend fun writeConsent(key: MediaKey): Either<EditCommitFailure, IntentSender> = withContext(io) {
         try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                return@withContext Either.Left(EditCommitFailure.SOURCE_UNAVAILABLE)
+            }
             Either.Right(MediaStore.createWriteRequest(resolver, listOf(key.shareUri())).intentSender)
         } catch (_: SecurityException) {
             Either.Left(EditCommitFailure.SOURCE_UNAVAILABLE)
@@ -399,8 +403,10 @@ internal class AndroidEditStorage @Inject constructor(
     private fun owned(uri: Uri, row: EditCommitEntity, pending: Boolean): Boolean = resolver.query(uri,
         arrayOf(MediaStore.MediaColumns.OWNER_PACKAGE_NAME, MediaStore.MediaColumns.IS_PENDING, MediaStore.MediaColumns.DISPLAY_NAME),
         Bundle().apply {
-            putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
-            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+                putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+            }
         }, null)?.use {
         it.moveToFirst() && it.getString(0) == context.packageName &&
             (!pending || it.getInt(1) == 1 && it.getString(2).startsWith(row.stagingPrefix()))
@@ -435,8 +441,13 @@ internal class AndroidEditStorage @Inject constructor(
     private fun modifiedSeconds(uri: Uri): Long? = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DATE_MODIFIED), null, null, null)
         ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null }
 
-    private fun volumeRoot(volume: String): File? = context.getSystemService(StorageManager::class.java).storageVolumes
-        .firstOrNull { it.mediaStoreVolumeName == volume }?.directory
+    private fun volumeRoot(volume: String): File? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.getSystemService(StorageManager::class.java).storageVolumes
+                .firstOrNull { it.mediaStoreVolumeName == volume }?.directory
+        } else if (volume == MediaStore.VOLUME_EXTERNAL_PRIMARY) {
+            android.os.Environment.getExternalStorageDirectory()
+        } else null
 
     private fun fullAccess(row: EditCommitEntity) = permissions.currentScope().let {
         (if (row.kind == MediaKind.IMAGE.name) it.images else it.videos) == MediaGrant.FULL

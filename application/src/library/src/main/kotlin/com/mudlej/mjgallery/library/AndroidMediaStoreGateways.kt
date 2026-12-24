@@ -355,9 +355,13 @@ class AndroidMediaStoreGateway @Inject constructor(
         kind = kind,
         projection = ID_PROJECTION,
         selection = "${MediaStore.MediaColumns.IS_PENDING} = 0" +
-            (runSink.idSweepAfterGeneration?.let { " AND ${MediaStore.MediaColumns.GENERATION_MODIFIED} > ?" } ?: ""),
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) runSink.idSweepAfterGeneration?.let {
+                " AND ${MediaStore.MediaColumns.GENERATION_MODIFIED} > ?"
+            } ?: "" else ""),
         includeInactive = true,
-        selectionArgs = runSink.idSweepAfterGeneration?.let { arrayOf(it.toString()) },
+        selectionArgs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runSink.idSweepAfterGeneration?.let { arrayOf(it.toString()) }
+        } else null,
     ) { cursor ->
         val ids = ArrayList<Long>(BATCH_SIZE)
         val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
@@ -405,8 +409,10 @@ class AndroidMediaStoreGateway @Inject constructor(
                         "${MediaStore.MediaColumns._ID} ASC",
                     )
                     if (includeInactive) {
-                        putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
-                        putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+                            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+                        }
                     }
                 },
                 cancellationSignal,

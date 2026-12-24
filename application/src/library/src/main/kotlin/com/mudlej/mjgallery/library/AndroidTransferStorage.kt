@@ -1,8 +1,10 @@
 package com.mudlej.mjgallery.library
 
+import android.Manifest
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.IntentSender
 import android.database.sqlite.SQLiteException
 import android.net.Uri
@@ -274,17 +276,26 @@ internal class AndroidTransferStorage @Inject constructor(
             if (before is Either.Left) return@withVolume left(TransferFailure.UNAVAILABLE)
             if ((before as Either.Right).value == null) return@withVolume Either.Right(Unit)
             if (!ownedPending(uri, item)) return@withVolume left(TransferFailure.VERIFY)
-            resolver.delete(uri, Bundle().apply {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
-            })
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                resolver.delete(uri, Bundle().apply {
+                    putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+                })
+            } else {
+                resolver.delete(uri, null, null)
+            }
             val result = media.queryExact(key(uri, MediaStore.getVolumeName(uri), item.kind))
             if (result is Either.Right && result.value == null) Either.Right(Unit) else left(TransferFailure.UNAVAILABLE)
         }
     }
 
-    override suspend fun consent(items: List<TransferItemEntity>): Either<TransferFailure, IntentSender> = call(permissionFailure = TransferFailure.CONSENT) {
+    override suspend fun consent(items: List<TransferItemEntity>): Either<TransferFailure, IntentSender?> = call(permissionFailure = TransferFailure.CONSENT) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            if (context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                return@call left(TransferFailure.CONSENT)
+            }
+            return@call Either.Right(null)
+        }
         require(items.size in 1..2000)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@call left(TransferFailure.CONSENT)
         val request = MediaStore.createWriteRequest(resolver, items.map { it.key().shareUri() })
         Either.Right(request.intentSender)
     }

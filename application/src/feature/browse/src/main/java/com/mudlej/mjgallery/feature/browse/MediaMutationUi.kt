@@ -96,8 +96,11 @@ fun MediaMutationDialogs(
     LaunchedEffect(ready?.launchToken, lifecycleState) {
         if (!lifecycleState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
         val consent = ready?.let { model.takeConsent(it.launchToken) } ?: return@LaunchedEffect
-        try {
-            launcher.launch(IntentSenderRequest.Builder(consent.intentSender).build())
+        val sender = consent.intentSender
+        if (sender == null) {
+            model.consentResult(true)
+        } else try {
+            launcher.launch(IntentSenderRequest.Builder(sender).build())
         } catch (_: ActivityNotFoundException) { model.launchFailed(consent) }
         catch (_: SecurityException) { model.launchFailed(consent) }
     }

@@ -57,11 +57,13 @@ class MediaFavoriteViewModel internal constructor(
                     is Either.Left -> { mutableMessages.trySend(FavoriteMessage.FAILED); return@launch }
                     is Either.Right -> request.value
                 }
-                val reply = CompletableDeferred<Boolean>()
-                answer = reply
-                mutableConsent.value = FavoriteConsent(++token, sender)
-                val accepted = reply.await()
-                if (!accepted) return@launch
+                if (sender != null) {
+                    val reply = CompletableDeferred<Boolean>()
+                    answer = reply
+                    mutableConsent.value = FavoriteConsent(++token, sender)
+                    val accepted = reply.await()
+                    if (!accepted) return@launch
+                }
                 try {
                     favorites.applied(batch, favorite)
                 } catch (_: SQLiteException) {

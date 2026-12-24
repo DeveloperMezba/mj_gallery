@@ -48,6 +48,10 @@ fun classifyMediaAccess(
 
 fun permissionsForMediaAccessRequest(sdk: Int, kinds: Set<MediaAccessKind>): Array<String> {
     if (kinds.isEmpty()) return emptyArray()
+    if (sdk <= Build.VERSION_CODES.Q) return arrayOf(
+        Manifest.permission.READ_EXTERNAL_STORAGE,
+        Manifest.permission.WRITE_EXTERNAL_STORAGE,
+    )
     if (sdk <= Build.VERSION_CODES.S_V2) return arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
     return buildList {
         if (MediaAccessKind.IMAGE in kinds) add(Manifest.permission.READ_MEDIA_IMAGES)

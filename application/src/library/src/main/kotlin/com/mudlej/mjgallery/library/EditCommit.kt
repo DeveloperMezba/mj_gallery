@@ -79,7 +79,7 @@ data class EditCommit(
 interface EditCommitCoordinator {
     fun start(scope: CoroutineScope)
 
-    suspend fun writeConsent(source: MediaKey): Either<EditCommitFailure, IntentSender>
+    suspend fun writeConsent(source: MediaKey): Either<EditCommitFailure, IntentSender?>
 
     suspend fun replaceMode(source: MediaTile, outputMimeType: String): Either<EditCommitFailure, EditCommitMode>
 

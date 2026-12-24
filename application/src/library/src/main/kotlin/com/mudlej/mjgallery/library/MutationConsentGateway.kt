@@ -1,6 +1,9 @@
 package com.mudlej.mjgallery.library
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.content.IntentSender
 import android.net.Uri
 import android.provider.MediaStore
@@ -9,7 +12,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
 interface MutationConsentGateway {
-    suspend fun create(action: MutationAction, uris: List<String>): Either<MutationFailure, IntentSender>
+    suspend fun create(action: MutationAction, uris: List<String>): Either<MutationFailure, IntentSender?>
 }
 
 class AndroidMutationConsentGateway @Inject constructor(
@@ -19,6 +22,20 @@ class AndroidMutationConsentGateway @Inject constructor(
         require(uris.isNotEmpty() && uris.size <= 2_000)
         return try {
             val parsed = uris.map(Uri::parse)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                if (action != MutationAction.PERMANENT_DELETE) {
+                    return Either.Left(MutationFailure.UNAVAILABLE)
+                }
+                if (context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                    return Either.Left(MutationFailure.UNAVAILABLE)
+                }
+                for (uri in parsed) {
+                    if (context.contentResolver.delete(uri, null, null) <= 0) {
+                        return Either.Left(MutationFailure.SOURCE_CHANGED)
+                    }
+                }
+                return Either.Right(null)
+            }
             val pending = when (action) {
                 MutationAction.TRASH -> MediaStore.createTrashRequest(context.contentResolver, parsed, true)
                 MutationAction.RESTORE -> MediaStore.createTrashRequest(context.contentResolver, parsed, false)

@@ -1,24 +1,28 @@
 # Android 10 (API 29) compatibility port
 
-Target: Android 10 / API 29, including 32-bit ARM (armeabi-v7a).
+Target: Android 10 / API 29. Keep 32-bit ARM (`armeabi-v7a`) in the APK.
 
-## Baseline audit
+## Implemented on the `android10` branch
 
-- The app and all Android library/feature modules currently declare minSdk 30.
-- The app manifest declares Android 11+ media permissions but does not yet provide a complete API 29 permission path.
-- The MediaStore implementation relies on Android 11+ volume enumeration, generation tracking, trashed-item query flags/columns, and write-request consent APIs.
-- Transfer and edit flows also assume API 30 MediaStore behavior.
-- The project uses current AndroidX, Compose, Kotlin, AGP, and Media3 versions; each dependency's API 29 support must be verified before lowering minSdk.
+- Lowered `minSdk` to 29 in the app and all Android library/feature modules.
+- Set the branch app's `targetSdk` to 29 and enabled `requestLegacyExternalStorage` for Android 10.
+- Added the Android 10 `READ_EXTERNAL_STORAGE` + `WRITE_EXTERNAL_STORAGE` permission request path.
+- Added API-gated MediaStore behavior: Android 10 uses the primary external volume, date-modified fallback identity, and Q-compatible query columns.
+- Favorites use the app's local database on Android 10 instead of Android 11's MediaStore favorite flag.
+- Edit replace, move, and permanent delete use the legacy storage permission path on Android 10.
+- Android 10 does not expose the MediaStore trash/restore API; those actions return an unavailable result rather than calling Android 11 APIs.
+- Removed the unguarded Android 11 storage-volume callback and guarded newer storage-volume APIs.
 
-## Port requirements
+## Single-APK workflow
 
-1. Add an API 29 storage/permission path without changing Android 11+ behavior.
-2. Implement API-gated MediaStore querying and stable fallback change detection for API 29 (no generation columns).
-3. Replace API 30 write/delete consent flows on API 29 with the appropriate recoverable-security/document-provider flow.
-4. Define API 29 behavior for trash (Android 10 has no MediaStore trash API).
-5. Verify every module and dependency supports API 29; retain armeabi-v7a.
-6. Add API 29 build and instrumentation coverage for browse, view, edit, delete, and transfer.
+`.github/workflows/android10-apk.yml` builds one installable universal **debug** APK for the `android10` branch, with the configured ABI set including `armeabi-v7a`. It uploads only:
 
-## Safety
+`MJ-Gallery-Android10-debug.apk`
 
-Do not treat a lowered minSdk as proof of Android 10 compatibility. Do not merge this port into main until API 29 build and device/emulator tests pass.
+The APK is a debug-signed test build and uses the debug application ID suffix. It is not a production-signed release.
+
+## Verification still required
+
+A compatible `minSdk` declaration and API guards do not prove runtime compatibility. The workflow runs the repository's debug checks and assembles the APK. A successful CI run and Android 10 device/emulator tests are still required before calling this port complete.
+
+Android 10 limitations currently documented: MediaStore trash/restore is unavailable; removable-volume browsing is not included in the API 29 volume fallback (primary external storage is used).

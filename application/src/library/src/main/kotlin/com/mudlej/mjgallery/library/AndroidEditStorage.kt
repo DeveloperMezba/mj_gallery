@@ -1,8 +1,10 @@
 package com.mudlej.mjgallery.library
 
+import android.Manifest
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.IntentSender
 import android.database.sqlite.SQLiteException
 import android.net.Uri
@@ -188,10 +190,14 @@ internal class AndroidEditStorage @Inject constructor(
             }
             if (!verified) return@withVolume Either.Left(EditCommitFailure.VERIFY_FAILED)
             carryPins(row, media, back = true)
-            resolver.delete(uri, Bundle().apply {
-                putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
-                putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
-            })
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                resolver.delete(uri, Bundle().apply {
+                    putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+                    putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+                })
+            } else {
+                resolver.delete(uri, null, null)
+            }
             val gone = exact.stable(outputKey(row), exact.fence(volume)?.opaqueVersion ?: "")
             if (gone is Either.Right && gone.value == null) Either.Right(Unit) else Either.Left(EditCommitFailure.PROVIDER_FAILED)
         }
@@ -309,11 +315,13 @@ internal class AndroidEditStorage @Inject constructor(
         Either.Left(EditCommitFailure.PROVIDER_FAILED)
     }
 
-    override suspend fun writeConsent(key: MediaKey): Either<EditCommitFailure, IntentSender> = withContext(io) {
+    override suspend fun writeConsent(key: MediaKey): Either<EditCommitFailure, IntentSender?> = withContext(io) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return@withContext if (context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
+                Either.Right(null)
+            } else Either.Left(EditCommitFailure.SOURCE_UNAVAILABLE)
+        }
         try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-                return@withContext Either.Left(EditCommitFailure.SOURCE_UNAVAILABLE)
-            }
             Either.Right(MediaStore.createWriteRequest(resolver, listOf(key.shareUri())).intentSender)
         } catch (_: SecurityException) {
             Either.Left(EditCommitFailure.SOURCE_UNAVAILABLE)

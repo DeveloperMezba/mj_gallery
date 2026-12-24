@@ -9,6 +9,17 @@ import org.junit.jupiter.api.Test
 
 class MediaPermissionClassifierTest {
     @Test
+    fun `api 29 requests both legacy read and write storage permissions`() {
+        assertArrayEquals(
+            arrayOf(
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            ),
+            permissionsForMediaAccessRequest(29, setOf(MediaAccessKind.IMAGE)),
+        )
+    }
+
+    @Test
     fun `api 30 through 32 use one shared broad grant`() {
         for (sdk in 30..32) {
             assertEquals(

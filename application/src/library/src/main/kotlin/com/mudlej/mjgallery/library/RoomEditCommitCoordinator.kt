@@ -63,7 +63,7 @@ internal class RoomEditCommitCoordinator @Inject constructor(
 
     override fun working(): Flow<Boolean> = combine(busy, recovering) { ids, starting -> ids.isNotEmpty() || starting }.distinctUntilChanged()
 
-    override suspend fun writeConsent(source: MediaKey): Either<EditCommitFailure, IntentSender> =
+    override suspend fun writeConsent(source: MediaKey): Either<EditCommitFailure, IntentSender?> =
         withContext(io) { storage.writeConsent(source) }
 
     override suspend fun replaceMode(source: MediaTile, outputMimeType: String): Either<EditCommitFailure, EditCommitMode> = withContext(io) {

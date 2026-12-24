@@ -25,7 +25,7 @@ internal interface TransferStorage {
     suspend fun verifyRemoval(item: TransferItemEntity, folder: FolderId): Either<TransferFailure, Long>
     suspend fun checkRemoved(item: TransferItemEntity): Either<TransferFailure, Unit>
     suspend fun discardPending(item: TransferItemEntity): Either<TransferFailure, Unit>
-    suspend fun consent(items: List<TransferItemEntity>): Either<TransferFailure, IntentSender>
+    suspend fun consent(items: List<TransferItemEntity>): Either<TransferFailure, IntentSender?>
 }
 
 internal fun TransferItemEntity.key() = MediaKey.create(sourceVolume, MediaKind.valueOf(kind), sourceId).getOrNull()!!

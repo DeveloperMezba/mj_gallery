@@ -1,5 +1,7 @@
 package com.mudlej.mjgallery.feature.browse
 
+import android.os.Build
+
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -86,7 +88,12 @@ class MediaMutationViewModel @Inject constructor(
         if (state.value != MediaMutationState.Idle || completion.value != null || items.isEmpty()) return
         knownNames = items.associate { it.key to it.displayName }
         unpinNext = unpinChanged
-        prepare(action, items.map { it.key }.distinct())
+        // Android 10 has no MediaStore trash API. Treat the gallery's trash action as
+        // an explicitly confirmed permanent delete on API 29.
+        val platformAction = if (
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.R && action == MutationAction.TRASH
+        ) MutationAction.PERMANENT_DELETE else action
+        prepare(platformAction, items.map { it.key }.distinct())
     }
 
     private fun prepare(action: MutationAction, keys: List<MediaKey>, requireReview: Boolean = false) {

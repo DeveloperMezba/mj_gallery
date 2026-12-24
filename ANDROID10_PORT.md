@@ -10,7 +10,7 @@ Target: Android 10 / API 29. Keep 32-bit ARM (`armeabi-v7a`) in the APK.
 - Added API-gated MediaStore behavior: Android 10 uses the primary external volume, date-modified fallback identity, and Q-compatible query columns.
 - Favorites use the app's local database on Android 10 instead of Android 11's MediaStore favorite flag.
 - Edit replace, move, and permanent delete use the legacy storage permission path on Android 10.
-- Android 10 does not expose the MediaStore trash/restore API; those actions return an unavailable result rather than calling Android 11 APIs.
+- Android 10 does not expose the MediaStore trash/restore API. The gallery's active-selection Trash action becomes a clearly confirmed permanent delete on API 29; Restore/Trash-bin behavior is unavailable.
 - Removed the unguarded Android 11 storage-volume callback and guarded newer storage-volume APIs.
 
 ## Single-APK workflow

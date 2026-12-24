@@ -30,8 +30,14 @@ class AndroidMutationConsentGateway @Inject constructor(
                     return Either.Left(MutationFailure.UNAVAILABLE)
                 }
                 for (uri in parsed) {
-                    if (context.contentResolver.delete(uri, null, null) <= 0) {
-                        return Either.Left(MutationFailure.SOURCE_CHANGED)
+                    // API 29 has no delete-consent IntentSender. Try each item and let
+                    // the operation's post-delete verification report partial results.
+                    try {
+                        context.contentResolver.delete(uri, null, null)
+                    } catch (_: SecurityException) {
+                        // Verification below records items that were not removed.
+                    } catch (_: IllegalArgumentException) {
+                        // A changed or vanished URI is likewise handled by verification.
                     }
                 }
                 return Either.Right(null)

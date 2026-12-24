@@ -402,8 +402,11 @@ class AndroidMediaStoreGateway @Inject constructor(
             if (cause is CancellationException) cancellationSignal.cancel()
         }
         return try {
+            val effectiveQueryUri = if (includeInactive && Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                MediaStore.setIncludePending(queryUri)
+            } else queryUri
             val cursor = resolver.query(
-                queryUri,
+                effectiveQueryUri,
                 projection,
                 Bundle().apply {
                     selection?.let {

@@ -43,7 +43,8 @@ internal class PendingPlacement(private val context: Context) {
             putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf("$prefix%", context.packageName))
         }
         val collection = collection(folder.volumeName, kind)
-        return resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.IS_PENDING,
+        val queryUri = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) MediaStore.setIncludePending(collection) else collection
+        return resolver.query(queryUri, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.IS_PENDING,
             MediaStore.MediaColumns.RELATIVE_PATH), args, null)?.use {
             if (!it.moveToFirst()) return Either.Right(null)
             val id = it.getLong(0)
@@ -56,7 +57,8 @@ internal class PendingPlacement(private val context: Context) {
 
     fun place(uri: Uri, folder: FolderId, prefix: String) {
         if (!ownedPending(uri, prefix)) throw IOException("Staging identity changed")
-        val path = resolver.query(uri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use {
+        val queryUri = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) MediaStore.setIncludePending(uri) else uri
+        val path = resolver.query(queryUri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         } ?: throw IOException("Staging path unavailable")
         if (path == folder.relativePath) return
@@ -68,7 +70,8 @@ internal class PendingPlacement(private val context: Context) {
 
     fun relocate(uri: Uri, folder: FolderId, originalName: String?) {
         check(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.getVolumeName(uri) == folder.volumeName else folder.volumeName == MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val source = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use {
+        val queryUri = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) MediaStore.setIncludePending(uri) else uri
+        val source = resolver.query(queryUri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use {
             if (it.moveToFirst() && !it.isNull(0)) File(it.getString(0)).canonicalFile else null
         } ?: throw IOException("Source path unavailable")
         val root = volumeRoot(folder.volumeName)?.canonicalFile ?: throw IOException("Storage unavailable")
@@ -91,7 +94,8 @@ internal class PendingPlacement(private val context: Context) {
         throw IOException("No unused destination")
     }
 
-    fun ownedPending(uri: Uri, prefix: String): Boolean = resolver.query(uri,
+    fun ownedPending(uri: Uri, prefix: String): Boolean = resolver.query(
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) MediaStore.setIncludePending(uri) else uri,
         arrayOf(MediaStore.MediaColumns.OWNER_PACKAGE_NAME, MediaStore.MediaColumns.IS_PENDING, MediaStore.MediaColumns.DISPLAY_NAME),
         Bundle().apply {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)

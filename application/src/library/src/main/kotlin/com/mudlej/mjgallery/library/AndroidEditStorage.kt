@@ -139,7 +139,7 @@ internal class AndroidEditStorage @Inject constructor(
                     is Either.Right -> read.value
                 }
                 carryHidden(row, before.dateAdded)
-                resolver.update(uri, ContentValues().apply {
+                resolver.update(if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) MediaStore.setIncludePending(uri) else uri, ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueTransferName(resolver, folder, row.copyName(), row.outputId,
                         placement.directory(folder)))
                     put(MediaStore.MediaColumns.IS_PENDING, 0)
@@ -196,7 +196,7 @@ internal class AndroidEditStorage @Inject constructor(
                     putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
                 })
             } else {
-                resolver.delete(uri, null, null)
+                resolver.delete(MediaStore.setIncludePending(uri), null, null)
             }
             val gone = exact.stable(outputKey(row), exact.fence(volume)?.opaqueVersion ?: "")
             if (gone is Either.Right && gone.value == null) Either.Right(Unit) else Either.Left(EditCommitFailure.PROVIDER_FAILED)
@@ -408,7 +408,8 @@ internal class AndroidEditStorage @Inject constructor(
     private fun publishedAsExpected(row: StagedMedia, entity: EditCommitEntity) = !row.isPending && !row.isTrashed &&
         row.relativePath == entity.target.relativePath && row.size == entity.stagedBytes
 
-    private fun owned(uri: Uri, row: EditCommitEntity, pending: Boolean): Boolean = resolver.query(uri,
+    private fun owned(uri: Uri, row: EditCommitEntity, pending: Boolean): Boolean = resolver.query(
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) MediaStore.setIncludePending(uri) else uri,
         arrayOf(MediaStore.MediaColumns.OWNER_PACKAGE_NAME, MediaStore.MediaColumns.IS_PENDING, MediaStore.MediaColumns.DISPLAY_NAME),
         Bundle().apply {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

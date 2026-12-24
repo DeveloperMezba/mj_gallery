@@ -142,7 +142,7 @@ internal class AndroidTransferStorage @Inject constructor(
                 ?: return@withVolume left(TransferFailure.UNAVAILABLE)
             if (before.isPending) {
                 if (!ownedPending(uri, item)) return@withVolume left(TransferFailure.VERIFY)
-                resolver.update(uri, ContentValues().apply {
+                resolver.update(if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) MediaStore.setIncludePending(uri) else uri, ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueTransferName(resolver, folder, item.sourceName, item.outputId,
                         placement.directory(folder)))
                     put(MediaStore.MediaColumns.IS_PENDING, 0)
@@ -281,7 +281,7 @@ internal class AndroidTransferStorage @Inject constructor(
                     putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
                 })
             } else {
-                resolver.delete(uri, null, null)
+                resolver.delete(MediaStore.setIncludePending(uri), null, null)
             }
             val result = media.queryExact(key(uri, MediaStore.getVolumeName(uri), item.kind))
             if (result is Either.Right && result.value == null) Either.Right(Unit) else left(TransferFailure.UNAVAILABLE)

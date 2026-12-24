@@ -3,6 +3,8 @@ package com.mudlej.mjgallery.diagnostics
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
+import android.os.Build
+import androidx.annotation.RequiresApi
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
@@ -16,6 +18,7 @@ import java.io.InputStream
 import java.security.MessageDigest
 import java.util.Base64
 
+@RequiresApi(Build.VERSION_CODES.R)
 internal class AndroidProcessExitSource internal constructor(
     private val idGenerator: DiagnosticIdGenerator,
     private val ioDispatcher: CoroutineDispatcher,

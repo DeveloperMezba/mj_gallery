@@ -76,6 +76,7 @@ class MediaMutationViewModel @Inject constructor(
     private var allowConsent = false
     private var claiming = false
     private var dispatchReceipt: CompletableDeferred<Boolean>? = null
+    internal var sdkInt: Int = Build.VERSION.SDK_INT
     private val confirmTrash = preferences.state
         .mapNotNull { (it as? PreferenceLoadState.Ready)?.preferences?.confirmTrash }
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
@@ -91,7 +92,7 @@ class MediaMutationViewModel @Inject constructor(
         // Android 10 has no MediaStore trash API. Treat the gallery's trash action as
         // an explicitly confirmed permanent delete on API 29.
         val platformAction = if (
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.R && action == MutationAction.TRASH
+            sdkInt < Build.VERSION_CODES.R && action == MutationAction.TRASH
         ) MutationAction.PERMANENT_DELETE else action
         prepare(platformAction, items.map { it.key }.distinct())
     }

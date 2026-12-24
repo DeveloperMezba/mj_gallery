@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import coil3.Extras
 import coil3.disk.DiskCache
 import coil3.video.preferVideoFrameEmbeddedThumbnail
@@ -136,9 +137,13 @@ internal class VideoPosterFrames @Inject constructor(@ApplicationContext private
             fun at(micros: Long): Bitmap? {
                 if (cancelled()) throw CancellationException("Video poster no longer needed")
                 return try {
-                    val frame = if (sourceWidth > 0 && sourceHeight > 0) {
-                        retriever.getScaledFrameAtTime(micros, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, targetWidth, targetHeight, argb())
-                    } else retriever.getFrameAtTime(micros, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, argb())
+                    val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        if (sourceWidth > 0 && sourceHeight > 0) {
+                            retriever.getScaledFrameAtTime(micros, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, targetWidth, targetHeight, argb())
+                        } else retriever.getFrameAtTime(micros, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, argb())
+                    } else if (sourceWidth > 0 && sourceHeight > 0) {
+                        retriever.getScaledFrameAtTime(micros, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, targetWidth, targetHeight)
+                    } else retriever.getFrameAtTime(micros, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                     frame?.let { exactPosterBitmap(it, if (sourceWidth > 0) targetWidth else it.width, if (sourceHeight > 0) targetHeight else it.height) }
                 } catch (_: RuntimeException) {
                     null

@@ -54,6 +54,7 @@ import com.mudlej.mjgallery.integration.HiddenAccess
 import com.mudlej.mjgallery.integration.secureForHidden
 import com.mudlej.mjgallery.domain.media.MediaCollectionMembership
 import androidx.lifecycle.lifecycleScope
+import androidx.window.layout.WindowMetricsCalculator
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -126,7 +127,10 @@ class ViewerActivity : AppCompatActivity() {
     }
 
     private fun setAsWallpaper(item: MediaTile) {
-        val uri = android.provider.MediaStore.Images.Media.getContentUri(item.key.volumeName, item.key.mediaStoreId)
+        val uri = android.content.ContentUris.withAppendedId(
+            android.provider.MediaStore.Images.Media.getContentUri(item.key.volumeName),
+            item.key.mediaStoreId,
+        )
         val title = getString(com.mudlej.mjgallery.feature.viewer.R.string.viewer_wallpaper)
         try {
             startActivity(com.mudlej.mjgallery.integration.wallpaperIntent(this, uri, item.mimeType, title))
@@ -292,7 +296,7 @@ class ViewerActivity : AppCompatActivity() {
             }.also(decor.viewTreeObserver::addOnPreDrawListener)
             decor.postDelayed(drawGateLimit, DRAW_GATE_LIMIT_MS)
         }
-        val bounds = windowManager.currentWindowMetrics.bounds
+        val bounds = WindowMetricsCalculator.getOrCreate().computeCurrentWindowMetrics(this).bounds
         model.attach(bounds.width(), bounds.height(), handoff)
         handoff = null
     }

@@ -1,5 +1,6 @@
 package com.mudlej.mjgallery.integration
 
+import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
@@ -112,8 +113,8 @@ class ExternalEditSources @Inject constructor(
 
         override suspend fun locate(volume: String, path: MediaPath, id: Long): LocatedMedia? = withContext(Dispatchers.IO) {
             val collection = when (path) {
-                MediaPath.IMAGES -> MediaStore.Images.Media.getContentUri(volume, id)
-                MediaPath.VIDEO -> MediaStore.Video.Media.getContentUri(volume, id)
+                MediaPath.IMAGES -> ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(volume), id)
+                MediaPath.VIDEO -> ContentUris.withAppendedId(MediaStore.Video.Media.getContentUri(volume), id)
                 MediaPath.FILES -> MediaStore.Files.getContentUri(volume, id)
             }
             val projection = path.kind?.let { arrayOf(MediaStore.MediaColumns.VOLUME_NAME) }

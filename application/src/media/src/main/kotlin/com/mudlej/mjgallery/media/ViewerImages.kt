@@ -1,5 +1,6 @@
 package com.mudlej.mjgallery.media
 
+import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
@@ -314,8 +315,8 @@ internal class ViewerImages @Inject constructor(
 }
 
 internal fun MediaTile.viewerUri(): Uri = when (key.kind) {
-    MediaKind.IMAGE -> MediaStore.Images.Media.getContentUri(key.volumeName, key.mediaStoreId)
-    MediaKind.VIDEO -> MediaStore.Video.Media.getContentUri(key.volumeName, key.mediaStoreId)
+    MediaKind.IMAGE -> ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(key.volumeName), key.mediaStoreId)
+    MediaKind.VIDEO -> ContentUris.withAppendedId(MediaStore.Video.Media.getContentUri(key.volumeName), key.mediaStoreId)
 }
 
 internal fun fitKey(source: MediaTile, width: Int, height: Int, volumeVersion: String, poster: Long? = null): String =

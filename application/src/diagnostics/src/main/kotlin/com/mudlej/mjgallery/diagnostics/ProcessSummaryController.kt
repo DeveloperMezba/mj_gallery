@@ -2,6 +2,7 @@ package com.mudlej.mjgallery.diagnostics
 
 import android.app.ActivityManager
 import android.content.Context
+import android.os.Build
 import android.os.SystemClock
 import com.mudlej.mjgallery.domain.diagnostics.DiagnosticId
 import arrow.core.Either
@@ -50,6 +51,12 @@ internal class AndroidProcessSummaryPlatform(
 
     override fun setSummary(payload: ByteArray): Either<ProcessSummaryFailure, Unit> {
         require(payload.size <= 128)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return ProcessSummaryFailure(
+                ProcessSummaryFailureCode.PLATFORM_UNAVAILABLE,
+                idGenerator.nextId(),
+            ).left()
+        }
         return try {
             activityManager.setProcessStateSummary(payload.copyOf())
             Unit.right()

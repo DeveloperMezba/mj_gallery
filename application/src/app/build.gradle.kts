@@ -62,6 +62,10 @@ android {
         includeInApk = false
     }
 
+    lint {
+        disable += "ExpiredTargetSdkVersion"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

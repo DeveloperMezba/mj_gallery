@@ -18,7 +18,7 @@ interface MutationConsentGateway {
 class AndroidMutationConsentGateway @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : MutationConsentGateway {
-    override suspend fun create(action: MutationAction, uris: List<String>): Either<MutationFailure, IntentSender> {
+    override suspend fun create(action: MutationAction, uris: List<String>): Either<MutationFailure, IntentSender?> {
         require(uris.isNotEmpty() && uris.size <= 2_000)
         return try {
             val parsed = uris.map(Uri::parse)

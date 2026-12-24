@@ -119,7 +119,7 @@ class RoomFavorites internal constructor(
     override suspend fun exact(key: MediaKey) =
         read(whenNotReady = TimelineReaderFailure.NOT_READY) { rows -> checkNotNull(rows).exact(key)?.media }
 
-    override suspend fun request(keys: Collection<MediaKey>, favorite: Boolean): Either<MutationFailure, IntentSender> {
+    override suspend fun request(keys: Collection<MediaKey>, favorite: Boolean): Either<MutationFailure, IntentSender?> {
         val distinct = keys.distinct()
         if (distinct.isEmpty()) return MutationFailure.EMPTY.left()
         if (distinct.size > FAVORITE_REQUEST_LIMIT) return MutationFailure.UNAVAILABLE.left()

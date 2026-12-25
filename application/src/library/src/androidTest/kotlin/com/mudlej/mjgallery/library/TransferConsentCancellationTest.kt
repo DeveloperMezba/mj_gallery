@@ -66,7 +66,7 @@ class TransferConsentCancellationTest {
     private class ConsentStorage(fixture: LibraryCoordinatorFixture) : TransferStorage {
         private val authority = MutationAuthority(fixture.database, fixture.permission, fixture.volumes, fixture.mediaStore, fixture.gates)
         override suspend fun source(key: MediaKey) = authority.source(MutationAction.TRASH, key).mapLeft { TransferFailure.UNAVAILABLE }
-        override suspend fun consent(items: List<TransferItemEntity>): Either<TransferFailure, android.content.IntentSender> {
+        override suspend fun consent(items: List<TransferItemEntity>): Either<TransferFailure, android.content.IntentSender?> {
             val context = ApplicationProvider.getApplicationContext<Context>()
             return Either.Right(PendingIntent.getBroadcast(context, 0, Intent("test.transfer.cancel").setPackage(context.packageName),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT).intentSender)

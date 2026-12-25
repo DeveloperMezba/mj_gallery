@@ -2,6 +2,7 @@ package com.mudlej.mjgallery
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ContentUris
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -120,8 +121,8 @@ class EditIntentActivity : AppCompatActivity() {
 }
 
 internal fun editResultUri(key: MediaKey): Uri = when (key.kind) {
-    MediaKind.IMAGE -> MediaStore.Images.Media.getContentUri(key.volumeName, key.mediaStoreId)
-    MediaKind.VIDEO -> MediaStore.Video.Media.getContentUri(key.volumeName, key.mediaStoreId)
+    MediaKind.IMAGE -> ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(key.volumeName), key.mediaStoreId)
+    MediaKind.VIDEO -> ContentUris.withAppendedId(MediaStore.Video.Media.getContentUri(key.volumeName), key.mediaStoreId)
 }
 
 @Composable

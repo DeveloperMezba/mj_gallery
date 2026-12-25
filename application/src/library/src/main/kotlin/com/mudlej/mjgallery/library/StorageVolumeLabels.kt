@@ -1,6 +1,7 @@
 package com.mudlej.mjgallery.library
 
 import android.content.Context
+import android.os.Build
 import android.os.storage.StorageManager
 import android.provider.MediaStore
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -16,7 +17,7 @@ class AndroidStorageVolumeLabels @Inject constructor(
     @ApplicationContext private val context: Context,
     @LibraryIo private val io: CoroutineDispatcher,
 ) : StorageVolumeLabels {
-    override suspend fun describe(volumeName: String): String? = if (volumeName == MediaStore.VOLUME_EXTERNAL_PRIMARY) null else withContext(io) {
+    override suspend fun describe(volumeName: String): String? = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || volumeName == MediaStore.VOLUME_EXTERNAL_PRIMARY) null else withContext(io) {
         try {
             context.getSystemService(StorageManager::class.java)?.storageVolumes
                 ?.firstOrNull { it.mediaStoreVolumeName == volumeName }

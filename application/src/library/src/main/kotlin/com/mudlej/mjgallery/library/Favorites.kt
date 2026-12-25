@@ -1,6 +1,9 @@
 package com.mudlej.mjgallery.library
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.content.IntentSender
 import android.database.sqlite.SQLiteException
 import android.provider.MediaStore
@@ -44,7 +47,7 @@ interface Favorites {
     fun paging(anchor: TimelinePosition? = null): Flow<PagingData<MediaTile>>
     suspend fun window(anchor: TimelinePosition): Either<TimelineReaderFailure, ViewerWindow>
     suspend fun exact(key: MediaKey): Either<TimelineReaderFailure, MediaTile?>
-    suspend fun request(keys: Collection<MediaKey>, favorite: Boolean): Either<MutationFailure, IntentSender>
+    suspend fun request(keys: Collection<MediaKey>, favorite: Boolean): Either<MutationFailure, IntentSender?>
     suspend fun applied(keys: Collection<MediaKey>, favorite: Boolean)
 }
 
@@ -116,11 +119,12 @@ class RoomFavorites internal constructor(
     override suspend fun exact(key: MediaKey) =
         read(whenNotReady = TimelineReaderFailure.NOT_READY) { rows -> checkNotNull(rows).exact(key)?.media }
 
-    override suspend fun request(keys: Collection<MediaKey>, favorite: Boolean): Either<MutationFailure, IntentSender> {
+    override suspend fun request(keys: Collection<MediaKey>, favorite: Boolean): Either<MutationFailure, IntentSender?> {
         val distinct = keys.distinct()
         if (distinct.isEmpty()) return MutationFailure.EMPTY.left()
         if (distinct.size > FAVORITE_REQUEST_LIMIT) return MutationFailure.UNAVAILABLE.left()
         return try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return Either.Right(null)
             withContext(Dispatchers.IO) {
                 MediaStore.createFavoriteRequest(context.contentResolver, distinct.map { it.shareUri() }, favorite).intentSender
             }.right()

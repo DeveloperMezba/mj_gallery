@@ -148,7 +148,10 @@ internal class EditCommitFlow(
         scope.launch {
             coordinator.writeConsent(item.key).fold(
                 { failure -> fail(EditCommitMode.REPLACE, EditorFailure.Commit(failure)) },
-                { sender -> stage(EditorCommitStage.AwaitingConsent(sender)) },
+                { sender ->
+                    if (sender == null) begin(EditCommitMode.REPLACE, read().metadata)
+                    else stage(EditorCommitStage.AwaitingConsent(sender))
+                },
             )
         }
     }

@@ -9,7 +9,7 @@ android {
     resourcePrefix = "diagnostics_"
 
     defaultConfig {
-        minSdk = 30
+        minSdk = 29
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
         ndk {

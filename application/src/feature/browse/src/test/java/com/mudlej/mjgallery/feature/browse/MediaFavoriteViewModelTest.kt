@@ -192,7 +192,7 @@ class MediaFavoriteViewModelTest {
         override suspend fun window(anchor: TimelinePosition): Either<TimelineReaderFailure, ViewerWindow> =
             TimelineReaderFailure.NOT_READY.left()
         override suspend fun exact(key: MediaKey): Either<TimelineReaderFailure, MediaTile?> = null.right()
-        override suspend fun request(keys: Collection<MediaKey>, favorite: Boolean): Either<MutationFailure, IntentSender> {
+        override suspend fun request(keys: Collection<MediaKey>, favorite: Boolean): Either<MutationFailure, IntentSender?> {
             if (refuse) return MutationFailure.UNAVAILABLE.left()
             requested += keys.toList()
             val unsafe = sun.misc.Unsafe::class.java.getDeclaredField("theUnsafe").let { it.isAccessible = true; it.get(null) as sun.misc.Unsafe }

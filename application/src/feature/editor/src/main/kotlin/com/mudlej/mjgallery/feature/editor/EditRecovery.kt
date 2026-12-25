@@ -120,10 +120,14 @@ class EditRecoveryViewModel @Inject constructor(
         }
         val source = entry.source ?: return failed(entry.id, EditCommitFailure.SOURCE_UNAVAILABLE, authorized = false)
         viewModelScope.launch {
-            coordinator.writeConsent(source).fold(
-                { failure -> failed(entry.id, failure, authorized = false) },
-                { sender -> progress.value = Progress(entry.id, RecoveryPhase.AwaitingConsent(sender), null, null) },
-            )
+            when (val consent = coordinator.writeConsent(source)) {
+                is Either.Left -> failed(entry.id, consent.value, authorized = false)
+                is Either.Right -> {
+                    val sender = consent.value
+                    if (sender == null) runRestore(entry.id, source)
+                    else progress.value = Progress(entry.id, RecoveryPhase.AwaitingConsent(sender), null, null)
+                }
+            }
         }
     }
 

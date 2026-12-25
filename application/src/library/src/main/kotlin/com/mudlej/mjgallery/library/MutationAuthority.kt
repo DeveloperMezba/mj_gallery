@@ -1,5 +1,7 @@
 package com.mudlej.mjgallery.library
 
+import android.os.Build
+
 import androidx.room.withTransaction
 import arrow.core.Either
 import com.mudlej.mjgallery.domain.media.MediaAccessScope
@@ -42,7 +44,9 @@ internal class MutationAuthority @Inject constructor(
             if (exact is Either.Left) return@withVolume rejected(exact.value)
             val read = (exact as Either.Right).value
             val row = read.row ?: return@withVolume rejected(MutationReason.ITEM_MISSING)
-            if (!row.matches(key) || row.isPending || row.isTrashed != (action != MutationAction.TRASH)) {
+            val expectsTrashed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                action != MutationAction.TRASH
+            if (!row.matches(key) || row.isPending || row.isTrashed != expectsTrashed) {
                 return@withVolume rejected(MutationReason.SOURCE_CHANGED)
             }
             if (permissions.currentScope() != scope ||

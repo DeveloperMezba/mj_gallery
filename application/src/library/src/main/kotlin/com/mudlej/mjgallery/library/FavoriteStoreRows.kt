@@ -1,6 +1,7 @@
 package com.mudlej.mjgallery.library
 
 import android.content.ContentResolver
+import android.os.Build
 import android.provider.MediaStore
 import androidx.room.withTransaction
 import com.mudlej.mjgallery.domain.media.MediaKey
@@ -38,14 +39,27 @@ private fun storedFavorites(resolver: ContentResolver, keys: Collection<MediaKey
     val rows = ArrayList<StoredFavorite>()
     keys.forEachIdChunk { volume, kind, ids ->
         val uri = if (kind == MediaKind.IMAGE) MediaStore.Images.Media.getContentUri(volume) else MediaStore.Video.Media.getContentUri(volume)
-        resolver.query(uri, STORED_COLUMNS, "${MediaStore.MediaColumns._ID} IN (${ids.joinToString(",")})", null, null)?.use {
+        val api29 = Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+        val columns = if (api29) LEGACY_STORED_COLUMNS else STORED_COLUMNS
+        resolver.query(uri, columns, "${MediaStore.MediaColumns._ID} IN (${ids.joinToString(",")})", null, null)?.use {
             while (it.moveToNext()) {
-                if ((it.getInt(3) != 0) == favorite) rows += StoredFavorite(volume, kind, it.getLong(0), it.getLong(1), it.getLong(2))
+                if (api29 || (it.getInt(3) != 0) == favorite) {
+                    rows += StoredFavorite(volume, kind, it.getLong(0), it.getLong(1), it.getLong(2))
+                }
             }
         }
     }
     return rows
 }
 
-private val STORED_COLUMNS = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.GENERATION_MODIFIED,
-    MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.IS_FAVORITE)
+private val LEGACY_STORED_COLUMNS = arrayOf(
+    MediaStore.MediaColumns._ID,
+    MediaStore.MediaColumns.DATE_MODIFIED,
+    MediaStore.MediaColumns.SIZE,
+)
+private val STORED_COLUMNS = arrayOf(
+    MediaStore.MediaColumns._ID,
+    MediaStore.MediaColumns.GENERATION_MODIFIED,
+    MediaStore.MediaColumns.SIZE,
+    MediaStore.MediaColumns.IS_FAVORITE,
+)

@@ -53,7 +53,7 @@ data class MutationConsent(
     val operationId: OperationId,
     val batchId: Int,
     val launchToken: String,
-    val intentSender: IntentSender,
+    val intentSender: IntentSender?,
 )
 
 interface MutationCoordinator {

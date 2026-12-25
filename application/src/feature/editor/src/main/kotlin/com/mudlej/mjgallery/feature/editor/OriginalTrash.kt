@@ -111,9 +111,10 @@ internal class OriginalTrash(
                 }
                 is Either.Right -> {
                     val consent = claimed.value ?: return@launch settle(id, converted)
+                    val sender = consent.intentSender ?: return@launch settle(id, converted)
                     saved[BATCH] = consent.batchId
                     saved[TOKEN] = consent.launchToken
-                    stage(EditorCommitStage.AwaitingTrash(consent.intentSender))
+                    stage(EditorCommitStage.AwaitingTrash(sender))
                 }
             }
         }

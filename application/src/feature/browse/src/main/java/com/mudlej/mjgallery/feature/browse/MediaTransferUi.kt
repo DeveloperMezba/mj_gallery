@@ -171,7 +171,9 @@ fun MediaTransferFeedback(model: MediaTransferViewModel, hostConsent: Boolean = 
     LaunchedEffect(consent?.token, lifecycle) {
         if (!hostConsent || !lifecycle.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
         val ready = model.takeConsent() ?: return@LaunchedEffect
-        try { launcher.launch(IntentSenderRequest.Builder(ready.intentSender).build()) }
+        val sender = ready.intentSender
+        if (sender == null) model.consentResult(true)
+        else try { launcher.launch(IntentSenderRequest.Builder(sender).build()) }
         catch (_: ActivityNotFoundException) { model.consentResult(false) }
         catch (_: SecurityException) { model.consentResult(false) }
     }

@@ -17,7 +17,8 @@ internal object PreviewPixels {
         if (bitmap.config == Bitmap.Config.HARDWARE || bitmap.byteCount > PREVIEW_PIXEL_MAX_BYTES) {
             throw IOException("Preview pixel allocation unsupported")
         }
-        if (!bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, QUALITY, output)) throw IOException("Preview encoding failed")
+        val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+        if (!bitmap.compress(format, QUALITY, output)) throw IOException("Preview encoding failed")
     }
 
     fun read(input: InputStream): Bitmap {

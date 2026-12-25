@@ -21,7 +21,7 @@ data class MediaTransfer(val id: String, val kind: TransferKind, val phase: Tran
     val finished get() = items.count { it.complete || it.alreadyHere }
     val running get() = phase == TransferPhase.CHECKING || phase == TransferPhase.RUNNING || phase == TransferPhase.CONSENT
 }
-data class TransferConsent(val id: String, val token: String, val intentSender: IntentSender)
+data class TransferConsent(val id: String, val token: String, val intentSender: IntentSender?)
 
 interface MediaTransferCoordinator {
     val observationFailure: StateFlow<MutationFailure?>

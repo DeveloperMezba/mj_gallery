@@ -200,7 +200,7 @@ internal class FakeEditStorage(private val root: File, original: ByteArray) : Ed
         Either.Right(Unit)
     }
     fun externalWrite(value: ByteArray) { bytes = value; generation++ }
-    override suspend fun writeConsent(key: MediaKey): Either<EditCommitFailure, IntentSender> = Either.Left(EditCommitFailure.WRITE_DENIED)
+    override suspend fun writeConsent(key: MediaKey): Either<EditCommitFailure, IntentSender?> = Either.Left(EditCommitFailure.WRITE_DENIED)
 }
 
 internal fun digestOf(bytes: ByteArray) = EditDigest(bytes.size.toLong(),

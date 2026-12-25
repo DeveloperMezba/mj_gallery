@@ -1,6 +1,9 @@
 package com.mudlej.mjgallery.diagnostics
 
 import android.content.Context
+import android.os.Build
+import arrow.core.Either
+import arrow.core.right
 import com.mudlej.mjgallery.domain.media.MediaKeyCodec
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +24,11 @@ fun createDiagnosticCapability(
         keyMaterialSource = random,
         random = random,
         idGenerator = idGenerator,
-        processExitSource = AndroidProcessExitSource(context.applicationContext, idGenerator, ioDispatcher),
+        processExitSource = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            AndroidProcessExitSource(context.applicationContext, idGenerator, ioDispatcher)
+        } else {
+            UnavailableProcessExitSource
+        },
         mediaKeyCodec = MediaKeyCodec(),
         mirror = BuildVariantDiagnosticMirror(
             mirrorToLogcat = applicationFacts.mirrorToLogcat,
@@ -58,3 +65,10 @@ fun createProcessSummaryController(
     clock = AndroidDiagnosticClock,
     dispatcher = ioDispatcher,
 )
+
+private object UnavailableProcessExitSource : ProcessExitSource {
+    override suspend fun newestUnseen(
+        limit: Int,
+        seen: Set<ProcessExitFingerprint>,
+    ): Either<ProcessExitReadFailure, List<SanitizedProcessExit>> = emptyList<SanitizedProcessExit>().right()
+}

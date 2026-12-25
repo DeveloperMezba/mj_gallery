@@ -26,6 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.window.layout.WindowMetricsCalculator
 import com.mudlej.mjgallery.design.MjGalleryTheme
 import com.mudlej.mjgallery.design.MjPalette
 import com.mudlej.mjgallery.design.MjThemeMode
@@ -140,7 +141,7 @@ class MemoryStoryActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        val bounds = windowManager.currentWindowMetrics.bounds
+        val bounds = WindowMetricsCalculator.getOrCreate().computeCurrentWindowMetrics(this).bounds
         model.hostStarted(bounds.width(), bounds.height())
     }
 

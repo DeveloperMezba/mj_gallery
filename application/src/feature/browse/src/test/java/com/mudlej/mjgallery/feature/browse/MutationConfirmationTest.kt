@@ -1,5 +1,6 @@
 package com.mudlej.mjgallery.feature.browse
 
+import android.os.Build
 import androidx.lifecycle.SavedStateHandle
 import arrow.core.Either
 import arrow.core.left
@@ -50,6 +51,7 @@ class MutationConfirmationTest {
         val coordinator = ReviewCoordinator()
         val store = ConfirmStore()
         val model = MediaMutationViewModel(coordinator, SavedStateHandle(), store)
+        model.sdkInt = Build.VERSION_CODES.R
         try {
             model.review(MutationAction.TRASH, listOf(tile(1)))
             val review = model.state.value as MediaMutationState.Review
@@ -66,6 +68,7 @@ class MutationConfirmationTest {
         val coordinator = ReviewCoordinator()
         val store = ConfirmStore()
         val model = MediaMutationViewModel(coordinator, SavedStateHandle(), store)
+        model.sdkInt = Build.VERSION_CODES.R
         try {
             model.review(MutationAction.TRASH, listOf(tile(1), tile(2)))
             model.setDontAskAgain(true)
@@ -87,12 +90,26 @@ class MutationConfirmationTest {
         for (count in listOf(1, 3)) {
             val coordinator = ReviewCoordinator()
             val model = MediaMutationViewModel(coordinator, SavedStateHandle(), ConfirmStore(confirmTrash = false))
+            model.sdkInt = Build.VERSION_CODES.R
             try {
                 model.review(MutationAction.TRASH, (1..count).map { tile(it.toLong()) })
                 assertEquals(1, coordinator.accepts)
                 assertFalse(model.state.value is MediaMutationState.Review)
             } finally { model.dismiss() }
         }
+    }
+
+    @Test fun `Android 10 Trash becomes a confirmed permanent delete without an opt-out`() = runBlocking {
+        val coordinator = ReviewCoordinator()
+        val model = MediaMutationViewModel(coordinator, SavedStateHandle(), ConfirmStore())
+        model.sdkInt = Build.VERSION_CODES.Q
+        try {
+            model.review(MutationAction.TRASH, listOf(tile(1)))
+            val review = model.state.value as MediaMutationState.Review
+            assertEquals(MutationAction.PERMANENT_DELETE, review.review.action)
+            assertFalse(review.offersOptOut)
+            assertEquals(0, coordinator.accepts)
+        } finally { model.dismiss() }
     }
 
     @Test fun `subset review is shown even when opted out and never offers the opt-out`() = runBlocking {

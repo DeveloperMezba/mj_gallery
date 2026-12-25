@@ -491,7 +491,7 @@ class TransferCoordinatorTest {
             fixture.mediaStore.rows = fixture.mediaStore.rows.filterNot { it.mediaStoreId == item.outputId && it.isPending }
             return Either.Right(Unit)
         }
-        override suspend fun consent(items: List<TransferItemEntity>): Either<TransferFailure, android.content.IntentSender> {
+        override suspend fun consent(items: List<TransferItemEntity>): Either<TransferFailure, android.content.IntentSender?> {
             consentSizes += items.size
             val context = ApplicationProvider.getApplicationContext<Context>()
             return Either.Right(PendingIntent.getBroadcast(context, items.first().ordinal, Intent("test.transfer").setPackage(context.packageName),

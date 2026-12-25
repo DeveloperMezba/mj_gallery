@@ -6,6 +6,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteException
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
@@ -37,7 +38,8 @@ class AndroidMountedVolumeGateway @Inject constructor(
     @LibraryIo private val ioDispatcher: CoroutineDispatcher,
 ) : MountedVolumeGateway {
     override suspend fun currentSpecificVolumes(): Set<String> = withContext(ioDispatcher) {
-        MediaStore.getExternalVolumeNames(context).toSet()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) MediaStore.getExternalVolumeNames(context).toSet()
+        else setOf(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     }
 }
 
@@ -237,6 +239,10 @@ class AndroidMediaStoreGateway @Inject constructor(
         var activeKind: MediaKind? = null
         try {
             val favorites = LinkedHashMap<MediaKind, List<Long>>()
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                scope.inScopeKinds().forEach { favorites[it] = emptyList() }
+                return@withContext favorites.right()
+            }
             for (kind in scope.inScopeKinds()) {
                 activeKind = kind
                 val ids = withCursor(volumeName, kind, ID_PROJECTION, "${MediaStore.MediaColumns.IS_FAVORITE} = 1", null) { cursor ->
@@ -267,7 +273,7 @@ class AndroidMediaStoreGateway @Inject constructor(
             try {
                 facts[volume] = VolumeFence(
                     opaqueVersion = MediaStore.getVersion(context, volume),
-                    generation = MediaStore.getGeneration(context, volume),
+                    generation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) MediaStore.getGeneration(context, volume) else 0L,
                 )
             } catch (_: SecurityException) {
                 return MediaStoreFailure.PermissionDenied(volume, null).left()
@@ -289,13 +295,15 @@ class AndroidMediaStoreGateway @Inject constructor(
     ): Either<MediaStoreFailure, Unit> {
         val selectionArguments = ArrayList<String>(2)
         val selectionClauses = ArrayList<String>(2)
-        if (generationAfter != null) {
-            selectionClauses += "${MediaStore.MediaColumns.GENERATION_MODIFIED} > ?"
-            selectionArguments += generationAfter.toString()
-        }
-        if (generationAtMost != null) {
-            selectionClauses += "${MediaStore.MediaColumns.GENERATION_MODIFIED} <= ?"
-            selectionArguments += generationAtMost.toString()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (generationAfter != null) {
+                selectionClauses += "${MediaStore.MediaColumns.GENERATION_MODIFIED} > ?"
+                selectionArguments += generationAfter.toString()
+            }
+            if (generationAtMost != null) {
+                selectionClauses += "${MediaStore.MediaColumns.GENERATION_MODIFIED} <= ?"
+                selectionArguments += generationAtMost.toString()
+            }
         }
         val selection = selectionClauses.takeIf { it.isNotEmpty() }?.joinToString(" AND ")
         val selectionArgs = selectionArguments.takeIf { it.isNotEmpty() }?.toTypedArray()
@@ -355,9 +363,13 @@ class AndroidMediaStoreGateway @Inject constructor(
         kind = kind,
         projection = ID_PROJECTION,
         selection = "${MediaStore.MediaColumns.IS_PENDING} = 0" +
-            (runSink.idSweepAfterGeneration?.let { " AND ${MediaStore.MediaColumns.GENERATION_MODIFIED} > ?" } ?: ""),
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) runSink.idSweepAfterGeneration?.let {
+                " AND ${MediaStore.MediaColumns.GENERATION_MODIFIED} > ?"
+            } ?: "" else ""),
         includeInactive = true,
-        selectionArgs = runSink.idSweepAfterGeneration?.let { arrayOf(it.toString()) },
+        selectionArgs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runSink.idSweepAfterGeneration?.let { arrayOf(it.toString()) }
+        } else null,
     ) { cursor ->
         val ids = ArrayList<Long>(BATCH_SIZE)
         val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
@@ -390,8 +402,11 @@ class AndroidMediaStoreGateway @Inject constructor(
             if (cause is CancellationException) cancellationSignal.cancel()
         }
         return try {
+            val effectiveQueryUri = if (includeInactive && Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                MediaStore.setIncludePending(queryUri)
+            } else queryUri
             val cursor = resolver.query(
-                queryUri,
+                effectiveQueryUri,
                 projection,
                 Bundle().apply {
                     selection?.let {
@@ -405,8 +420,10 @@ class AndroidMediaStoreGateway @Inject constructor(
                         "${MediaStore.MediaColumns._ID} ASC",
                     )
                     if (includeInactive) {
-                        putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
-                        putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+                            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+                        }
                     }
                 },
                 cancellationSignal,
@@ -457,20 +474,24 @@ class AndroidMediaStoreGateway @Inject constructor(
             durationMillis = getLong(getColumnIndexOrThrow(MediaStore.MediaColumns.DURATION)).coerceAtLeast(0L),
             timelineInstant = instant,
             dateAdded = dateAdded,
-            generationModified = getLong(getColumnIndexOrThrow(MediaStore.MediaColumns.GENERATION_MODIFIED)).coerceAtLeast(0L),
+            generationModified = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                getLong(getColumnIndexOrThrow(MediaStore.MediaColumns.GENERATION_MODIFIED)).coerceAtLeast(0L)
+            } else sources.dateModifiedSeconds.coerceAtLeast(0L),
             size = getLong(getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)).coerceAtLeast(0L),
-            expiresAtSeconds = nullableLong(MediaStore.MediaColumns.DATE_EXPIRES),
-            generationAdded = nullableLong(MediaStore.MediaColumns.GENERATION_ADDED),
+            expiresAtSeconds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) nullableLong(MediaStore.MediaColumns.DATE_EXPIRES) else null,
+            generationAdded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) nullableLong(MediaStore.MediaColumns.GENERATION_ADDED) else null,
             dateTakenMillis = dateTaken.takeIf { it > 0L },
             isPending =
                 getInt(getColumnIndexOrThrow(MediaStore.MediaColumns.IS_PENDING)) != 0,
-            isTrashed =
+            isTrashed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                 getInt(getColumnIndexOrThrow(MediaStore.MediaColumns.IS_TRASHED)) != 0,
-            isFavorite = getInt(getColumnIndexOrThrow(MediaStore.MediaColumns.IS_FAVORITE)) != 0,
+            isFavorite = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                getInt(getColumnIndexOrThrow(MediaStore.MediaColumns.IS_FAVORITE)) != 0,
         )
     }
 
-    private fun Cursor.nullableLong(column: String): Long? = getColumnIndexOrThrow(column).let { if (isNull(it)) null else getLong(it).takeIf { value -> value >= 0 } }
+    private fun Cursor.nullableLong(column: String): Long? = getColumnIndex(column).takeIf { it >= 0 }
+        ?.let { if (isNull(it)) null else getLong(it).takeIf { value -> value >= 0 } }
 
     private fun collectionUri(volume: String, kind: MediaKind): Uri = when (kind) {
         MediaKind.IMAGE -> MediaStore.Images.Media.getContentUri(volume)
@@ -485,24 +506,28 @@ class AndroidMediaStoreGateway @Inject constructor(
     private companion object {
         const val BATCH_SIZE = 400
         val ID_PROJECTION = arrayOf(MediaStore.MediaColumns._ID)
-        val ROW_PROJECTION = arrayOf(
-            MediaStore.MediaColumns._ID,
-            MediaStore.MediaColumns.RELATIVE_PATH,
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.MediaColumns.MIME_TYPE,
-            MediaStore.MediaColumns.WIDTH,
-            MediaStore.MediaColumns.HEIGHT,
-            MediaStore.MediaColumns.DURATION,
-            MediaStore.MediaColumns.DATE_TAKEN,
-            MediaStore.MediaColumns.DATE_ADDED,
-            MediaStore.MediaColumns.DATE_MODIFIED,
-            MediaStore.MediaColumns.GENERATION_MODIFIED,
-            MediaStore.MediaColumns.SIZE,
-            MediaStore.MediaColumns.IS_PENDING,
-            MediaStore.MediaColumns.IS_TRASHED,
-            MediaStore.MediaColumns.DATE_EXPIRES,
-            MediaStore.MediaColumns.GENERATION_ADDED,
-            MediaStore.MediaColumns.IS_FAVORITE,
-        )
+        val ROW_PROJECTION = buildList {
+            addAll(listOf(
+                MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.MIME_TYPE,
+                MediaStore.MediaColumns.WIDTH,
+                MediaStore.MediaColumns.HEIGHT,
+                MediaStore.MediaColumns.DURATION,
+                MediaStore.MediaColumns.DATE_TAKEN,
+                MediaStore.MediaColumns.DATE_ADDED,
+                MediaStore.MediaColumns.DATE_MODIFIED,
+                MediaStore.MediaColumns.SIZE,
+                MediaStore.MediaColumns.IS_PENDING,
+            ))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) addAll(listOf(
+                MediaStore.MediaColumns.GENERATION_MODIFIED,
+                MediaStore.MediaColumns.IS_TRASHED,
+                MediaStore.MediaColumns.DATE_EXPIRES,
+                MediaStore.MediaColumns.GENERATION_ADDED,
+                MediaStore.MediaColumns.IS_FAVORITE,
+            ))
+        }.toTypedArray()
     }
 }

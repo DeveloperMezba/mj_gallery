@@ -5,8 +5,6 @@ import android.database.ContentObserver
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.os.storage.StorageManager
-import android.os.storage.StorageVolume
 import android.provider.MediaStore
 import com.mudlej.mjgallery.domain.media.MediaAccessScope
 import com.mudlej.mjgallery.domain.media.MediaGrant
@@ -25,23 +23,10 @@ class AndroidLibraryInvalidationSource @Inject constructor(
     private val handler = Handler(Looper.getMainLooper())
     private val observers = LinkedHashMap<Registration, ContentObserver>()
     private var listener: ((LibraryInvalidation) -> Unit)? = null
-    private var storageCallbackRegistered = false
-
-    private val storageCallback = object : StorageManager.StorageVolumeCallback() {
-        override fun onStateChanged(volume: StorageVolume) {
-            listener?.invoke(LibraryInvalidation.VolumesChanged)
-        }
-    }
-
     override fun start(listener: (LibraryInvalidation) -> Unit) {
         synchronized(lock) {
             check(this.listener == null) { "Library invalidation source already started" }
             this.listener = listener
-            if (!storageCallbackRegistered) {
-                context.getSystemService(StorageManager::class.java)
-                    .registerStorageVolumeCallback(context.mainExecutor, storageCallback)
-                storageCallbackRegistered = true
-            }
         }
     }
 

@@ -1,11 +1,14 @@
 package com.mudlej.mjgallery.library
 
+import android.Manifest
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.IntentSender
 import android.database.sqlite.SQLiteException
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import arrow.core.Either
@@ -139,7 +142,7 @@ internal class AndroidTransferStorage @Inject constructor(
                 ?: return@withVolume left(TransferFailure.UNAVAILABLE)
             if (before.isPending) {
                 if (!ownedPending(uri, item)) return@withVolume left(TransferFailure.VERIFY)
-                resolver.update(uri, ContentValues().apply {
+                resolver.update(if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) MediaStore.setIncludePending(uri) else uri, ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, uniqueTransferName(resolver, folder, item.sourceName, item.outputId,
                         placement.directory(folder)))
                     put(MediaStore.MediaColumns.IS_PENDING, 0)
@@ -273,13 +276,25 @@ internal class AndroidTransferStorage @Inject constructor(
             if (before is Either.Left) return@withVolume left(TransferFailure.UNAVAILABLE)
             if ((before as Either.Right).value == null) return@withVolume Either.Right(Unit)
             if (!ownedPending(uri, item)) return@withVolume left(TransferFailure.VERIFY)
-            resolver.delete(uri, Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE) })
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                resolver.delete(uri, Bundle().apply {
+                    putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+                })
+            } else {
+                resolver.delete(MediaStore.setIncludePending(uri), null, null)
+            }
             val result = media.queryExact(key(uri, MediaStore.getVolumeName(uri), item.kind))
             if (result is Either.Right && result.value == null) Either.Right(Unit) else left(TransferFailure.UNAVAILABLE)
         }
     }
 
-    override suspend fun consent(items: List<TransferItemEntity>): Either<TransferFailure, IntentSender> = call(permissionFailure = TransferFailure.CONSENT) {
+    override suspend fun consent(items: List<TransferItemEntity>): Either<TransferFailure, IntentSender?> = call(permissionFailure = TransferFailure.CONSENT) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            if (context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                return@call left(TransferFailure.CONSENT)
+            }
+            return@call Either.Right(null)
+        }
         require(items.size in 1..2000)
         val request = MediaStore.createWriteRequest(resolver, items.map { it.key().shareUri() })
         Either.Right(request.intentSender)

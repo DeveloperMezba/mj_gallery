@@ -46,7 +46,7 @@ internal interface EditStorage {
     suspend fun generation(row: EditCommitEntity, after: Long?): Either<EditCommitFailure, Long?>
     suspend fun providerState(row: EditCommitEntity, after: Long? = null): Either<EditCommitFailure, EditProviderState?>
     suspend fun verify(row: EditCommitEntity, expected: EditDigest, after: Long? = null): Either<EditCommitFailure, Unit>
-    suspend fun writeConsent(key: MediaKey): Either<EditCommitFailure, IntentSender>
+    suspend fun writeConsent(key: MediaKey): Either<EditCommitFailure, IntentSender?>
 }
 
 internal interface EditJournal {

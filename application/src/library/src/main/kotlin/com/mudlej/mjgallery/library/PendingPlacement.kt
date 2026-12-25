@@ -5,6 +5,7 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.storage.StorageManager
@@ -33,14 +34,17 @@ internal class PendingPlacement(private val context: Context) {
 
     fun find(folder: FolderId, kind: MediaKind, prefix: String): Either<PendingMismatch, Uri?>? {
         val args = Bundle().apply {
-            putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
-            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+                putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+            }
             putString(ContentResolver.QUERY_ARG_SQL_SELECTION,
                 "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?")
             putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf("$prefix%", context.packageName))
         }
         val collection = collection(folder.volumeName, kind)
-        return resolver.query(collection, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.IS_PENDING,
+        val queryUri = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) MediaStore.setIncludePending(collection) else collection
+        return resolver.query(queryUri, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.IS_PENDING,
             MediaStore.MediaColumns.RELATIVE_PATH), args, null)?.use {
             if (!it.moveToFirst()) return Either.Right(null)
             val id = it.getLong(0)
@@ -53,7 +57,8 @@ internal class PendingPlacement(private val context: Context) {
 
     fun place(uri: Uri, folder: FolderId, prefix: String) {
         if (!ownedPending(uri, prefix)) throw IOException("Staging identity changed")
-        val path = resolver.query(uri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use {
+        val queryUri = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) MediaStore.setIncludePending(uri) else uri
+        val path = resolver.query(queryUri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         } ?: throw IOException("Staging path unavailable")
         if (path == folder.relativePath) return
@@ -64,8 +69,9 @@ internal class PendingPlacement(private val context: Context) {
     }
 
     fun relocate(uri: Uri, folder: FolderId, originalName: String?) {
-        check(MediaStore.getVolumeName(uri) == folder.volumeName)
-        val source = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use {
+        check(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.getVolumeName(uri) == folder.volumeName else folder.volumeName == MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val queryUri = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) MediaStore.setIncludePending(uri) else uri
+        val source = resolver.query(queryUri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use {
             if (it.moveToFirst() && !it.isNull(0)) File(it.getString(0)).canonicalFile else null
         } ?: throw IOException("Source path unavailable")
         val root = volumeRoot(folder.volumeName)?.canonicalFile ?: throw IOException("Storage unavailable")
@@ -88,23 +94,36 @@ internal class PendingPlacement(private val context: Context) {
         throw IOException("No unused destination")
     }
 
-    fun ownedPending(uri: Uri, prefix: String): Boolean = resolver.query(uri,
+    fun ownedPending(uri: Uri, prefix: String): Boolean = resolver.query(
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) MediaStore.setIncludePending(uri) else uri,
         arrayOf(MediaStore.MediaColumns.OWNER_PACKAGE_NAME, MediaStore.MediaColumns.IS_PENDING, MediaStore.MediaColumns.DISPLAY_NAME),
-        Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE) }, null)?.use {
+        Bundle().apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+        }, null)?.use {
         it.moveToFirst() && it.getString(0) == context.packageName && it.getInt(1) == 1 && it.getString(2).startsWith(prefix)
     } == true
 
     fun writable(folder: FolderId, kinds: Set<MediaKind>, attached: Set<String>): Boolean =
         validTransferDestination(folder, kinds) && folder.volumeName in attached &&
-            context.getSystemService(StorageManager::class.java).storageVolumes.any {
-                it.mediaStoreVolumeName == folder.volumeName && it.state == Environment.MEDIA_MOUNTED
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                context.getSystemService(StorageManager::class.java).storageVolumes.any {
+                    it.mediaStoreVolumeName == folder.volumeName && it.state == Environment.MEDIA_MOUNTED
+                }
+            } else {
+                folder.volumeName == MediaStore.VOLUME_EXTERNAL_PRIMARY &&
+                    Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED
             }
 
     fun directory(folder: FolderId): File =
         File(volumeRoot(folder.volumeName) ?: throw IOException("Storage unavailable"), folder.relativePath)
 
-    private fun volumeRoot(volume: String): File? = context.getSystemService(StorageManager::class.java).storageVolumes
-        .firstOrNull { it.mediaStoreVolumeName == volume }?.directory
+    private fun volumeRoot(volume: String): File? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.getSystemService(StorageManager::class.java).storageVolumes
+                .firstOrNull { it.mediaStoreVolumeName == volume }?.directory
+        } else if (volume == MediaStore.VOLUME_EXTERNAL_PRIMARY) {
+            Environment.getExternalStorageDirectory()
+        } else null
 
     companion object {
         const val PENDING_STAGING_PATH = "Pictures/"

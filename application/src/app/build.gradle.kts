@@ -36,8 +36,8 @@ android {
 
     defaultConfig {
         applicationId = "com.mudlej.mjgallery"
-        minSdk = 30
-        targetSdk = 36
+        minSdk = 29
+        targetSdk = 29
         versionCode = 50
         versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -62,6 +62,10 @@ android {
         includeInApk = false
     }
 
+    lint {
+        disable += "ExpiredTargetSdkVersion"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -84,6 +88,15 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("ci/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {

@@ -11,6 +11,15 @@ final File repositoryRoot = rootProject.projectDir
 final Project supplyAppProject = project(':app')
 final File reportDirectory = new File(repositoryRoot, 'build/reports/supply-chain')
 final File generatedLicenseAssetsDirectory = new File(repositoryRoot, 'build/generated/mjGalleryLicenses')
+final String appComponentRef = 'pkg:apk/com.mudlej.mjgallery@1.0.0'
+final Map<String, Object> releaseResolution = [:]
+
+supplyAppProject.plugins.withId('com.android.application') {
+    supplyAppProject.afterEvaluate {
+        releaseResolution.components = releaseComponents(supplyAppProject, repositoryRoot)
+        releaseResolution.edges = releaseDependencyEdges(supplyAppProject, appComponentRef)
+    }
+}
 
 String sha256(File file) {
     MessageDigest digest = MessageDigest.getInstance('SHA-256')
@@ -192,11 +201,11 @@ def appReleaseDependencyInventory = supplyAppProject.tasks.register('generateRel
     description = 'App-owned resolver for the deterministic sorted release-runtime dependency inventory.'
     outputs.file(new File(reportDirectory, 'release-dependencies.tsv'))
     outputs.upToDateWhen { false }
-    doLast { executingTask ->
+    doLast {
         reportDirectory.mkdirs()
         File output = new File(reportDirectory, 'release-dependencies.tsv')
         List<String> lines = ['coordinate\tartifactSha256\tlicense\tcopyright\tsource']
-        releaseComponents(executingTask.project, repositoryRoot).each { row ->
+        ((List<Map<String, String>>) releaseResolution.components).each { row ->
             lines << [row.coordinate, row.sha256, row.license, row.copyright, row.source].join('\t')
         }
         output.setText(lines.join('\n') + '\n', 'UTF-8')
@@ -220,10 +229,10 @@ def appReleaseLicenseInventory = supplyAppProject.tasks.register('generateReleas
         new File(generatedLicenseAssetsDirectory, 'THIRD_PARTY_NOTICES.txt'),
     )
     outputs.upToDateWhen { false }
-    doLast { executingTask ->
+    doLast {
         reportDirectory.mkdirs()
         generatedLicenseAssetsDirectory.mkdirs()
-        List<Map<String, String>> components = (releaseComponents(executingTask.project, repositoryRoot) + bundledAssets(repositoryRoot) +
+        List<Map<String, String>> components = (((List<Map<String, String>>) releaseResolution.components) + bundledAssets(repositoryRoot) +
             nativeSourceComponents(repositoryRoot)).sort { left, right -> left.coordinate <=> right.coordinate }
         String indexContent =
             'coordinate\tlicense\tcopyright\tsource\tlicenseText\n' +
@@ -257,9 +266,9 @@ def appCycloneDxBom = supplyAppProject.tasks.register('generateCycloneDxBomData'
     notCompatibleWithConfigurationCache('The report intentionally resolves and inventories the app release runtime graph.')
     outputs.file(new File(reportDirectory, 'mj-gallery.cdx.json'))
     outputs.upToDateWhen { false }
-    doLast { executingTask ->
+    doLast {
         reportDirectory.mkdirs()
-        List<Map<String, String>> rows = releaseComponents(executingTask.project, repositoryRoot)
+        List<Map<String, String>> rows = (List<Map<String, String>>) releaseResolution.components
         List<Map<String, Object>> components = rows.collect { row ->
             String purl = "pkg:maven/${row.group}/${row.name}@${row.version}"
             Map<String, Object> component = [
@@ -296,14 +305,13 @@ def appCycloneDxBom = supplyAppProject.tasks.register('generateCycloneDxBomData'
             ]
         }
         components = components.sort { it['bom-ref'] }
-        String appRef = 'pkg:apk/com.mudlej.mjgallery@1.0.0'
         Map<String, Object> bom = [
             bomFormat: 'CycloneDX',
             specVersion: '1.6',
             version: 1,
-            metadata: [component: [type: 'application', 'bom-ref': appRef, group: 'com.mudlej', name: 'mj-gallery', version: '1.0.0', licenses: [[license: [id: 'GPL-3.0-or-later']]]]],
+            metadata: [component: [type: 'application', 'bom-ref': appComponentRef, group: 'com.mudlej', name: 'mj-gallery', version: '1.0.0', licenses: [[license: [id: 'GPL-3.0-or-later']]]]],
             components: components,
-            dependencies: withBundledAssetEdges(releaseDependencyEdges(executingTask.project, appRef), appRef, bundledAssets(repositoryRoot),
+            dependencies: withBundledAssetEdges((List<Map<String, Object>>) releaseResolution.edges, appComponentRef, bundledAssets(repositoryRoot),
                 nativeSourceComponents(repositoryRoot)),
         ]
         new File(reportDirectory, 'mj-gallery.cdx.json').setText(prettyJson(bom), 'UTF-8')
@@ -402,14 +410,14 @@ def appDependencyUpgradeEvidence = supplyAppProject.tasks.register('generateDepe
     notCompatibleWithConfigurationCache('The report intentionally resolves and inventories the app release runtime graph.')
     outputs.file(new File(reportDirectory, 'dependency-upgrade-evidence.json'))
     outputs.upToDateWhen { false }
-    doLast { Task executingTask ->
+    doLast {
         reportDirectory.mkdirs()
         File catalog = new File(repositoryRoot, 'gradle/libs.versions.toml')
         Map<String, Object> evidence = [
             schemaVersion: 1,
             catalogSha256: sha256(catalog),
             catalog: catalog.readLines('UTF-8').findAll { it && !it.startsWith('#') },
-            releaseRuntime: releaseComponents(executingTask.project, repositoryRoot).collect { it.coordinate },
+            releaseRuntime: ((List<Map<String, String>>) releaseResolution.components).collect { it.coordinate },
         ]
         new File(reportDirectory, 'dependency-upgrade-evidence.json').setText(prettyJson(evidence), 'UTF-8')
     }

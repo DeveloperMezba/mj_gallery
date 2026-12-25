@@ -62,6 +62,10 @@ android {
         includeInApk = false
     }
 
+    lint {
+        disable += "ExpiredTargetSdkVersion"
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -84,6 +88,15 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("ci/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {

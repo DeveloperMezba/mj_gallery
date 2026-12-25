@@ -2,6 +2,7 @@ package com.mudlej.mjgallery.media
 
 import android.app.ActivityManager
 import android.content.ComponentCallbacks2
+import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
@@ -89,8 +90,8 @@ internal fun PreviewSource.imageRequest(
 }
 
 internal fun MediaKey.contentUri(): Uri = when (kind) {
-    MediaKind.IMAGE -> MediaStore.Images.Media.getContentUri(volumeName, mediaStoreId)
-    MediaKind.VIDEO -> MediaStore.Video.Media.getContentUri(volumeName, mediaStoreId)
+    MediaKind.IMAGE -> ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(volumeName), mediaStoreId)
+    MediaKind.VIDEO -> ContentUris.withAppendedId(MediaStore.Video.Media.getContentUri(volumeName), mediaStoreId)
 }
 
 @Module

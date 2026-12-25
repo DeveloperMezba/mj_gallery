@@ -6,6 +6,7 @@ import android.content.Context
 import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import android.hardware.biometrics.BiometricPrompt
+import android.os.Build
 import android.os.CancellationSignal
 import com.mudlej.mjgallery.R
 import dagger.Binds
@@ -21,10 +22,12 @@ class PlatformDeviceUnlock @Inject constructor(@ApplicationContext private val c
 
     override fun prompt(activity: Activity) = UnlockPrompt { onResult ->
         val signal = CancellationSignal()
-        BiometricPrompt.Builder(activity)
+        val builder = BiometricPrompt.Builder(activity)
             .setTitle(activity.getString(R.string.mj_unlock_title))
-            .setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
-            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            builder.setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
+        }
+        builder.build()
             .authenticate(signal, activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) =
                     onResult(UnlockResult.SUCCEEDED)

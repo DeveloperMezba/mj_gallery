@@ -22,15 +22,23 @@ internal class Refusal(val error: EditError) : RuntimeException(error.failure.na
     constructor(failure: EditFailure) : this(EditError(failure))
 }
 
-internal enum class StillOutput(val mimeType: String, val extension: String, val format: Bitmap.CompressFormat?, val quality: Int) {
-    JPEG("image/jpeg", "jpg", Bitmap.CompressFormat.JPEG, 95),
-    PNG("image/png", "png", Bitmap.CompressFormat.PNG, 100),
-    WEBP_LOSSLESS("image/webp", "webp", Bitmap.CompressFormat.WEBP_LOSSLESS, 75),
-    WEBP_LOSSY("image/webp", "webp", Bitmap.CompressFormat.WEBP_LOSSY, 95),
-    HEIC("image/heic", "heic", null, 80),
-    HEIF("image/heif", "heif", null, 80),
-    AVIF("image/avif", "avif", null, 90),
+internal enum class StillOutput(val mimeType: String, val extension: String, val quality: Int) {
+    JPEG("image/jpeg", "jpg", 95),
+    PNG("image/png", "png", 100),
+    WEBP_LOSSLESS("image/webp", "webp", 75),
+    WEBP_LOSSY("image/webp", "webp", 95),
+    HEIC("image/heic", "heic", 80),
+    HEIF("image/heif", "heif", 80),
+    AVIF("image/avif", "avif", 90),
     ;
+
+    val format: Bitmap.CompressFormat? get() = when (this) {
+        JPEG -> Bitmap.CompressFormat.JPEG
+        PNG -> Bitmap.CompressFormat.PNG
+        WEBP_LOSSLESS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP
+        WEBP_LOSSY -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+        else -> null
+    }
 
     val heifFamily: Boolean get() = format == null
 
